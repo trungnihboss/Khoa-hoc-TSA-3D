@@ -1,0 +1,2509 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D Thí Nghiệm Giao Thoa Ánh Sáng Young — Ôn Thi TSA</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Inter hỗ trợ đầy đủ tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Import Map cho Three.js & OrbitControls từ jsDelivr ổn định -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #060a13;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Khung chứa Canvas 3D */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* Lớp nhãn chú thích 2D chiếu từ tọa độ 3D */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(9, 15, 29, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f1f5f9;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.18s ease, border-color 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .label-3d::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      transform: translateX(-50%);
+      width: 1px;
+      height: 10px;
+      background: linear-gradient(to bottom, rgba(148, 163, 184, 0.7), transparent);
+    }
+
+    .label-3d.label-measure {
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.9);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 3px 8px;
+    }
+
+    .label-3d.label-measure::after {
+      display: none;
+    }
+
+    .label-3d.label-highlight {
+      border-color: rgba(250, 204, 21, 0.65);
+      color: #fef08a;
+    }
+
+    /* Giao diện kính mờ (Glassmorphism) */
+    .glass-panel {
+      background: rgba(10, 16, 30, 0.82);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Thanh trượt tùy chỉnh mượt mà */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.85);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+      cursor: pointer;
+    }
+
+    /* Dải màu quang phổ cho thanh trượt bước sóng */
+    input[type="range"]#slider-lambda {
+      background: linear-gradient(
+        90deg,
+        #9455ff 0%,
+        #6d28d9 10%,
+        #3b82f6 25%,
+        #06b6d4 38%,
+        #22c55e 52%,
+        #eab308 66%,
+        #f97316 78%,
+        #ef4444 92%,
+        #991b1b 100%
+      );
+    }
+
+    /* Thanh cuộn tinh gọn cho bảng điều khiển */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+
+    /* Hiệu ứng nhịp đèn LED */
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 8px currentColor; opacity: 1; }
+      50% { box-shadow: 0 0 16px currentColor; opacity: 0.78; }
+    }
+    .led-pulse {
+      animation: pulse-glow 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- Vùng hiển thị WebGL 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Lớp nhãn tiếng Việt chiếu từ không gian 3D -->
+  <div id="labels-layer">
+    <div id="lbl-power" class="label-3d">
+      <span id="lbl-power-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span>Bộ nguồn điện (K)</span>
+    </div>
+    <div id="lbl-laser" class="label-3d">
+      <span>Nguồn phát laze (S)</span>
+    </div>
+    <div id="lbl-slits" class="label-3d">
+      <span>Màn chắn P (Hai khe S₁, S₂)</span>
+    </div>
+    <div id="lbl-zone" class="label-3d">
+      <span>Vùng 2 chùm sáng giao nhau</span>
+    </div>
+    <div id="lbl-screen" class="label-3d">
+      <span>Màn quan sát (E)</span>
+    </div>
+    <div id="lbl-center-o" class="label-3d label-highlight">
+      <span>Vân sáng chính giữa (O)</span>
+    </div>
+    <div id="lbl-dist-D" class="label-3d label-measure">D = 2.00 m</div>
+    <div id="lbl-dist-a" class="label-3d label-measure">a = 1.00 mm</div>
+  </div>
+
+  <!-- Thanh tiêu đề & điều khiển nhanh phía trên -->
+  <header class="fixed top-3 left-3 right-3 z-20 pointer-events-none flex flex-wrap items-start justify-between gap-2">
+    <!-- Logo & Trạng thái nguồn -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 pointer-events-auto flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 max-w-full">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-bold">3D</span>
+          <h1 class="text-sm sm:text-base font-bold text-slate-100 tracking-tight leading-tight">
+            Giao Thoa Ánh Sáng Young
+          </h1>
+          <span class="hidden md:inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+            TSA Khoa Học
+          </span>
+        </div>
+        <div id="power-status-banner" class="mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-300">
+          <span id="status-led" class="w-2 h-2 rounded-full bg-emerald-400 text-emerald-400 led-pulse"></span>
+          <span id="status-text">Nguồn sáng ĐANG BẬT — Quan sát hệ vân giao thoa</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cụm nút góc nhìn & hiển thị nhanh -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex flex-wrap items-center gap-1">
+      <button id="cam-overview" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/40 hover:bg-sky-500/35 transition">
+        Toàn cảnh 3D
+      </button>
+      <button id="cam-top" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-700/60 border border-transparent transition">
+        Nhìn từ trên xuống (Sóng)
+      </button>
+      <button id="cam-screen" class="cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-700/60 border border-transparent transition">
+        Cận cảnh Màn E
+      </button>
+
+      <div class="h-4 w-px bg-slate-600/60 mx-0.5 hidden sm:block"></div>
+
+      <button id="btn-toggle-labels" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 hover:bg-emerald-500/30 transition" title="Bật/Tắt nhãn chú thích 3D">
+        Nhãn 3D
+      </button>
+      <button id="btn-toggle-waves" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 hover:bg-emerald-500/30 transition" title="Bật/Tắt sóng giao thoa 3D">
+        Sóng 3D
+      </button>
+      <button id="btn-toggle-rays" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-700/50 text-slate-300 border border-slate-600/50 hover:bg-slate-700/80 transition" title="Bật/Tắt tia sáng hình học S1M, S2M">
+        Tia S₁M, S₂M
+      </button>
+      <button id="btn-open-problem" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 transition">
+        Đề bài TSA
+      </button>
+    </div>
+  </header>
+
+  <!-- Bảng điều khiển tương tác bên phải (có thể thu gọn) -->
+  <aside id="control-panel-wrapper" class="fixed top-20 sm:top-16 right-3 bottom-3 z-20 flex flex-col items-end pointer-events-none max-w-[calc(100vw-24px)]">
+    <!-- Nút thu gọn / mở rộng bảng điều khiển -->
+    <button id="btn-collapse-panel" class="pointer-events-auto mb-1.5 glass-panel px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800/90 transition flex items-center gap-1.5">
+      <span id="collapse-icon">❯</span>
+      <span id="collapse-label">Thu gọn bảng điều khiển</span>
+    </button>
+
+    <div id="control-panel" class="pointer-events-auto glass-panel rounded-2xl w-[330px] max-w-full max-h-full overflow-y-auto custom-scroll p-3.5 space-y-3.5 transition-all duration-200">
+      <!-- Công tắc nguồn Laze K nổi bật -->
+      <div>
+        <button id="btn-power-toggle" class="w-full py-2.5 px-3 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all duration-200 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-lg shadow-emerald-950/60 border border-emerald-300/40 active:scale-[0.98]">
+          <span id="btn-power-indicator" class="w-3 h-3 rounded-full bg-white shadow-[0_0_10px_#fff]"></span>
+          <span id="btn-power-text">TẮT NGUỒN LAZE (K)</span>
+        </button>
+        <p class="text-[11px] text-slate-400 text-center mt-1">
+          Nhấn <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-200 font-mono-num text-[10px]">Space</kbd> hoặc bấm trực tiếp vào <b>Bộ nguồn K</b> trong 3D
+        </p>
+      </div>
+
+      <!-- Các thanh trượt thông số vật lý -->
+      <div class="space-y-3 pt-1 border-t border-slate-700/60">
+        <!-- Bước sóng lambda -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-lambda" class="font-semibold text-slate-200 flex items-center gap-1.5">
+              Bước sóng λ
+              <span id="lambda-swatch" class="inline-block w-3 h-3 rounded-full border border-white/40"></span>
+            </label>
+            <div class="text-right">
+              <span id="val-lambda" class="font-mono-num font-bold text-sky-300">550 nm</span>
+              <span id="val-lambda-name" class="text-[10.5px] text-slate-400 ml-1">(Lục)</span>
+            </div>
+          </div>
+          <input id="slider-lambda" type="range" min="350" max="750" step="1" value="550" class="lab-slider" />
+          <div class="flex justify-between text-[10px] text-slate-500 font-mono-num mt-0.5">
+            <span>350 nm (UV)</span>
+            <span>550 nm</span>
+            <span>750 nm</span>
+          </div>
+        </div>
+
+        <!-- Khoảng cách 2 khe a -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-a" class="font-semibold text-slate-200">Khoảng cách hai khe a</label>
+            <span id="val-a" class="font-mono-num font-bold text-sky-300">1.00 mm</span>
+          </div>
+          <input id="slider-a" type="range" min="0.20" max="2.00" step="0.05" value="1.00" class="lab-slider" />
+        </div>
+
+        <!-- Khoảng cách màn D -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-D" class="font-semibold text-slate-200">Khoảng cách khe đến màn D</label>
+            <span id="val-D" class="font-mono-num font-bold text-sky-300">2.00 m</span>
+          </div>
+          <input id="slider-D" type="range" min="0.50" max="3.00" step="0.05" value="2.00" class="lab-slider" />
+        </div>
+
+        <!-- Cường độ khe S2 -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-I2" class="font-semibold text-slate-200">Cường độ sáng khe S₂</label>
+            <span id="val-I2" class="font-mono-num font-bold text-amber-300">100%</span>
+          </div>
+          <input id="slider-I2" type="range" min="0" max="100" step="5" value="100" class="lab-slider" />
+          <p id="s2-filter-note" class="text-[10.5px] text-slate-400 mt-0.5">
+            Hai khe sáng bằng nhau (I₁ = I₂ = I₀)
+          </p>
+        </div>
+
+        <!-- Tọa độ điểm khảo sát M -->
+        <div class="p-2.5 rounded-xl bg-slate-900/70 border border-slate-700/60">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-xM" class="font-semibold text-amber-200 flex items-center gap-1.5">
+              <input id="chk-probe-m" type="checkbox" checked class="accent-amber-400 rounded cursor-pointer" />
+              Điểm khảo sát M (x<sub>M</sub>)
+            </label>
+            <span id="val-xM" class="font-mono-num font-bold text-amber-300">+3.0 mm</span>
+          </div>
+          <input id="slider-xM" type="range" min="-6.0" max="6.0" step="0.1" value="3.0" class="lab-slider" />
+          <div id="probe-m-summary" class="mt-1.5 text-[11px] leading-snug text-slate-300">
+            <!-- Cập nhật động bằng JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Kịch bản nhanh hỗ trợ giải bài tập TSA -->
+      <div class="pt-2 border-t border-slate-700/60">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+          Kịch bản nhanh giải câu hỏi TSA
+        </div>
+        <div class="grid grid-cols-1 gap-1.5">
+          <button id="preset-default" class="text-left px-2.5 py-2 rounded-xl text-xs font-medium bg-slate-800/80 hover:bg-slate-700/90 border border-slate-600/50 text-slate-200 transition flex items-center justify-between">
+            <span>↺ Mặc định chuẩn</span>
+            <span class="font-mono-num text-[10px] text-slate-400">550nm | 1mm | 2m</span>
+          </button>
+          <button id="preset-q2" class="text-left px-2.5 py-2 rounded-xl text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/35 text-amber-200 transition">
+            Câu 2: Làm mờ khe S₂ còn 50%
+          </button>
+          <button id="preset-q3" class="text-left px-2.5 py-2 rounded-xl text-xs font-medium bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/35 text-sky-200 transition">
+            Câu 3: Tăng bước sóng λ lên 1,2 lần
+          </button>
+          <button id="preset-q5" class="text-left px-2.5 py-2 rounded-xl text-xs font-medium bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/35 text-violet-200 transition">
+            Câu 5: a = 1mm, D = 2m, x<sub>M</sub> = 3mm
+          </button>
+        </div>
+      </div>
+
+      <!-- Hộp thông số trực tiếp (Live Telemetry) -->
+      <div class="pt-2 border-t border-slate-700/60">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+          Thông số đo trực tiếp
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/50">
+            <div class="text-[10.5px] text-slate-400">Khoảng vân i = λD/a</div>
+            <div id="tel-i" class="font-mono-num text-sm font-bold text-sky-300 mt-0.5">1.10 mm</div>
+          </div>
+          <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/50">
+            <div class="text-[10.5px] text-slate-400">Tỉ số k = x<sub>M</sub> / i</div>
+            <div id="tel-k" class="font-mono-num text-sm font-bold text-amber-300 mt-0.5">+2.73</div>
+          </div>
+          <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/50">
+            <div class="text-[10.5px] text-slate-400">Vạch sáng cực đại I<sub>max</sub></div>
+            <div id="tel-imax" class="font-mono-num text-sm font-bold text-emerald-300 mt-0.5">4.00 I₀</div>
+          </div>
+          <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/50">
+            <div class="text-[10.5px] text-slate-400">Vạch tối cực tiểu I<sub>min</sub></div>
+            <div id="tel-imin" class="font-mono-num text-sm font-bold text-rose-300 mt-0.5">0.00 I₀</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Đồ thị cường độ sáng 2D I(x) góc dưới bên trái -->
+  <section id="graph-panel" class="fixed bottom-3 left-3 z-20 glass-panel rounded-2xl p-3 w-[310px] sm:w-[360px] max-w-[calc(100vw-24px)]">
+    <div class="flex items-center justify-between mb-1.5">
+      <div>
+        <h2 class="text-xs font-bold text-slate-100">Đồ thị cường độ sáng I(x) trên màn E</h2>
+        <div class="flex items-center gap-3 text-[10px] text-slate-400 mt-0.5">
+          <span class="flex items-center gap-1">
+            <span id="legend-current-line" class="inline-block w-3 h-0.5 bg-emerald-400"></span> Hiện tại
+          </span>
+          <span class="flex items-center gap-1">
+            <span class="inline-block w-3 border-t border-dashed border-slate-400"></span> Chuẩn (I₁=I₂=100%)
+          </span>
+        </div>
+      </div>
+      <button id="btn-toggle-graph" class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-600/50 transition">
+        Ẩn
+      </button>
+    </div>
+    <div id="graph-canvas-wrap" class="w-full h-[132px] relative rounded-xl overflow-hidden bg-slate-950/90 border border-slate-800">
+      <canvas id="intensity-graph" class="w-full h-full block"></canvas>
+    </div>
+  </section>
+
+  <!-- Gợi ý thao tác chuột (ẩn trên màn hình rất nhỏ) -->
+  <div class="hidden xl:flex fixed bottom-3 left-1/2 -translate-x-1/2 z-10 glass-panel rounded-full px-3.5 py-1.5 text-[11px] text-slate-300 items-center gap-3 pointer-events-none">
+    <span>🖱️ Kéo trái: Xoay 360°</span>
+    <span class="text-slate-600">•</span>
+    <span>Kéo phải: Dịch chuyển</span>
+    <span class="text-slate-600">•</span>
+    <span>Cuộn: Thu phóng</span>
+    <span class="text-slate-600">•</span>
+    <span>Bấm Bộ nguồn K / Space: Bật-Tắt đèn</span>
+  </div>
+
+  <!-- Hộp thoại tóm tắt Đề bài TSA (Mở khi bấm "Đề bài TSA") -->
+  <div id="problem-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto custom-scroll p-5 border border-slate-600/50">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-700/70">
+        <div>
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">Sổ tay Kho Đề TSA Khoa Học — Bài 1</span>
+          <h3 class="text-base font-bold text-white mt-0.5">Thí Nghiệm Giao Thoa Ánh Sáng Của Young</h3>
+        </div>
+        <button id="btn-close-problem" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
+          Đóng ✕
+        </button>
+      </div>
+      <div class="mt-3 space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <p>
+          <b class="text-slate-100">Tóm tắt thí nghiệm:</b> Nguồn phát laze đơn sắc <b class="text-sky-300">S</b> (nối với bộ nguồn <b class="text-sky-300">K</b>) chiếu chùm sáng qua màn chắn <b class="text-sky-300">P</b> có hai khe hẹp song song <b class="text-sky-300">S₁, S₂</b> cách nhau khoảng <b>a</b>. Trong vùng hai chùm sáng giao nhau, đặt màn quan sát <b class="text-sky-300">E</b> cách P một khoảng <b>D</b>. Trên màn E thu được hệ các vạch sáng và tối xen kẽ đều đặn gọi là hệ vân giao thoa với khoảng vân <span class="font-mono-num text-sky-300">i = λD / a</span>.
+        </p>
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/70 space-y-2 text-xs">
+          <div class="font-bold text-amber-200">Các câu hỏi thực hành quan sát trên mô hình 3D:</div>
+          <p><b>• Câu 1 (Điều kiện xảy ra giao thoa):</b> Bật/tắt nguồn điện K và đóng kín 1 khe (S₂ = 0%) để quan sát: hiện tượng giao thoa chỉ xảy ra khi có <b>2 nguồn sáng kết hợp</b> cùng hoạt động.</p>
+          <p><b>• Câu 2 (Làm mờ khe S₂ còn 50%):</b> Giảm cường độ sáng khe S₂ xuống 50%. Quan sát màn E và đồ thị I(x): vạch sáng giảm độ sáng (từ <span class="font-mono-num">4I₀</span> xuống <span class="font-mono-num">2,91I₀</span>) còn vạch tối sáng lên (từ <span class="font-mono-num">0</span> lên <span class="font-mono-num">0,09I₀</span>).</p>
+          <p><b>• Câu 3 (Thay đổi bước sóng λ):</b> Tăng λ lên 1,2 lần (giữ nguyên a, D). Khoảng vân i tăng bao nhiêu lần? Các vân sáng dãn rộng hay thu hẹp lại?</p>
+          <p><b>• Câu 4 (Thay đổi D hoặc a):</b> Kéo thanh trượt D (di chuyển màn E) và thanh trượt a (đổi khoảng cách 2 khe) để kiểm chứng tỉ lệ thuận với D và tỉ lệ nghịch với a.</p>
+          <p><b>• Câu 5 (Tính toán vị trí vân):</b> Chọn <b>a = 1 mm, D = 2 m, x<sub>M</sub> = 3 mm</b>. Hãy kéo thanh trượt bước sóng λ để tại điểm M xuất hiện <b>vân sáng bậc 4</b> (k = 4,00) và đọc giá trị bước sóng λ tương ứng.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thông báo nổi (Toast thay thế hoàn toàn alert) -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-8px]">
+    <div id="toast-text" class="glass-panel rounded-xl px-4 py-2 text-xs font-semibold text-sky-100 border border-sky-400/45 shadow-xl"></div>
+  </div>
+
+  <!-- Khung báo lỗi dự phòng nếu trình duyệt không hỗ trợ WebGL -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-950 p-6 text-center">
+    <div class="glass-panel rounded-2xl p-6 max-w-md border border-rose-500/40">
+      <h2 class="text-lg font-bold text-rose-300 mb-2">Không thể khởi tạo WebGL 3D</h2>
+      <p id="webgl-error-msg" class="text-sm text-slate-300">Trình duyệt hoặc thiết bị của bạn chưa bật tăng tốc phần cứng WebGL.</p>
+    </div>
+  </div>
+
+  <!-- MÃ NGUỒN MÔ PHỎNG 3D THREE.JS & ĐỘNG CƠ VẬT LÝ -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. TRẠNG THÁI VẬT LÝ & CẤU HÌNH HỆ TỌA ĐỘ 3D
+    // =========================================================================
+    const state = {
+      powerOn: true,
+      lambda: 550,        // Bước sóng (nm): 350 - 750
+      a: 1.00,            // Khoảng cách hai khe S1, S2 (mm): 0.20 - 2.00
+      D: 2.00,            // Khoảng cách từ màn chắn P tới màn E (m): 0.50 - 3.00
+      I2Pct: 100,         // Cường độ sáng khe S2 (%): 0 - 100 (I1 = 100%)
+      xM: 3.0,            // Tọa độ điểm khảo sát M trên màn E (mm): -6.0 đến +6.0
+      showProbeM: true,   // Hiện con trỏ điểm M trên màn E
+      showLabels: true,   // Hiện nhãn tiếng Việt 3D
+      showWaves: true,    // Hiện sóng giao thoa 3D
+      showRays: false,    // Hiện tia sáng hình học S1M, S2M
+      panelCollapsed: false,
+      graphVisible: true
+    };
+
+    // Hằng số quy đổi hình học giữa thực tế và không gian 3D (đơn vị Three.js)
+    const GEO = {
+      OPTICAL_Y: 2.45,        // Độ cao trục quang học
+      BENCH_TOP_Y: 0.65,      // Mặt trên của giá quang học
+      X_LASER: -7.2,          // Vị trí nguồn phát laze S
+      X_LASER_NOZZLE: -5.95,  // Đầu phát tia laze
+      X_SLITS: -2.0,          // Vị trí màn chắn P (hai khe S1, S2)
+      D_SCALE: 3.6,           // 1.0 m tương ứng 3.6 đơn vị 3D (D=0.5..3m -> xE=-0.2..8.8)
+      SCREEN_WIDTH: 6.24,     // Chiều ngang màn E (biểu diễn x từ -6.5mm đến +6.5mm)
+      SCREEN_HEIGHT: 3.6,     // Chiều cao màn E
+      SCREEN_X_RANGE_MM: 6.5  // Nửa dải tọa độ vật lý trên màn E (mm)
+    };
+
+    // Quy đổi tọa độ vật lý sang tọa độ 3D
+    function getScreenXPos() {
+      return GEO.X_SLITS + state.D * GEO.D_SCALE;
+    }
+
+    // Khoảng cách hiển thị trực quan giữa 2 khe S1, S2 trên màn P (tỉ lệ rõ nét theo a)
+    function getVisualSlitSep() {
+      // a từ 0.20..2.00 mm -> khoảng cách 3D từ 0.26..1.44 đơn vị
+      return 0.13 + state.a * 0.655;
+    }
+
+    // Quy đổi tọa độ x (mm) trên màn E sang tọa độ Z trong không gian 3D
+    function mmToScreenZ(xMm) {
+      return (xMm / GEO.SCREEN_X_RANGE_MM) * (GEO.SCREEN_WIDTH * 0.5);
+    }
+
+    // =========================================================================
+    // 2. CHUYỂN ĐỔI BƯỚC SÓNG QUANG PHỔ (350nm - 750nm) SANG MÀU RGB VẬT LÝ
+    // =========================================================================
+    function wavelengthToRGB(nm) {
+      let r = 0, g = 0, b = 0;
+
+      // Vùng cận tử ngoại 350 - 380 nm: hiển thị màu tím nhạt đặc trưng để dễ quan sát
+      if (nm >= 350 && nm < 380) {
+        const t = (nm - 350) / 30; // 0 tại 350nm -> 1 tại 380nm
+        r = 0.62 - 0.14 * t;
+        g = 0.36 - 0.22 * t;
+        b = 1.0;
+        return {
+          r, g, b,
+          css: `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`,
+          hex: new THREE.Color(r, g, b),
+          name: 'Cận tử ngoại (tím nhạt)'
+        };
+      }
+
+      // Phổ khả kiến 380 - 750 nm theo công thức Bruton chuẩn hóa
+      if (nm >= 380 && nm < 440) {
+        r = -(nm - 440) / (440 - 380);
+        g = 0.0;
+        b = 1.0;
+      } else if (nm >= 440 && nm < 490) {
+        r = 0.0;
+        g = (nm - 440) / (490 - 440);
+        b = 1.0;
+      } else if (nm >= 490 && nm < 510) {
+        r = 0.0;
+        g = 1.0;
+        b = -(nm - 510) / (510 - 490);
+      } else if (nm >= 510 && nm < 580) {
+        r = (nm - 510) / (580 - 510);
+        g = 1.0;
+        b = 0.0;
+      } else if (nm >= 580 && nm < 645) {
+        r = 1.0;
+        g = -(nm - 645) / (645 - 580);
+        b = 0.0;
+      } else if (nm >= 645 && nm <= 750) {
+        r = 1.0;
+        g = 0.0;
+        b = 0.0;
+      }
+
+      // Hệ số suy giảm độ nhạy mắt ở hai biên phổ (giữ độ sáng đủ nhìn rõ trên màn tối)
+      let factor = 1.0;
+      if (nm >= 380 && nm < 420) {
+        factor = 0.65 + 0.35 * (nm - 380) / (420 - 380);
+      } else if (nm > 700 && nm <= 750) {
+        factor = 0.55 + 0.45 * (750 - nm) / (750 - 700);
+      }
+
+      const gamma = 0.8;
+      r = r > 0 ? Math.pow(r * factor, gamma) : 0;
+      g = g > 0 ? Math.pow(g * factor, gamma) : 0;
+      b = b > 0 ? Math.pow(b * factor, gamma) : 0;
+
+      // Tên màu tiếng Việt tương ứng
+      let name = 'Đỏ';
+      if (nm < 430) name = 'Tím';
+      else if (nm < 455) name = 'Chàm';
+      else if (nm < 495) name = 'Lam';
+      else if (nm < 565) name = 'Lục';
+      else if (nm < 595) name = 'Vàng';
+      else if (nm < 635) name = 'Cam';
+
+      return {
+        r, g, b,
+        css: `rgb(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)})`,
+        hex: new THREE.Color(r, g, b),
+        name
+      };
+    }
+
+    // =========================================================================
+    // 3. TÍNH TOÁN VẬT LÝ GIAO THOA YOUNG
+    // =========================================================================
+    function computePhysics() {
+      const I1 = 1.0;
+      const I2 = state.I2Pct / 100.0;
+      // Khoảng vân i (mm) = lambda(um) * D(m) / a(mm)
+      const iMm = (state.lambda / 1000.0) * state.D / state.a;
+
+      if (!state.powerOn) {
+        return {
+          iMm,
+          I1: 0,
+          I2: 0,
+          Imax: 0,
+          Imin: 0,
+          kM: state.xM / iMm,
+          IM: 0,
+          statusM: 'Nguồn đang tắt — Không có ánh sáng tới M'
+        };
+      }
+
+      const cross = 2.0 * Math.sqrt(I1 * I2);
+      const Imax = I1 + I2 + cross;
+      const Imin = I1 + I2 - cross;
+      const kM = state.xM / iMm;
+      const IM = I1 + I2 + cross * Math.cos(2.0 * Math.PI * kM);
+
+      let statusM = '';
+      if (I2 <= 0.0001) {
+        statusM = `Chỉ có khe S₁ mở — Không giao thoa (I = 1.00 I₀)`;
+      } else {
+        const absK = Math.abs(kM);
+        const nearestInt = Math.round(absK);
+        const distToBright = Math.abs(absK - nearestInt);
+        const nearestHalf = Math.floor(absK) + 0.5;
+        const distToDark = Math.abs(absK - nearestHalf);
+
+        if (distToBright <= 0.05) {
+          if (nearestInt === 0) {
+            statusM = `Vân sáng trung tâm O (k = 0) • I = ${IM.toFixed(2)} I₀`;
+          } else {
+            statusM = `Vân sáng bậc ${nearestInt} (k = ${kM >= 0 ? '+' : '-'}${nearestInt}) • I = ${IM.toFixed(2)} I₀`;
+          }
+        } else if (distToDark <= 0.05) {
+          const darkOrder = Math.floor(absK) + 1;
+          statusM = `Vân tối thứ ${darkOrder} • I = ${IM.toFixed(2)} I₀`;
+        } else {
+          statusM = `Vị trí trung gian • I = ${IM.toFixed(2)} I₀`;
+        }
+      }
+
+      return { iMm, I1, I2, Imax, Imin, kM, IM, statusM };
+    }
+
+    // =========================================================================
+    // 4. KHỞI TẠO CẢNH 3D THREE.JS, ÁNH SÁNG & ORBITCONTROLS
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let raycaster, pointer;
+    let clock = new THREE.Clock();
+
+    // Các đối tượng 3D cần cập nhật động
+    const obj = {
+      powerGroup: null,
+      powerSwitchPivot: null,
+      powerLedMesh: null,
+      powerLedLight: null,
+      powerMeterMat: null,
+      powerMeterCanvas: null,
+      powerMeterCtx: null,
+      powerMeterTex: null,
+
+      laserNozzleGlow: null,
+      laserPointLight: null,
+      primaryBeamGroup: null,
+      primaryBeamCoreMat: null,
+      primaryBeamHaloMat: null,
+
+      slitLeftBlade: null,
+      slitCenterBlade: null,
+      slitRightBlade: null,
+      slitFilterMesh: null,
+      slitGlowS1: null,
+      slitGlowS2: null,
+
+      waveMesh: null,
+      waveUniforms: null,
+      fanS1Mesh: null,
+      fanS2Mesh: null,
+      fanS1Mat: null,
+      fanS2Mat: null,
+      zoneLight: null,
+
+      screenCarriage: null,
+      screenDisplayMat: null,
+      screenCanvas: null,
+      screenCtx: null,
+      screenTex: null,
+      screenGlowLight: null,
+
+      raysGroup: null,
+      rayLine1: null,
+      rayLine2: null,
+      probeMarker3D: null,
+
+      dimDLine: null,
+      dimDArrowL: null,
+      dimDArrowR: null,
+      dimABracket: null
+    };
+
+    // Biến hỗ trợ di chuyển mượt camera tới góc nhìn đặt trước
+    const camTransition = {
+      active: false,
+      targetPos: new THREE.Vector3(),
+      targetLook: new THREE.Vector3()
+    };
+
+    // Khởi tạo toàn bộ ứng dụng sau khi DOM sẵn sàng
+    function initApp() {
+      try {
+        setupThreeScene();
+        buildLabEnvironment();
+        buildOpticalBench();
+        buildPowerSupply();
+        buildLaserSource();
+        buildSlitScreenP();
+        buildObservationScreenE();
+        buildBeamsAndWaves();
+        buildGeometricRays();
+        buildDimensionGuides();
+        bindUIEvents();
+        updateAllVisuals();
+        animate();
+      } catch (err) {
+        console.error('Lỗi khởi tạo mô phỏng 3D:', err);
+        const errBox = document.getElementById('webgl-error');
+        const errMsg = document.getElementById('webgl-error-msg');
+        if (errBox && errMsg) {
+          errMsg.textContent = 'Chi tiết lỗi: ' + (err.message || err);
+          errBox.classList.remove('hidden');
+          errBox.classList.add('flex');
+        }
+      }
+    }
+
+    function setupThreeScene() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060a13);
+      scene.fog = new THREE.FogExp2(0x060a13, 0.022);
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.set(-1.5, 8.2, 16.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.target.set(0.6, 2.2, 0);
+      controls.minDistance = 4.2;
+      controls.maxDistance = 36;
+      controls.maxPolarAngle = Math.PI * 0.495; // Không xuyên xuống dưới sàn phòng thí nghiệm
+
+      // Hủy hiệu ứng tự trượt camera ngay khi người dùng tự kéo chuột/chạm tay
+      controls.addEventListener('start', () => {
+        camTransition.active = false;
+      });
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      // Ánh sáng phòng thí nghiệm tối (đủ thấy rõ kim loại thiết bị ngay cả khi tắt laze)
+      const hemiLight = new THREE.HemisphereLight(0x8bb4e8, 0x111827, 0.65);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xdbeafe, 1.05);
+      keyLight.position.set(-6, 15, 10);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x64748b, 0.45);
+      rimLight.position.set(10, 8, -12);
+      scene.add(rimLight);
+    }
+
+    // Tạo mặt bàn thí nghiệm tối có lưới tọa độ mảnh chuyên nghiệp
+    function buildLabEnvironment() {
+      const floorGeo = new THREE.PlaneGeometry(90, 90);
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x090f1c,
+        roughness: 0.85,
+        metalness: 0.2
+      });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.02;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(60, 60, 0x1e3a5f, 0x111e33);
+      grid.position.y = 0.0;
+      scene.add(grid);
+    }
+
+    // Tạo giá quang học (Optical Bench) nằm ngang có thước chia cm và chân đế kim loại
+    function buildOpticalBench() {
+      const benchGroup = new THREE.Group();
+      const length = 22.0; // Trải dài từ x = -10.5 đến x = +11.5
+      const centerX = 0.5;
+
+      // Thanh ray nhôm phay chính
+      const railGeo = new THREE.BoxGeometry(length, 0.42, 1.35);
+      const railMat = new THREE.MeshStandardMaterial({
+        color: 0x263244,
+        roughness: 0.35,
+        metalness: 0.78
+      });
+      const rail = new THREE.Mesh(railGeo, railMat);
+      rail.position.set(centerX, 0.44, 0);
+      benchGroup.add(rail);
+
+      // Hai gờ trượt sáng bóng hai bên ray
+      const trimGeo = new THREE.BoxGeometry(length, 0.08, 0.14);
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: 0x64748b,
+        roughness: 0.25,
+        metalness: 0.88
+      });
+      [-0.62, 0.62].forEach(zPos => {
+        const trim = new THREE.Mesh(trimGeo, trimMat);
+        trim.position.set(centerX, 0.66, zPos);
+        benchGroup.add(trim);
+      });
+
+      // Vẽ thước chia khoảng cách khắc trên mặt trên thanh ray bằng CanvasTexture
+      const rulerCanvas = document.createElement('canvas');
+      rulerCanvas.width = 2048;
+      rulerCanvas.height = 128;
+      const rCtx = rulerCanvas.getContext('2d');
+      rCtx.fillStyle = '#1e293b';
+      rCtx.fillRect(0, 0, 2048, 128);
+
+      rCtx.strokeStyle = '#94a3b8';
+      rCtx.fillStyle = '#cbd5e1';
+      rCtx.font = 'bold 20px monospace';
+      rCtx.textAlign = 'center';
+
+      // Đánh vạch thước đều theo mét tương ứng với vị trí màn P (x = -2.0) là mốc 0m
+      const minX = centerX - length / 2;
+      const maxX = centerX + length / 2;
+      for (let d = -2.0; d <= 3.5; d += 0.05) {
+        const wx = GEO.X_SLITS + d * GEO.D_SCALE;
+        if (wx < minX + 0.3 || wx > maxX - 0.3) continue;
+        const u = ((wx - minX) / length) * 2048;
+        const isMajor = Math.abs(Math.round(d * 2) - d * 2) < 0.001; // mỗi 0.5m
+        const isMed = Math.abs(Math.round(d * 10) - d * 10) < 0.001; // mỗi 0.1m
+
+        rCtx.lineWidth = isMajor ? 3 : 1.5;
+        rCtx.strokeStyle = isMajor ? '#38bdf8' : '#64748b';
+        const tickLen = isMajor ? 40 : (isMed ? 24 : 13);
+
+        // Vạch mặt trước và mặt sau
+        rCtx.beginPath();
+        rCtx.moveTo(u, 128);
+        rCtx.lineTo(u, 128 - tickLen);
+        rCtx.moveTo(u, 0);
+        rCtx.lineTo(u, tickLen * 0.6);
+        rCtx.stroke();
+
+        if (isMajor && d >= 0) {
+          rCtx.fillStyle = '#7dd3fc';
+          rCtx.fillText(`${d.toFixed(1)}m`, u, 74);
+        }
+      }
+
+      const rulerTex = new THREE.CanvasTexture(rulerCanvas);
+      rulerTex.anisotropy = 8;
+      const rulerMat = new THREE.MeshStandardMaterial({
+        map: rulerTex,
+        roughness: 0.45,
+        metalness: 0.55
+      });
+      const rulerPlane = new THREE.Mesh(new THREE.PlaneGeometry(length, 1.05), rulerMat);
+      rulerPlane.rotation.x = -Math.PI / 2;
+      rulerPlane.position.set(centerX, 0.655, 0);
+      benchGroup.add(rulerPlane);
+
+      // Chân đế kim loại nặng hai đầu và giữa giá quang học
+      const footMat = new THREE.MeshStandardMaterial({
+        color: 0x111827,
+        roughness: 0.55,
+        metalness: 0.65
+      });
+      [-9.2, 0.5, 10.2].forEach(xPos => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.24, 2.5), footMat);
+        foot.position.set(xPos, 0.12, 0);
+        benchGroup.add(foot);
+      });
+
+      scene.add(benchGroup);
+    }
+
+    // Tạo Bộ nguồn điện K bên trái (có đèn LED báo nguồn, đồng hồ điện áp, công tắc gạt & dây nối)
+    function buildPowerSupply() {
+      const group = new THREE.Group();
+      group.position.set(-9.4, 0, 2.15);
+      group.rotation.y = 0.22;
+
+      // Vỏ hộp kim loại bộ nguồn
+      const chassisMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.4,
+        metalness: 0.65
+      });
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 1.65), chassisMat);
+      chassis.position.y = 0.72;
+      chassis.userData.isPowerUnit = true;
+      group.add(chassis);
+
+      // Mặt trước bảng điều khiển
+      const frontMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.5,
+        metalness: 0.4
+      });
+      const frontPanel = new THREE.Mesh(new THREE.BoxGeometry(2.04, 1.15, 0.08), frontMat);
+      frontPanel.position.set(0, 0.74, 0.82);
+      frontPanel.userData.isPowerUnit = true;
+      group.add(frontPanel);
+
+      // Chân cao su
+      const padMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.9 });
+      [[-0.85, -0.6], [0.85, -0.6], [-0.85, 0.6], [0.85, 0.6]].forEach(([px, pz]) => {
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.08, 12), padMat);
+        pad.position.set(px, 0.04, pz);
+        group.add(pad);
+      });
+
+      // Màn hình LED đồng hồ điện áp mini
+      const meterCanvas = document.createElement('canvas');
+      meterCanvas.width = 256;
+      meterCanvas.height = 128;
+      obj.powerMeterCanvas = meterCanvas;
+      obj.powerMeterCtx = meterCanvas.getContext('2d');
+      obj.powerMeterTex = new THREE.CanvasTexture(meterCanvas);
+      obj.powerMeterMat = new THREE.MeshBasicMaterial({ map: obj.powerMeterTex });
+
+      const meterScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.42), obj.powerMeterMat);
+      meterScreen.position.set(-0.42, 0.88, 0.87);
+      meterScreen.userData.isPowerUnit = true;
+      group.add(meterScreen);
+
+      // Đèn LED báo trạng thái nguồn (sáng xanh khi bật, tắt tối khi tắt)
+      const ledGeo = new THREE.SphereGeometry(0.11, 20, 20);
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x10b981,
+        emissiveIntensity: 2.2,
+        roughness: 0.2
+      });
+      obj.powerLedMesh = new THREE.Mesh(ledGeo, ledMat);
+      obj.powerLedMesh.position.set(0.55, 0.96, 0.87);
+      obj.powerLedMesh.userData.isPowerUnit = true;
+      group.add(obj.powerLedMesh);
+
+      // Ánh sáng xanh nhỏ phát ra từ đèn LED
+      obj.powerLedLight = new THREE.PointLight(0x10b981, 1.4, 3.2);
+      obj.powerLedLight.position.set(0.55, 0.96, 1.05);
+      group.add(obj.powerLedLight);
+
+      // Công tắc gạt nguồn (xoay góc vật lý khi bật/tắt)
+      const switchHousing = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.42, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+      );
+      switchHousing.position.set(0.55, 0.48, 0.86);
+      switchHousing.userData.isPowerUnit = true;
+      group.add(switchHousing);
+
+      obj.powerSwitchPivot = new THREE.Group();
+      obj.powerSwitchPivot.position.set(0.55, 0.48, 0.91);
+      const rocker = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.30, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.2 })
+      );
+      rocker.position.z = 0.04;
+      rocker.userData.isPowerUnit = true;
+      obj.powerSwitchPivot.add(rocker);
+      group.add(obj.powerSwitchPivot);
+
+      scene.add(group);
+      obj.powerGroup = group;
+
+      // Dây nguồn uốn cong nối từ bộ nguồn K tới đuôi nguồn phát laze S
+      const cableCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-8.45, 0.65, 1.55),
+        new THREE.Vector3(-8.2, 0.32, 0.95),
+        new THREE.Vector3(-8.6, 0.95, 0.25),
+        new THREE.Vector3(GEO.X_LASER - 1.15, GEO.OPTICAL_Y, 0)
+      ]);
+      const cableGeo = new THREE.TubeGeometry(cableCurve, 32, 0.055, 10, false);
+      const cableMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.75,
+        metalness: 0.1
+      });
+      const cable = new THREE.Mesh(cableGeo, cableMat);
+      scene.add(cable);
+    }
+
+    // Cập nhật mặt đồng hồ điện áp trên Bộ nguồn K
+    function updatePowerMeterTexture() {
+      const ctx = obj.powerMeterCtx;
+      if (!ctx) return;
+      ctx.fillStyle = '#030712';
+      ctx.fillRect(0, 0, 256, 128);
+      ctx.strokeStyle = state.powerOn ? '#10b981' : '#334155';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(4, 4, 248, 120);
+
+      ctx.font = 'bold 50px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = state.powerOn ? '#34d399' : '#334155';
+      ctx.fillText(state.powerOn ? '12.0V' : '0.0V', 128, 56);
+
+      ctx.font = 'bold 22px sans-serif';
+      ctx.fillStyle = state.powerOn ? '#6ee7b7' : '#475569';
+      ctx.fillText(state.powerOn ? 'NGUỒN BẬT' : 'NGUỒN TẮT', 128, 100);
+
+      obj.powerMeterTex.needsUpdate = true;
+    }
+
+    // Tạo Nguồn phát laze S gắn trên giá quang học
+    function buildLaserSource() {
+      const group = new THREE.Group();
+      group.position.set(GEO.X_LASER, 0, 0);
+
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.8 });
+      const steelMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.9 });
+
+      // Đế trượt gắn trên ray quang học
+      const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.42, 1.56), darkMetal);
+      carriage.position.y = 0.78;
+      group.add(carriage);
+
+      // Trụ đỡ thẳng đứng
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, GEO.OPTICAL_Y - 0.95, 16), steelMetal);
+      post.position.y = 0.95 + (GEO.OPTICAL_Y - 0.95) * 0.5;
+      group.add(post);
+
+      // Vòng kẹp giữ ống laze
+      const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 12, 24), darkMetal);
+      clamp.rotation.y = Math.PI / 2;
+      clamp.position.y = GEO.OPTICAL_Y;
+      group.add(clamp);
+
+      // Ống trụ nguồn phát laze S nằm ngang dọc trục X
+      const bodyGeo = new THREE.CylinderGeometry(0.36, 0.36, 2.3, 28);
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: 0x2b3648,
+        roughness: 0.28,
+        metalness: 0.82
+      });
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.rotation.z = Math.PI / 2;
+      body.position.y = GEO.OPTICAL_Y;
+      group.add(body);
+
+      // Các vòng tản nhiệt kim loại trên thân ống laze
+      for (let i = -0.6; i <= 0.6; i += 0.3) {
+        const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.08, 24), darkMetal);
+        fin.rotation.z = Math.PI / 2;
+        fin.position.set(i, GEO.OPTICAL_Y, 0);
+        group.add(fin);
+      }
+
+      // Đầu phát tia laze (nozzle)
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.30, 0.28, 20), steelMetal);
+      nozzle.rotation.z = Math.PI / 2;
+      nozzle.position.set(1.25, GEO.OPTICAL_Y, 0);
+      group.add(nozzle);
+
+      // Thấu kính đầu phát sáng màu theo bước sóng
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+      obj.laserNozzleGlow = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), glowMat);
+      obj.laserNozzleGlow.rotation.y = Math.PI / 2;
+      obj.laserNozzleGlow.position.set(1.40, GEO.OPTICAL_Y, 0);
+      group.add(obj.laserNozzleGlow);
+
+      // Đèn điểm hắt ánh sáng màu bước sóng từ đầu laze
+      obj.laserPointLight = new THREE.PointLight(0x22c55e, 1.5, 5.0);
+      obj.laserPointLight.position.set(1.55, GEO.OPTICAL_Y, 0);
+      group.add(obj.laserPointLight);
+
+      scene.add(group);
+    }
+
+    // Tạo Màn chắn P chứa 2 khe hẹp S1, S2 có thể thay đổi khoảng cách a động + kính làm mờ S2
+    function buildSlitScreenP() {
+      const group = new THREE.Group();
+      group.position.set(GEO.X_SLITS, 0, 0);
+
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.78 });
+      const steelMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.88 });
+      const baffleMat = new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.85, metalness: 0.25 });
+
+      // Đế trượt trên giá quang học
+      const carriage = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 1.56), darkMetal);
+      carriage.position.y = 0.78;
+      group.add(carriage);
+
+      // Trụ đỡ
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.45, 16), steelMetal);
+      post.position.y = 1.15;
+      group.add(post);
+
+      // Khung viền kim loại bao ngoài màn chắn P (chiều rộng Z = 4.2, cao Y = 2.6)
+      const frameThickness = 0.14;
+      const frameW = 4.2;
+      const frameH = 2.6;
+      const frameCenterY = GEO.OPTICAL_Y;
+
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, frameThickness, frameW), darkMetal);
+      topBar.position.set(0, frameCenterY + frameH / 2, 0);
+      group.add(topBar);
+
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, frameThickness, frameW), darkMetal);
+      botBar.position.set(0, frameCenterY - frameH / 2, 0);
+      group.add(botBar);
+
+      // 3 lá chắn màu đen tạo nên 2 khe hẹp thẳng đứng S1 (z < 0) và S2 (z > 0)
+      // Kích thước và vị trí Z của 3 lá sẽ được cập nhật linh hoạt theo thanh trượt a
+      const bladeH = frameH - frameThickness;
+      obj.slitLeftBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, bladeH, 1.0), baffleMat);
+      obj.slitLeftBlade.position.y = frameCenterY;
+      group.add(obj.slitLeftBlade);
+
+      obj.slitCenterBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, bladeH, 1.0), baffleMat);
+      obj.slitCenterBlade.position.y = frameCenterY;
+      group.add(obj.slitCenterBlade);
+
+      obj.slitRightBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, bladeH, 1.0), baffleMat);
+      obj.slitRightBlade.position.y = frameCenterY;
+      group.add(obj.slitRightBlade);
+
+      // Hai vệt sáng phát sáng tại chính vị trí 2 khe S1 và S2 khi bật laze
+      const slitGlowGeo = new THREE.PlaneGeometry(0.08, 1.7);
+      obj.slitGlowS1 = new THREE.Mesh(
+        slitGlowGeo,
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+      );
+      obj.slitGlowS1.rotation.y = Math.PI / 2;
+      obj.slitGlowS1.position.set(0.036, frameCenterY, -0.4);
+      group.add(obj.slitGlowS1);
+
+      obj.slitGlowS2 = new THREE.Mesh(
+        slitGlowGeo,
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+      );
+      obj.slitGlowS2.rotation.y = Math.PI / 2;
+      obj.slitGlowS2.position.set(0.036, frameCenterY, 0.4);
+      group.add(obj.slitGlowS2);
+
+      // Tấm kính làm mờ (bộ suy giảm quang học) đặt ngay trước khe S2 khi I2 < 100%
+      const filterGeo = new THREE.BoxGeometry(0.07, 1.95, 0.34);
+      const filterMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        transparent: true,
+        opacity: 0.55,
+        roughness: 0.65,
+        metalness: 0.1
+      });
+      obj.slitFilterMesh = new THREE.Mesh(filterGeo, filterMat);
+      obj.slitFilterMesh.position.set(0.14, frameCenterY, 0.4);
+
+      // Viền cam mảnh quanh kính làm mờ để người dùng nhận ra ngay sự xuất hiện của nó
+      const edges = new THREE.EdgesGeometry(filterGeo);
+      const edgeLine = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xf59e0b }));
+      obj.slitFilterMesh.add(edgeLine);
+      obj.slitFilterMesh.visible = false;
+      group.add(obj.slitFilterMesh);
+
+      scene.add(group);
+    }
+
+    // Cập nhật hình học 2 khe S1, S2 và kính làm mờ theo thông số a và I2
+    function updateSlitGeometry() {
+      const totalZ = 4.06;
+      const halfTotal = totalZ / 2;
+      const slitGap = 0.085; // Bề rộng hiển thị của mỗi khe hẹp
+      const aVis = getVisualSlitSep();
+      const z1 = -aVis / 2;
+      const z2 = +aVis / 2;
+
+      // Lá giữa nằm giữa S1 và S2
+      const centerWidth = Math.max(0.05, aVis - slitGap);
+      obj.slitCenterBlade.scale.z = centerWidth;
+      obj.slitCenterBlade.position.z = 0;
+
+      // Lá trái: từ -halfTotal tới (z1 - slitGap/2)
+      const leftEnd = z1 - slitGap / 2;
+      const leftWidth = Math.max(0.1, leftEnd - (-halfTotal));
+      obj.slitLeftBlade.scale.z = leftWidth;
+      obj.slitLeftBlade.position.z = -halfTotal + leftWidth / 2;
+
+      // Lá phải: từ (z2 + slitGap/2) tới +halfTotal
+      const rightStart = z2 + slitGap / 2;
+      const rightWidth = Math.max(0.1, halfTotal - rightStart);
+      obj.slitRightBlade.scale.z = rightWidth;
+      obj.slitRightBlade.position.z = rightStart + rightWidth / 2;
+
+      // Vị trí vệt sáng khe S1, S2
+      obj.slitGlowS1.position.z = z1;
+      obj.slitGlowS2.position.z = z2;
+
+      // Hiển thị tấm kính làm mờ đặt trước khe S2 khi cường độ S2 < 100%
+      if (state.I2Pct < 100) {
+        obj.slitFilterMesh.visible = true;
+        obj.slitFilterMesh.position.z = z2;
+        const attenuation = 1.0 - state.I2Pct / 100.0; // 0 -> 1
+        obj.slitFilterMesh.material.opacity = 0.25 + attenuation * 0.72;
+        obj.slitFilterMesh.material.color.setHex(state.I2Pct === 0 ? 0x090d16 : 0x475569);
+      } else {
+        obj.slitFilterMesh.visible = false;
+      }
+    }
+
+    // Tạo Màn quan sát E gắn trên con trượt di động dọc theo giá quang học (đổi theo D)
+    function buildObservationScreenE() {
+      const group = new THREE.Group();
+      group.position.set(getScreenXPos(), 0, 0);
+
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.78 });
+
+      // Con trượt đế gắn trên thanh ray
+      const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.44, 1.62), darkMetal);
+      carriage.position.y = 0.78;
+      group.add(carriage);
+
+      // Khung viền màn E
+      const backBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, GEO.SCREEN_HEIGHT + 0.24, GEO.SCREEN_WIDTH + 0.24),
+        darkMetal
+      );
+      backBoard.position.set(0.09, GEO.OPTICAL_Y + 0.15, 0);
+      group.add(backBoard);
+
+      // Canvas độ phân giải cao (1024x512) vẽ hệ vân giao thoa thời gian thực
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 512;
+      obj.screenCanvas = canvas;
+      obj.screenCtx = canvas.getContext('2d');
+      obj.screenTex = new THREE.CanvasTexture(canvas);
+      obj.screenTex.colorSpace = THREE.SRGBColorSpace;
+      obj.screenTex.anisotropy = 8;
+
+      obj.screenDisplayMat = new THREE.MeshBasicMaterial({ map: obj.screenTex });
+      const displayPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(GEO.SCREEN_WIDTH, GEO.SCREEN_HEIGHT),
+        obj.screenDisplayMat
+      );
+      // Hướng mặt màn về phía -X (nhìn về 2 khe S1, S2)
+      // Lưu ý: với rotation.y = -PI/2, trục +u của canvas hướng theo trục +Z của thế giới 3D!
+      displayPlane.rotation.y = -Math.PI / 2;
+      displayPlane.position.set(0.0, GEO.OPTICAL_Y + 0.15, 0);
+      group.add(displayPlane);
+
+      // Đèn tỏa sáng màu bước sóng từ màn E chiếu nhẹ xuống giá quang học
+      obj.screenGlowLight = new THREE.PointLight(0x22c55e, 1.2, 8.5);
+      obj.screenGlowLight.position.set(-0.9, GEO.OPTICAL_Y, 0);
+      group.add(obj.screenGlowLight);
+
+      scene.add(group);
+      obj.screenCarriage = group;
+    }
+
+    // Vẽ hệ vân giao thoa sáng - tối, thước tọa độ x(mm), bậc vân k và điểm M lên màn E
+    function redrawScreenTexture() {
+      const ctx = obj.screenCtx;
+      const W = obj.screenCanvas.width;
+      const H = obj.screenCanvas.height;
+      const phys = computePhysics();
+      const rgb = wavelengthToRGB(state.lambda);
+
+      // Nền màn đen mờ chuyên nghiệp
+      ctx.fillStyle = '#070a10';
+      ctx.fillRect(0, 0, W, H);
+
+      const xRange = GEO.SCREEN_X_RANGE_MM; // -6.5 mm đến +6.5 mm
+
+      if (!state.powerOn) {
+        // Khi TẮT nguồn: màn E tối đen hoàn toàn, không có vân giao thoa
+        ctx.fillStyle = '#05070c';
+        ctx.fillRect(0, 0, W, H);
+
+        // Chữ mờ báo trạng thái tắt nguồn
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.font = 'bold 24px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('NGUỒN SÁNG ĐANG TẮT — KHÔNG CÓ VÂN GIAO THOA (I = 0)', W / 2, H * 0.48);
+      } else {
+        // Tính trực tiếp phân bố cường độ I(x) theo công thức giao thoa chính xác:
+        // I(x) = I1 + I2 + 2*sqrt(I1*I2)*cos(2*pi*a*x/(lambda*D))
+        const imgData = ctx.createImageData(W, H);
+        const data = imgData.data;
+
+        const I1 = phys.I1;
+        const I2 = phys.I2;
+        const cross = 2.0 * Math.sqrt(I1 * I2);
+        const invI = 1.0 / phys.iMm;
+
+        // Tính trước biên độ sáng theo chiều ngang cho từng cột px
+        const colIntensity = new Float32Array(W);
+        for (let px = 0; px < W; px++) {
+          const xMm = ((px / (W - 1)) * 2 - 1) * xRange;
+          const intensity = I1 + I2 + cross * Math.cos(2.0 * Math.PI * xMm * invI);
+          // Chuẩn hóa trên nền cực đại chuẩn 4*I0 với gamma 0.72 để nhận rõ sự thay đổi độ sáng khi giảm I2
+          const norm = Math.max(0, intensity / 4.0);
+          colIntensity[px] = Math.pow(norm, 0.72);
+        }
+
+        // Hồ sơ sáng theo chiều dọc (dải vân rõ nét ở giữa, dịu dần về 2 mép trên/dưới)
+        const rowEnvelope = new Float32Array(H);
+        const topPad = 56;
+        const botPad = 70;
+        const midY = (topPad + (H - botPad)) * 0.5;
+        const halfBand = (H - topPad - botPad) * 0.5;
+        for (let py = 0; py < H; py++) {
+          if (py < topPad || py > H - botPad) {
+            rowEnvelope[py] = 0.0;
+          } else {
+            const dy = (py - midY) / halfBand;
+            // Sáng đều ở giữa, mượt về hai đầu vân
+            rowEnvelope[py] = Math.exp(-Math.pow(dy, 4) * 1.45);
+          }
+        }
+
+        const rBase = rgb.r * 255;
+        const gBase = rgb.g * 255;
+        const bBase = rgb.b * 255;
+
+        for (let py = 0; py < H; py++) {
+          const env = rowEnvelope[py];
+          const rowOff = py * W * 4;
+          for (let px = 0; px < W; px++) {
+            const val = colIntensity[px] * env;
+            // Thêm nhẹ lõi trắng khi cực đại rất mạnh (val > 0.85) tạo cảm giác laze thật
+            const hotCore = val > 0.84 ? (val - 0.84) * 1.9 : 0;
+            const idx = rowOff + px * 4;
+            data[idx]     = Math.min(255, Math.round(7 + rBase * val + 255 * hotCore * 0.45));
+            data[idx + 1] = Math.min(255, Math.round(10 + gBase * val + 255 * hotCore * 0.45));
+            data[idx + 2] = Math.min(255, Math.round(16 + bBase * val + 255 * hotCore * 0.45));
+            data[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(imgData, 0, 0);
+
+        // Đánh dấu vân sáng trung tâm O (k = 0) và các vân sáng bậc k = ±1, ±2, ±3, ±4 ở mép trên
+        if (state.I2Pct > 0) {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          for (let k = -4; k <= 4; k++) {
+            const xk = k * phys.iMm;
+            if (Math.abs(xk) > xRange - 0.25) continue;
+            const px = ((xk + xRange) / (2 * xRange)) * W;
+
+            ctx.strokeStyle = k === 0 ? 'rgba(253, 224, 71, 0.9)' : 'rgba(226, 232, 240, 0.55)';
+            ctx.lineWidth = k === 0 ? 3 : 2;
+            ctx.beginPath();
+            ctx.moveTo(px, 38);
+            ctx.lineTo(px, 56);
+            ctx.stroke();
+
+            ctx.font = k === 0 ? 'bold 22px Inter, sans-serif' : '600 17px monospace';
+            ctx.fillStyle = k === 0 ? '#fef08a' : '#cbd5e1';
+            ctx.fillText(k === 0 ? 'O (k=0)' : (k > 0 ? `+${k}` : `${k}`), px, 22);
+          }
+        }
+      }
+
+      // Vẽ thước đo tọa độ x (mm) ở cạnh dưới màn E (luôn hiển thị để quan sát vị trí)
+      const rulerY = H - 62;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillRect(0, rulerY, W, 62);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, rulerY);
+      ctx.lineTo(W, rulerY);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let xInt = -6; xInt <= 6; xInt++) {
+        const px = ((xInt + xRange) / (2 * xRange)) * W;
+        const isZero = xInt === 0;
+        ctx.strokeStyle = isZero ? '#fde047' : '#94a3b8';
+        ctx.lineWidth = isZero ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(px, rulerY);
+        ctx.lineTo(px, rulerY + (isZero ? 20 : 14));
+        ctx.stroke();
+
+        ctx.font = isZero ? 'bold 20px monospace' : '600 18px monospace';
+        ctx.fillStyle = isZero ? '#fde047' : '#cbd5e1';
+        ctx.fillText(xInt > 0 ? `+${xInt}` : `${xInt}`, px, rulerY + 23);
+
+        // Vạch chia phụ 0.5 mm
+        if (xInt < 6) {
+          const pxHalf = ((xInt + 0.5 + xRange) / (2 * xRange)) * W;
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pxHalf, rulerY);
+          ctx.lineTo(pxHalf, rulerY + 8);
+          ctx.stroke();
+        }
+      }
+      ctx.font = '600 15px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'right';
+      ctx.fillText('x (mm)', W - 12, rulerY + 42);
+
+      // Vẽ con trỏ điểm khảo sát M trên màn E khi bật chế độ đo
+      if (state.showProbeM) {
+        const pxM = ((state.xM + xRange) / (2 * xRange)) * W;
+        ctx.save();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(pxM, 52);
+        ctx.lineTo(pxM, rulerY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Vòng tròn tâm điểm M trên trục ngang giữa màn
+        const cy = (56 + rulerY) * 0.5;
+        ctx.beginPath();
+        ctx.arc(pxM, cy, 10, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.25)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#fbbf24';
+        ctx.stroke();
+
+        // Nhãn M nhỏ trên màn E
+        const badgeX = Math.min(Math.max(pxM, 75), W - 75);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(badgeX - 56, cy - 48, 112, 28, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.font = 'bold 17px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`M (${state.xM >= 0 ? '+' : ''}${state.xM.toFixed(1)})`, badgeX, cy - 34);
+        ctx.restore();
+      }
+
+      obj.screenTex.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 5. CHÙM LAZE ĐƠN SẮC, VÙNG GIAO NHAU & SÓNG ÁNH SÁNG 3D (CUSTOM SHADER)
+    // =========================================================================
+    function buildBeamsAndWaves() {
+      // --- A. Chùm sáng laze sơ cấp từ nguồn S tới màn chắn P ---
+      const beamLen = GEO.X_SLITS - GEO.X_LASER_NOZZLE;
+      const beamMidX = (GEO.X_LASER_NOZZLE + GEO.X_SLITS) * 0.5;
+      obj.primaryBeamGroup = new THREE.Group();
+
+      // Lõi tia sáng sắc nét hơi loe nhẹ để trùm lên cả 2 khe S1, S2
+      const coreGeo = new THREE.CylinderGeometry(0.11, 0.72, beamLen, 24, 1, true);
+      coreGeo.rotateZ(Math.PI / 2); // Đầu nhỏ hướng về -X (nozzle), đầu loe hướng về +X (màn P)
+      obj.primaryBeamCoreMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, obj.primaryBeamCoreMat);
+      coreMesh.position.set(beamMidX, GEO.OPTICAL_Y, 0);
+      obj.primaryBeamGroup.add(coreMesh);
+
+      // Vỏ quầng sáng mờ bao quanh chùm laze
+      const haloGeo = new THREE.CylinderGeometry(0.18, 0.95, beamLen, 24, 1, true);
+      haloGeo.rotateZ(Math.PI / 2);
+      obj.primaryBeamHaloMat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.16,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const haloMesh = new THREE.Mesh(haloGeo, obj.primaryBeamHaloMat);
+      haloMesh.position.set(beamMidX, GEO.OPTICAL_Y, 0);
+      obj.primaryBeamGroup.add(haloMesh);
+
+      scene.add(obj.primaryBeamGroup);
+
+      // --- B. Hai chùm sáng dạng quạt tỏa ra từ S1 và S2 tới màn E ---
+      obj.fanS1Mat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.11,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      obj.fanS2Mat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.11,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+
+      obj.fanS1Mesh = new THREE.Mesh(new THREE.BufferGeometry(), obj.fanS1Mat);
+      obj.fanS2Mesh = new THREE.Mesh(new THREE.BufferGeometry(), obj.fanS2Mat);
+      scene.add(obj.fanS1Mesh);
+      scene.add(obj.fanS2Mesh);
+
+      // Đèn tỏa sáng vùng giao thoa
+      obj.zoneLight = new THREE.PointLight(0x22c55e, 0.9, 10);
+      obj.zoneLight.position.set(1.5, GEO.OPTICAL_Y + 0.5, 0);
+      scene.add(obj.zoneLight);
+
+      // --- C. Bề mặt Sóng Ánh Sáng 3D lan truyền & chồng chập từ S1, S2 (Custom GLSL Shader) ---
+      // Lưới chia mịn (160 x 110) từ u ∈ [0,1] (P -> E) và v ∈ [-1,1] (trái -> phải màn E)
+      const waveGeo = new THREE.PlaneGeometry(1, 1, 160, 110);
+      waveGeo.rotateX(-Math.PI / 2); // Nằm trên mặt phẳng ngang XZ tại trục quang học
+
+      obj.waveUniforms = {
+        uTime: { value: 0 },
+        uColor: { value: new THREE.Color(0x22c55e) },
+        uA1: { value: 1.0 },
+        uA2: { value: 1.0 },
+        uLengthX: { value: 7.2 },
+        uWidthZ: { value: GEO.SCREEN_WIDTH },
+        uSlitHalfZ: { value: 0.4 },
+        uFringeSpacingZ: { value: 0.53 }
+      };
+
+      const waveMat = new THREE.ShaderMaterial({
+        uniforms: obj.waveUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          uniform float uTime;
+          uniform float uA1;
+          uniform float uA2;
+          uniform float uLengthX;
+          uniform float uWidthZ;
+          uniform float uSlitHalfZ;
+          uniform float uFringeSpacingZ;
+
+          varying float vWaveVal;
+          varying float vEnvelope;
+          varying float vMask;
+
+          void main() {
+            // position.x ∈ [-0.5, 0.5], position.z ∈ [-0.5, 0.5]
+            float u = position.x + 0.5;          // 0 tại màn P -> 1 tại màn E
+            float v = position.z * 2.0;          // -1 -> +1 dọc theo chiều rộng
+
+            // Chiều rộng hình quạt mở rộng dần từ 2 khe ra toàn màn E
+            float halfW = mix(max(uSlitHalfZ + 0.35, 0.75), uWidthZ * 0.5, u);
+            float localX = u * uLengthX;
+            float localZ = v * halfW;
+
+            // Khoảng cách từ điểm đang xét tới 2 khe S1 (-uSlitHalfZ) và S2 (+uSlitHalfZ)
+            float r1 = length(vec2(localX, localZ + uSlitHalfZ));
+            float r2 = length(vec2(localX, localZ - uSlitHalfZ));
+            float rMid = length(vec2(localX, localZ));
+
+            // Hiệu pha chính xác đảm bảo các đường cực đại/cực tiểu trùng khít hệ vân trên màn E!
+            float denomX = max(localX, 0.32);
+            float farDiff = (6.2831853 * (localZ / denomX) * uLengthX) / max(uFringeSpacingZ, 0.08);
+            float nearDiff = 10.5 * (r2 - r1);
+            float blendFar = smoothstep(0.03, 0.22, u);
+            float phaseDiff = mix(nearDiff, farDiff, blendFar);
+
+            // Tần số lan truyền sóng trực quan (đẹp, mượt, không bị nhấp nháy)
+            float kTravel = 11.5;
+            float omega = 5.2;
+
+            float psi1 = uA1 * cos(kTravel * rMid - 0.5 * phaseDiff - omega * uTime);
+            float psi2 = uA2 * cos(kTravel * rMid + 0.5 * phaseDiff - omega * uTime);
+            float psi = (psi1 + psi2) * 0.5; // Biên độ nằm trong [-1, 1]
+
+            // Đường bao cường độ giao thoa (1 tại vân sáng, 0 tại vân tối khi A1=A2)
+            float env = sqrt(max(0.0, uA1*uA1 + uA2*uA2 + 2.0*uA1*uA2*cos(phaseDiff))) * 0.5;
+
+            // Mặt nạ làm mượt 4 biên của vùng sóng 3D
+            float edgeZ = 1.0 - smoothstep(0.76, 1.0, abs(v));
+            float edgeStart = smoothstep(0.0, 0.06, u);
+            float edgeEnd = 1.0 - smoothstep(0.95, 1.0, u);
+            float mask = edgeZ * edgeStart * edgeEnd;
+
+            // Nâng đỉnh theo trục Y tạo gợn sóng 3D sống động
+            vec3 pos = vec3(localX, psi * 0.22 * mask, localZ);
+
+            vWaveVal = psi;
+            vEnvelope = env;
+            vMask = mask;
+
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          varying float vWaveVal;
+          varying float vEnvelope;
+          varying float vMask;
+
+          void main() {
+            // Làm nổi bật các đỉnh sóng (wave crests) và đường cực đại giao thoa
+            float crest = pow(max(0.0, vWaveVal), 1.65);
+            float trough = pow(max(0.0, -vWaveVal), 2.2) * 0.25;
+            float antinodeGlow = vEnvelope * 0.26;
+
+            float alpha = (crest * 0.68 + trough + antinodeGlow) * vMask;
+            vec3 col = mix(uColor, vec3(1.0), crest * 0.35);
+
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.85));
+          }
+        `
+      });
+
+      obj.waveMesh = new THREE.Mesh(waveGeo, waveMat);
+      obj.waveMesh.position.set(GEO.X_SLITS, GEO.OPTICAL_Y, 0);
+      scene.add(obj.waveMesh);
+    }
+
+    // Cập nhật hình học chùm quạt S1, S2 và tham số sóng 3D khi D, a, lambda, I2 đổi
+    function updateBeamsAndWavesGeometry() {
+      const xP = GEO.X_SLITS;
+      const xE = getScreenXPos();
+      const lenX = xE - xP;
+      const aVis = getVisualSlitSep();
+      const z1 = -aVis / 2;
+      const z2 = +aVis / 2;
+      const halfW = GEO.SCREEN_WIDTH * 0.48;
+      const yMid = GEO.OPTICAL_Y;
+      const halfH = 0.85; // Nửa chiều cao dải quạt sáng
+
+      // Xây dựng hình khối nêm mảnh (4 mặt bên mờ) tỏa từ khe tới màn E
+      function buildFanGeo(slitZ) {
+        const verts = new Float32Array([
+          // Mặt trên của quạt
+          xP, yMid + halfH * 0.55, slitZ,
+          xE, yMid + halfH, -halfW,
+          xE, yMid + halfH, +halfW,
+          // Mặt dưới của quạt
+          xP, yMid - halfH * 0.55, slitZ,
+          xE, yMid - halfH, +halfW,
+          xE, yMid - halfH, -halfW,
+          // Mặt giữa nằm ngang
+          xP, yMid, slitZ,
+          xE, yMid, -halfW,
+          xE, yMid, +halfW
+        ]);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+        return g;
+      }
+
+      obj.fanS1Mesh.geometry.dispose();
+      obj.fanS1Mesh.geometry = buildFanGeo(z1);
+
+      obj.fanS2Mesh.geometry.dispose();
+      obj.fanS2Mesh.geometry = buildFanGeo(z2);
+
+      // Cập nhật uniform cho Shader Sóng 3D
+      const phys = computePhysics();
+      const fringeZ = (phys.iMm / GEO.SCREEN_X_RANGE_MM) * (GEO.SCREEN_WIDTH * 0.5);
+      obj.waveUniforms.uLengthX.value = lenX;
+      obj.waveUniforms.uSlitHalfZ.value = aVis * 0.5;
+      obj.waveUniforms.uFringeSpacingZ.value = fringeZ;
+      obj.waveUniforms.uA1.value = 1.0;
+      obj.waveUniforms.uA2.value = Math.sqrt(state.I2Pct / 100.0);
+
+      // Cập nhật vị trí đèn vùng giao thoa
+      obj.zoneLight.position.x = xP + lenX * 0.52;
+    }
+
+    // =========================================================================
+    // 6. TIA SÁNG HÌNH HỌC S1M, S2M VÀ ĐIỂM ĐO M TRONG KHÔNG GIAN 3D
+    // =========================================================================
+    function buildGeometricRays() {
+      obj.raysGroup = new THREE.Group();
+
+      const rayMat1 = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+      const rayMat2 = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.95 });
+
+      const geo1 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      const geo2 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+
+      obj.rayLine1 = new THREE.Line(geo1, rayMat1);
+      obj.rayLine2 = new THREE.Line(geo2, rayMat2);
+      obj.raysGroup.add(obj.rayLine1);
+      obj.raysGroup.add(obj.rayLine2);
+
+      // Quả cầu sáng nhỏ đánh dấu vị trí điểm M ngay trên mặt màn E
+      obj.probeMarker3D = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      obj.raysGroup.add(obj.probeMarker3D);
+
+      scene.add(obj.raysGroup);
+    }
+
+    function updateGeometricRays() {
+      const visible = state.powerOn && state.showRays;
+      obj.raysGroup.visible = visible;
+      if (!visible) return;
+
+      const xP = GEO.X_SLITS;
+      const xE = getScreenXPos() - 0.02;
+      const aVis = getVisualSlitSep();
+      const zM = mmToScreenZ(state.xM);
+      const y = GEO.OPTICAL_Y;
+
+      const pS1 = new THREE.Vector3(xP, y, -aVis / 2);
+      const pS2 = new THREE.Vector3(xP, y, +aVis / 2);
+      const pM = new THREE.Vector3(xE, y, zM);
+
+      obj.rayLine1.geometry.setFromPoints([pS1, pM]);
+      obj.rayLine2.geometry.setFromPoints([pS2, pM]);
+      obj.rayLine2.visible = state.I2Pct > 0;
+      obj.probeMarker3D.position.copy(pM);
+    }
+
+    // =========================================================================
+    // 7. ĐƯỜNG GIÓNG ĐO KHOẢNG CÁCH D VÀ KHOẢNG CÁCH HAI KHE a TRONG 3D
+    // =========================================================================
+    function buildDimensionGuides() {
+      const lineMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 });
+
+      // Đường đo D nằm ngay cạnh trước giá quang học
+      const dGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+      obj.dimDLine = new THREE.Line(dGeo, lineMat);
+      scene.add(obj.dimDLine);
+
+      const coneGeo = new THREE.ConeGeometry(0.10, 0.28, 12);
+      const coneMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      obj.dimDArrowL = new THREE.Mesh(coneGeo, coneMat);
+      obj.dimDArrowL.rotation.z = Math.PI / 2;
+      scene.add(obj.dimDArrowL);
+
+      obj.dimDArrowR = new THREE.Mesh(coneGeo, coneMat);
+      obj.dimDArrowR.rotation.z = -Math.PI / 2;
+      scene.add(obj.dimDArrowR);
+
+      // Ngoặc đo khoảng cách hai khe a ngay phía trên hai khe S1, S2
+      const aGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(), new THREE.Vector3(),
+        new THREE.Vector3(), new THREE.Vector3()
+      ]);
+      obj.dimABracket = new THREE.Line(aGeo, new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 }));
+      scene.add(obj.dimABracket);
+    }
+
+    function updateDimensionGuides() {
+      const xP = GEO.X_SLITS;
+      const xE = getScreenXPos();
+      const yD = 0.68;
+      const zD = 1.48;
+
+      obj.dimDLine.geometry.setFromPoints([
+        new THREE.Vector3(xP, yD, zD),
+        new THREE.Vector3(xE, yD, zD)
+      ]);
+      obj.dimDArrowL.position.set(xP + 0.14, yD, zD);
+      obj.dimDArrowR.position.set(xE - 0.14, yD, zD);
+
+      const aVis = getVisualSlitSep();
+      const yA = GEO.OPTICAL_Y + 1.42;
+      obj.dimABracket.geometry.setFromPoints([
+        new THREE.Vector3(xP, yA - 0.12, -aVis / 2),
+        new THREE.Vector3(xP, yA, -aVis / 2),
+        new THREE.Vector3(xP, yA, +aVis / 2),
+        new THREE.Vector3(xP, yA - 0.12, +aVis / 2)
+      ]);
+
+      const showGuides = state.showLabels;
+      obj.dimDLine.visible = showGuides;
+      obj.dimDArrowL.visible = showGuides;
+      obj.dimDArrowR.visible = showGuides;
+      obj.dimABracket.visible = showGuides;
+    }
+
+    // =========================================================================
+    // 8. ĐỒ THỊ 2D PHÂN BỐ CƯỜNG ĐỘ SÁNG I(x) TRÊN MÀN E
+    // =========================================================================
+    function redrawIntensityGraph() {
+      const canvas = document.getElementById('intensity-graph');
+      if (!canvas || !state.graphVisible) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(240, Math.floor(rect.width * dpr));
+      const h = Math.max(100, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const cw = rect.width;
+      const ch = rect.height;
+
+      const padL = 34;
+      const padR = 12;
+      const padT = 14;
+      const padB = 24;
+      const plotW = cw - padL - padR;
+      const plotH = ch - padT - padB;
+
+      // Xóa nền
+      ctx.fillStyle = '#050914';
+      ctx.fillRect(0, 0, cw, ch);
+
+      const xMin = -6.0;
+      const xMax = 6.0;
+      const iMaxAxis = 4.35;
+
+      const mapX = x => padL + ((x - xMin) / (xMax - xMin)) * plotW;
+      const mapY = I => padT + plotH - (I / iMaxAxis) * plotH;
+
+      // Lưới ngang (0, 1, 2, 3, 4 I0)
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let iv = 0; iv <= 4; iv++) {
+        const py = mapY(iv);
+        ctx.strokeStyle = iv === 0 ? 'rgba(148, 163, 184, 0.45)' : 'rgba(51, 65, 85, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, py);
+        ctx.lineTo(cw - padR, py);
+        ctx.stroke();
+
+        if (iv === 0 || iv === 2 || iv === 4) {
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText(`${iv}I₀`, padL - 5, py);
+        }
+      }
+
+      // Lưới dọc x (mm)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let xv = -6; xv <= 6; xv += 2) {
+        const px = mapX(xv);
+        ctx.strokeStyle = xv === 0 ? 'rgba(253, 224, 71, 0.25)' : 'rgba(51, 65, 85, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(px, padT);
+        ctx.lineTo(px, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = xv === 0 ? '#fde047' : '#94a3b8';
+        ctx.fillText(xv === 0 ? '0' : `${xv}`, px, padT + plotH + 5);
+      }
+
+      const phys = computePhysics();
+      const rgb = wavelengthToRGB(state.lambda);
+      const samples = 240;
+
+      // 1) Đường nét đứt mờ tham chiếu trạng thái chuẩn (I1 = I2 = 100%)
+      if (state.powerOn) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.32)';
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let s = 0; s <= samples; s++) {
+          const x = xMin + (s / samples) * (xMax - xMin);
+          const Istd = 2.0 + 2.0 * Math.cos(2.0 * Math.PI * x / phys.iMm);
+          const px = mapX(x);
+          const py = mapY(Istd);
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2) Đường nét liền trạng thái hiện tại
+      if (!state.powerOn) {
+        // Đường phẳng I = 0 khi nguồn đang tắt
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(padL, mapY(0));
+        ctx.lineTo(cw - padR, mapY(0));
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.85)';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Nguồn đang tắt — Cường độ sáng I(x) = 0', padL + plotW / 2, padT + plotH * 0.45);
+      } else {
+        // Tô màu gradient nhẹ dưới đường đồ thị
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        grad.addColorStop(0, `rgba(${Math.round(rgb.r * 255)}, ${Math.round(rgb.g * 255)}, ${Math.round(rgb.b * 255)}, 0.42)`);
+        grad.addColorStop(1, `rgba(${Math.round(rgb.r * 255)}, ${Math.round(rgb.g * 255)}, ${Math.round(rgb.b * 255)}, 0.02)`);
+
+        const cross = 2.0 * Math.sqrt(phys.I1 * phys.I2);
+        ctx.beginPath();
+        ctx.moveTo(mapX(xMin), mapY(0));
+        for (let s = 0; s <= samples; s++) {
+          const x = xMin + (s / samples) * (xMax - xMin);
+          const Icurr = phys.I1 + phys.I2 + cross * Math.cos(2.0 * Math.PI * x / phys.iMm);
+          ctx.lineTo(mapX(x), mapY(Icurr));
+        }
+        ctx.lineTo(mapX(xMax), mapY(0));
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Nét liền chính màu theo bước sóng
+        ctx.strokeStyle = rgb.css;
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        for (let s = 0; s <= samples; s++) {
+          const x = xMin + (s / samples) * (xMax - xMin);
+          const Icurr = phys.I1 + phys.I2 + cross * Math.cos(2.0 * Math.PI * x / phys.iMm);
+          const px = mapX(x);
+          const py = mapY(Icurr);
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Đánh dấu điểm M trên đồ thị
+        if (state.showProbeM) {
+          const pxM = mapX(state.xM);
+          const pyM = mapY(phys.IM);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.moveTo(pxM, padT);
+          ctx.lineTo(pxM, padT + plotH);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.beginPath();
+          ctx.arc(pxM, pyM, 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 9. ĐỒNG BỘ TOÀN BỘ HIỂN THỊ 3D, ÁNH SÁNG, GIAO DIỆN & THÔNG SỐ
+    // =========================================================================
+    function updateAllVisuals() {
+      const rgb = wavelengthToRGB(state.lambda);
+      const phys = computePhysics();
+
+      // 1) Cập nhật Bộ nguồn điện K
+      updatePowerMeterTexture();
+      obj.powerSwitchPivot.rotation.x = state.powerOn ? -0.32 : 0.32;
+      obj.powerLedMesh.material.color.setHex(state.powerOn ? 0x10b981 : 0x1e293b);
+      obj.powerLedMesh.material.emissive.setHex(state.powerOn ? 0x10b981 : 0x000000);
+      obj.powerLedMesh.material.emissiveIntensity = state.powerOn ? 2.4 : 0;
+      obj.powerLedLight.intensity = state.powerOn ? 1.5 : 0;
+
+      // 2) Cập nhật nguồn laze & tia sáng
+      obj.laserNozzleGlow.material.color.copy(state.powerOn ? rgb.hex : new THREE.Color(0x0f172a));
+      obj.laserPointLight.color.copy(rgb.hex);
+      obj.laserPointLight.intensity = state.powerOn ? 1.8 : 0;
+
+      obj.primaryBeamGroup.visible = state.powerOn;
+      obj.primaryBeamCoreMat.color.copy(rgb.hex);
+      obj.primaryBeamHaloMat.color.copy(rgb.hex);
+
+      // 3) Cập nhật màn chắn P (hai khe S1, S2 & kính làm mờ S2)
+      updateSlitGeometry();
+      obj.slitGlowS1.visible = state.powerOn;
+      obj.slitGlowS1.material.color.copy(rgb.hex);
+
+      obj.slitGlowS2.visible = state.powerOn && state.I2Pct > 0;
+      obj.slitGlowS2.material.color.copy(rgb.hex);
+      obj.slitGlowS2.material.opacity = 0.25 + 0.75 * Math.sqrt(state.I2Pct / 100.0);
+
+      // 4) Cập nhật vị trí màn quan sát E dọc thanh ray theo D
+      obj.screenCarriage.position.x = getScreenXPos();
+      redrawScreenTexture();
+      obj.screenGlowLight.color.copy(rgb.hex);
+      obj.screenGlowLight.intensity = state.powerOn ? (0.85 + 0.55 * (state.I2Pct / 100.0)) : 0;
+
+      // 5) Cập nhật vùng giao nhau & sóng 3D
+      updateBeamsAndWavesGeometry();
+      obj.fanS1Mesh.visible = state.powerOn;
+      obj.fanS1Mat.color.copy(rgb.hex);
+
+      obj.fanS2Mesh.visible = state.powerOn && state.I2Pct > 0;
+      obj.fanS2Mat.color.copy(rgb.hex);
+      obj.fanS2Mat.opacity = 0.11 * Math.sqrt(state.I2Pct / 100.0);
+
+      obj.waveMesh.visible = state.powerOn && state.showWaves;
+      obj.waveUniforms.uColor.value.copy(rgb.hex);
+
+      obj.zoneLight.color.copy(rgb.hex);
+      obj.zoneLight.intensity = state.powerOn ? 1.15 : 0;
+
+      // 6) Cập nhật tia sáng hình học S1M, S2M và đường gióng D, a
+      updateGeometricRays();
+      updateDimensionGuides();
+
+      // 7) Cập nhật giao diện bảng điều khiển, telemetry và đồ thị 2D
+      updateControlPanelUI(rgb, phys);
+      redrawIntensityGraph();
+    }
+
+    function updateControlPanelUI(rgb, phys) {
+      // Trạng thái nguồn trên header & nút công tắc
+      const banner = document.getElementById('power-status-banner');
+      const led = document.getElementById('status-led');
+      const statusText = document.getElementById('status-text');
+      const powerBtn = document.getElementById('btn-power-toggle');
+      const powerBtnText = document.getElementById('btn-power-text');
+      const powerBtnInd = document.getElementById('btn-power-indicator');
+      const lblPowerDot = document.getElementById('lbl-power-dot');
+
+      if (state.powerOn) {
+        banner.className = 'mt-1 flex items-center gap-1.5 text-xs font-medium text-emerald-300';
+        led.className = 'w-2 h-2 rounded-full bg-emerald-400 text-emerald-400 led-pulse';
+        statusText.textContent = 'Nguồn sáng ĐANG BẬT — Hiện tượng giao thoa hoạt động';
+
+        powerBtn.className = 'w-full py-2.5 px-3 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all duration-200 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white shadow-lg shadow-emerald-950/60 border border-emerald-300/40 active:scale-[0.98]';
+        powerBtnText.textContent = 'TẮT NGUỒN LAZE (K)';
+        powerBtnInd.className = 'w-3 h-3 rounded-full bg-white shadow-[0_0_10px_#fff]';
+        lblPowerDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      } else {
+        banner.className = 'mt-1 flex items-center gap-1.5 text-xs font-medium text-rose-300';
+        led.className = 'w-2 h-2 rounded-full bg-rose-500';
+        statusText.textContent = 'Nguồn sáng ĐANG TẮT — Không xảy ra hiện tượng giao thoa';
+
+        powerBtn.className = 'w-full py-2.5 px-3 rounded-xl font-bold text-sm tracking-wide flex items-center justify-center gap-2.5 transition-all duration-200 bg-gradient-to-r from-rose-700 to-red-600 hover:from-rose-600 hover:to-red-500 text-white shadow-lg shadow-rose-950/60 border border-rose-300/35 active:scale-[0.98]';
+        powerBtnText.textContent = 'BẬT NGUỒN LAZE (K)';
+        powerBtnInd.className = 'w-3 h-3 rounded-full bg-slate-900 border border-rose-300/60';
+        lblPowerDot.className = 'w-2 h-2 rounded-full bg-slate-600';
+      }
+
+      // Giá trị thanh trượt
+      document.getElementById('slider-lambda').value = state.lambda;
+      document.getElementById('val-lambda').textContent = `${state.lambda} nm`;
+      document.getElementById('val-lambda-name').textContent = `(${rgb.name})`;
+      document.getElementById('lambda-swatch').style.backgroundColor = rgb.css;
+      document.getElementById('legend-current-line').style.backgroundColor = state.powerOn ? rgb.css : '#ef4444';
+
+      document.getElementById('slider-a').value = state.a.toFixed(2);
+      document.getElementById('val-a').textContent = `${state.a.toFixed(2)} mm`;
+
+      document.getElementById('slider-D').value = state.D.toFixed(2);
+      document.getElementById('val-D').textContent = `${state.D.toFixed(2)} m`;
+
+      document.getElementById('slider-I2').value = state.I2Pct;
+      document.getElementById('val-I2').textContent = `${state.I2Pct}%`;
+
+      const s2Note = document.getElementById('s2-filter-note');
+      if (state.I2Pct === 100) {
+        s2Note.textContent = 'Hai khe sáng bằng nhau (I₁ = I₂ = I₀)';
+        s2Note.className = 'text-[10.5px] text-slate-400 mt-0.5';
+      } else if (state.I2Pct === 0) {
+        s2Note.textContent = 'Che kín hoàn toàn khe S₂ — Mất vân giao thoa!';
+        s2Note.className = 'text-[10.5px] text-rose-300 font-medium mt-0.5';
+      } else {
+        s2Note.textContent = `Đặt kính làm mờ trước S₂ (I₂ = ${(state.I2Pct / 100).toFixed(2)} I₀)`;
+        s2Note.className = 'text-[10.5px] text-amber-300 font-medium mt-0.5';
+      }
+
+      document.getElementById('slider-xM').value = state.xM.toFixed(1);
+      document.getElementById('val-xM').textContent = `${state.xM >= 0 ? '+' : ''}${state.xM.toFixed(1)} mm`;
+      document.getElementById('chk-probe-m').checked = state.showProbeM;
+
+      // Nhận xét điểm khảo sát M
+      const probeSummary = document.getElementById('probe-m-summary');
+      probeSummary.innerHTML = `<span class="text-slate-400">x<sub>M</sub> / i = </span><b class="font-mono-num text-amber-300">${phys.kM >= 0 ? '+' : ''}${phys.kM.toFixed(2)}</b><br/><span class="${state.powerOn ? 'text-sky-200' : 'text-rose-300'}">${phys.statusM}</span>`;
+
+      // Hộp Live Telemetry
+      document.getElementById('tel-i').textContent = `${phys.iMm.toFixed(2)} mm`;
+      document.getElementById('tel-k').textContent = `${phys.kM >= 0 ? '+' : ''}${phys.kM.toFixed(2)}`;
+      document.getElementById('tel-imax').textContent = `${phys.Imax.toFixed(2)} I₀`;
+      document.getElementById('tel-imin').textContent = `${phys.Imin.toFixed(2)} I₀`;
+
+      // Cập nhật nhãn đo 3D
+      document.getElementById('lbl-dist-D').textContent = `D = ${state.D.toFixed(2)} m`;
+      document.getElementById('lbl-dist-a').textContent = `a = ${state.a.toFixed(2)} mm`;
+
+      // Trạng thái các nút toggle
+      syncToggleBtn('btn-toggle-labels', state.showLabels);
+      syncToggleBtn('btn-toggle-waves', state.showWaves);
+      syncToggleBtn('btn-toggle-rays', state.showRays);
+    }
+
+    function syncToggleBtn(id, isOn) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      if (isOn) {
+        btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/35 hover:bg-emerald-500/30 transition';
+      } else {
+        btn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/70 text-slate-400 border border-slate-600/40 hover:bg-slate-700/80 transition';
+      }
+    }
+
+    // =========================================================================
+    // 10. CHIẾU NHÃN TIẾNG VIỆT 2D THEO TỌA ĐỘ 3D MƯỢT MÀ
+    // =========================================================================
+    const tempVec = new THREE.Vector3();
+
+    function projectLabel(elId, worldPos, visibleCond = true) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (!state.showLabels || !visibleCond) {
+        el.style.opacity = '0';
+        el.style.display = 'none';
+        return;
+      }
+
+      tempVec.copy(worldPos).project(camera);
+      // Kiểm tra điểm có nằm trước mặt phẳng camera không (z < 1)
+      if (tempVec.z > 1.0) {
+        el.style.opacity = '0';
+        el.style.display = 'none';
+        return;
+      }
+
+      const x = (tempVec.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-tempVec.y * 0.5 + 0.5) * window.innerHeight;
+
+      el.style.display = 'flex';
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.opacity = '1';
+    }
+
+    function updateAllLabels() {
+      const xP = GEO.X_SLITS;
+      const xE = getScreenXPos();
+
+      projectLabel('lbl-power', new THREE.Vector3(-9.4, 1.85, 2.15));
+      projectLabel('lbl-laser', new THREE.Vector3(GEO.X_LASER, GEO.OPTICAL_Y + 0.9, 0));
+      projectLabel('lbl-slits', new THREE.Vector3(xP, GEO.OPTICAL_Y + 2.05, 0));
+      projectLabel('lbl-zone', new THREE.Vector3((xP + xE) * 0.5, GEO.OPTICAL_Y + 1.15, 0), state.powerOn);
+      projectLabel('lbl-screen', new THREE.Vector3(xE, GEO.OPTICAL_Y + 2.35, 0));
+      projectLabel('lbl-center-o', new THREE.Vector3(xE - 0.15, GEO.OPTICAL_Y + 0.15, 0), state.powerOn && state.I2Pct > 0);
+      projectLabel('lbl-dist-D', new THREE.Vector3((xP + xE) * 0.5, 0.72, 1.72));
+      projectLabel('lbl-dist-a', new THREE.Vector3(xP, GEO.OPTICAL_Y + 1.56, 0));
+    }
+
+    // =========================================================================
+    // 11. SỰ KIỆN TƯƠNG TÁC NGƯỜI DÙNG (SLIDERS, KỊCH BẢN, CAMERA, CLICK 3D)
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.style.opacity = '1';
+      box.style.transform = 'translate(-50%, 0)';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.style.opacity = '0';
+        box.style.transform = 'translate(-50%, -8px)';
+      }, 2800);
+    }
+
+    function moveCameraPreset(pos, lookAt, activeBtnId) {
+      camTransition.targetPos.copy(pos);
+      camTransition.targetLook.copy(lookAt);
+      camTransition.active = true;
+
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.className = 'cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-700/60 border border-transparent transition';
+      });
+      const active = document.getElementById(activeBtnId);
+      if (active) {
+        active.className = 'cam-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/40 hover:bg-sky-500/35 transition';
+      }
+    }
+
+    function togglePower() {
+      state.powerOn = !state.powerOn;
+      updateAllVisuals();
+      showToast(state.powerOn
+        ? 'Đã BẬT nguồn laze K — Hệ vân giao thoa hiển thị trên màn E'
+        : 'Đã TẮT nguồn laze K — Không có ánh sáng & không xảy ra giao thoa');
+    }
+
+    function bindUIEvents() {
+      // Nút bật/tắt nguồn K
+      document.getElementById('btn-power-toggle').addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        togglePower();
+      });
+
+      // Phím Space để bật/tắt nguồn nhanh
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space') {
+          const tag = document.activeElement ? document.activeElement.tagName : '';
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+            e.preventDefault();
+            togglePower();
+          }
+        }
+      });
+
+      // Bấm trực tiếp vào Bộ nguồn điện K trong không gian 3D
+      let pointerDownPos = { x: 0, y: 0 };
+      const domEl = renderer.domElement;
+
+      domEl.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      domEl.addEventListener('pointerup', (e) => {
+        const dx = e.clientX - pointerDownPos.x;
+        const dy = e.clientY - pointerDownPos.y;
+        if (Math.hypot(dx, dy) > 6) return; // Người dùng đang kéo xoay camera, không phải click
+
+        const rect = domEl.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(obj.powerGroup.children, true);
+        if (hits.length > 0) {
+          togglePower();
+        }
+      });
+
+      // Đổi con trỏ chuột thành bàn tay khi di chuột qua Bộ nguồn K
+      domEl.addEventListener('pointermove', (e) => {
+        const rect = domEl.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(obj.powerGroup.children, true);
+        domEl.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      });
+
+      // Các thanh trượt thông số
+      document.getElementById('slider-lambda').addEventListener('input', (e) => {
+        state.lambda = parseInt(e.target.value, 10);
+        updateAllVisuals();
+      });
+
+      document.getElementById('slider-a').addEventListener('input', (e) => {
+        state.a = parseFloat(e.target.value);
+        updateAllVisuals();
+      });
+
+      document.getElementById('slider-D').addEventListener('input', (e) => {
+        state.D = parseFloat(e.target.value);
+        updateAllVisuals();
+      });
+
+      document.getElementById('slider-I2').addEventListener('input', (e) => {
+        state.I2Pct = parseInt(e.target.value, 10);
+        updateAllVisuals();
+      });
+
+      document.getElementById('slider-xM').addEventListener('input', (e) => {
+        state.xM = parseFloat(e.target.value);
+        state.showProbeM = true;
+        updateAllVisuals();
+      });
+
+      document.getElementById('chk-probe-m').addEventListener('change', (e) => {
+        state.showProbeM = e.target.checked;
+        updateAllVisuals();
+      });
+
+      // Các nút kịch bản nhanh hỗ trợ giải bài tập TSA
+      document.getElementById('preset-default').addEventListener('click', () => {
+        state.powerOn = true;
+        state.lambda = 550;
+        state.a = 1.00;
+        state.D = 2.00;
+        state.I2Pct = 100;
+        state.xM = 3.0;
+        updateAllVisuals();
+        showToast('Đã khôi phục thông số mặc định: λ = 550nm, a = 1mm, D = 2m');
+      });
+
+      document.getElementById('preset-q2').addEventListener('click', () => {
+        state.powerOn = true;
+        state.I2Pct = 50;
+        updateAllVisuals();
+        showToast('Câu 2: Làm mờ khe S₂ còn 50% → Vạch sáng giảm còn 2.91 I₀, vạch tối tăng lên 0.09 I₀');
+      });
+
+      document.getElementById('preset-q3').addEventListener('click', () => {
+        state.powerOn = true;
+        const oldLam = state.lambda;
+        const newLam = Math.min(750, Math.round(oldLam * 1.2));
+        state.lambda = newLam;
+        updateAllVisuals();
+        showToast(`Câu 3: Tăng λ lên 1,2 lần (${oldLam} nm → ${newLam} nm) — Quan sát khoảng vân i tăng tỉ lệ thuận!`);
+      });
+
+      document.getElementById('preset-q5').addEventListener('click', () => {
+        state.powerOn = true;
+        state.a = 1.00;
+        state.D = 2.00;
+        state.I2Pct = 100;
+        state.xM = 3.0;
+        state.showProbeM = true;
+        state.showRays = true;
+        updateAllVisuals();
+        moveCameraPreset(new THREE.Vector3(-1.2, 4.1, 8.8), new THREE.Vector3(getScreenXPos() - 0.5, GEO.OPTICAL_Y, 0.7), 'cam-screen');
+        showToast('Câu 5: Đã đặt a = 1mm, D = 2m, xM = 3mm. Hãy kéo thanh trượt λ để tìm vân sáng bậc 4 (k = 4.00)!');
+      });
+
+      // Các góc nhìn camera nhanh
+      document.getElementById('cam-overview').addEventListener('click', () => {
+        moveCameraPreset(new THREE.Vector3(-1.5, 8.2, 16.5), new THREE.Vector3(0.6, 2.2, 0), 'cam-overview');
+      });
+
+      document.getElementById('cam-top').addEventListener('click', () => {
+        const midX = (GEO.X_SLITS + getScreenXPos()) * 0.5;
+        state.showWaves = true;
+        updateAllVisuals();
+        moveCameraPreset(new THREE.Vector3(midX, 14.8, 0.01), new THREE.Vector3(midX, GEO.OPTICAL_Y, 0), 'cam-top');
+      });
+
+      document.getElementById('cam-screen').addEventListener('click', () => {
+        const xE = getScreenXPos();
+        moveCameraPreset(new THREE.Vector3(xE - 7.8, 3.2, 2.2), new THREE.Vector3(xE, GEO.OPTICAL_Y + 0.1, 0), 'cam-screen');
+      });
+
+      // Bật/tắt nhãn 3D, sóng 3D, tia sáng hình học
+      document.getElementById('btn-toggle-labels').addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        updateAllVisuals();
+      });
+
+      document.getElementById('btn-toggle-waves').addEventListener('click', () => {
+        state.showWaves = !state.showWaves;
+        updateAllVisuals();
+      });
+
+      document.getElementById('btn-toggle-rays').addEventListener('click', () => {
+        state.showRays = !state.showRays;
+        updateAllVisuals();
+      });
+
+      // Thu gọn / mở rộng bảng điều khiển
+      document.getElementById('btn-collapse-panel').addEventListener('click', () => {
+        state.panelCollapsed = !state.panelCollapsed;
+        const panel = document.getElementById('control-panel');
+        const icon = document.getElementById('collapse-icon');
+        const label = document.getElementById('collapse-label');
+        if (state.panelCollapsed) {
+          panel.classList.add('hidden');
+          icon.textContent = '❮';
+          label.textContent = 'Mở bảng điều khiển';
+        } else {
+          panel.classList.remove('hidden');
+          icon.textContent = '❯';
+          label.textContent = 'Thu gọn bảng điều khiển';
+        }
+      });
+
+      // Thu gọn / mở đồ thị 2D
+      document.getElementById('btn-toggle-graph').addEventListener('click', () => {
+        state.graphVisible = !state.graphVisible;
+        const wrap = document.getElementById('graph-canvas-wrap');
+        const btn = document.getElementById('btn-toggle-graph');
+        if (state.graphVisible) {
+          wrap.classList.remove('hidden');
+          btn.textContent = 'Ẩn';
+          redrawIntensityGraph();
+        } else {
+          wrap.classList.add('hidden');
+          btn.textContent = 'Hiện';
+        }
+      });
+
+      // Hộp thoại tóm tắt Đề bài TSA
+      const modal = document.getElementById('problem-modal');
+      document.getElementById('btn-open-problem').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btn-close-problem').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      // Tự động co giãn Canvas & đồ thị khi thay đổi kích thước cửa sổ
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        redrawIntensityGraph();
+      });
+
+      // Trên màn hình điện thoại nhỏ, mặc định thu gọn bảng điều khiển để lộ rõ mô hình 3D
+      if (window.innerWidth < 680) {
+        document.getElementById('btn-collapse-panel').click();
+      }
+    }
+
+    // =========================================================================
+    // 12. VÒNG LẶP RENDER 60FPS
+    // =========================================================================
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Cập nhật thời gian cho sóng giao thoa 3D & hiệu ứng rung nhẹ cường độ chùm laze
+      if (state.powerOn) {
+        obj.waveUniforms.uTime.value = elapsed;
+        obj.primaryBeamHaloMat.opacity = 0.14 + 0.03 * Math.sin(elapsed * 5.0);
+      }
+
+      // Chuyển động mượt khi chọn góc nhìn camera đặt trước
+      if (camTransition.active) {
+        camera.position.lerp(camTransition.targetPos, 0.085);
+        controls.target.lerp(camTransition.targetLook, 0.085);
+        if (
+          camera.position.distanceTo(camTransition.targetPos) < 0.05 &&
+          controls.target.distanceTo(camTransition.targetLook) < 0.05
+        ) {
+          camTransition.active = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateAllLabels();
+    }
+
+    // Bắt đầu chạy sau khi trang tải xong
+    window.addEventListener('load', initApp);
+  </script>
+</body>
+</html>
