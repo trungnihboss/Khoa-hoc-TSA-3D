@@ -1,0 +1,2940 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D Dạ Dày – Trào Ngược GERD &amp; Thoát Vị Hoành (TSA Ngữ liệu 02)</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Inter & JetBrains Mono hỗ trợ đầy đủ tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Import Map cho Three.js & OrbitControls từ jsDelivr -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #0d1729 0%, #060a14 70%, #03060c 100%);
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Khung WebGL 3D toàn màn hình */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* Lớp SVG đường dẫn và nhãn chú thích 2D chiếu từ 3D */
+    #label-lines-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 9;
+    }
+
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 3.5px 9px;
+      border-radius: 999px;
+      background: rgba(8, 14, 28, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f1f5f9;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: opacity 0.15s ease;
+    }
+
+    .label-3d.lbl-danger {
+      border-color: rgba(248, 113, 113, 0.72);
+      background: rgba(52, 12, 20, 0.88);
+      color: #fecaca;
+    }
+
+    .label-3d.lbl-cyan {
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #bae6fd;
+    }
+
+    .label-3d.lbl-emerald {
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+    }
+
+    .label-3d.lbl-amber {
+      border-color: rgba(251, 191, 36, 0.7);
+      color: #fef08a;
+    }
+
+    /* Glassmorphism chuẩn y sinh tối */
+    .glass-panel {
+      background: rgba(9, 15, 29, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Thanh trượt y khoa */
+    input[type="range"].med-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.88);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].med-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].med-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].med-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+    }
+
+    /* Dải màu pH cho thanh trượt pH */
+    input[type="range"]#slider-ph {
+      background: linear-gradient(
+        90deg,
+        #f97316 0%,
+        #facc15 24%,
+        #fde047 42%,
+        #86efac 62%,
+        #2dd4bf 82%,
+        #38bdf8 100%
+      );
+    }
+
+    /* Thanh cuộn tinh gọn */
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.52);
+    }
+
+    @keyframes pulse-border {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+      50% { box-shadow: 0 0 14px 2px rgba(244, 63, 94, 0.65); }
+    }
+    .alert-pulse {
+      animation: pulse-border 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- Khung 3D WebGL -->
+  <div id="canvas-container"></div>
+
+  <!-- Lớp đường nối mảnh cho nhãn 3D -->
+  <svg id="label-lines-svg"></svg>
+
+  <!-- Lớp nhãn tiếng Việt chiếu từ 3D -->
+  <div id="labels-layer"></div>
+
+  <!-- THANH ĐỈNH: TIÊU ĐỀ, CHUYỂN TAB ĐẠI THỂ / VI THỂ & CÁC NÚT NHANH -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+    <!-- Thương hiệu & Chuyển Tab 2 góc nhìn -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center gap-2 px-2 py-1">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-rose-500/20 border border-rose-400/45 text-rose-300 text-xs font-extrabold">3D</span>
+        <div>
+          <h1 class="text-xs sm:text-sm font-bold text-slate-100 leading-tight">Giải Phẫu GERD &amp; Thoát Vị Hoành</h1>
+          <p class="text-[10px] text-slate-400 leading-tight hidden sm:block">Ngữ liệu 02 — TSA Tư Duy Khoa Học</p>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-slate-700/80 hidden sm:block"></div>
+
+      <!-- 2 Tab góc nhìn 3D -->
+      <div class="flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-700/60">
+        <button id="tab-macro" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/30 text-sky-100 border border-sky-400/50 transition">
+          1. Giải phẫu Đại thể
+        </button>
+        <button id="tab-micro" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent transition">
+          2. Vi thể: Tế bào viền &amp; Bơm Proton
+        </button>
+      </div>
+    </div>
+
+    <!-- Thanh công cụ hiển thị nhanh -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex flex-wrap items-center gap-1">
+      <button id="btn-cam-reset" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 transition" title="Đặt lại góc nhìn chuẩn">
+        ↺ Góc chuẩn
+      </button>
+      <button id="btn-cam-les" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 transition" title="Phóng cận cảnh Cơ thắt LES & Cơ hoành">
+        🔍 Cận cảnh LES
+      </button>
+      <button id="btn-toggle-labels" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 hover:bg-emerald-500/30 transition">
+        Nhãn tiếng Việt
+      </button>
+      <button id="btn-toggle-barrett" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-600/50 hover:bg-orange-500/20 hover:text-orange-200 transition">
+        Thực quản Barrett
+      </button>
+      <button id="btn-open-modal" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/45 hover:bg-amber-500/30 transition">
+        📘 Đề bài &amp; Công thức NL02
+      </button>
+    </div>
+  </header>
+
+  <!-- THANH ĐIỀU KHIỂN BÊN TRÁI (CÓ THỂ THU GỌN) -->
+  <aside class="fixed top-[66px] sm:top-[64px] left-2.5 bottom-2.5 z-20 flex flex-col items-start pointer-events-none max-w-[calc(100vw-20px)]">
+    <button id="btn-collapse-left" class="pointer-events-auto mb-1.5 glass-panel px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800/90 transition flex items-center gap-1.5">
+      <span id="left-collapse-icon">❮</span>
+      <span id="left-collapse-text">Thu gọn bảng điều khiển</span>
+    </button>
+
+    <div id="left-panel" class="pointer-events-auto glass-panel rounded-2xl w-[328px] max-w-full max-h-full overflow-y-auto custom-scroll p-3.5 space-y-3.5">
+      <!-- 1. TRẠNG THÁI GIẢI PHẪU -->
+      <div>
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-sky-300/90 mb-1.5 flex items-center justify-between">
+          <span>1. Trạng thái Giải phẫu</span>
+          <span class="text-[10px] font-normal text-slate-400">3 thể giải phẫu</span>
+        </div>
+        <div class="space-y-1.5">
+          <button data-anatomy="normal" class="anat-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80">
+            <div class="flex items-center justify-between">
+              <span>Bình thường</span>
+              <span class="font-mono-num text-[10px] text-emerald-300">LES ~22 mmHg</span>
+            </div>
+            <div class="text-[10.5px] font-normal text-slate-400 mt-0.5">LES dưới cơ hoành, van đóng kín, không trào ngược</div>
+          </button>
+
+          <button data-anatomy="type1" class="anat-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-rose-500/20 text-rose-100 border-rose-400/55">
+            <div class="flex items-center justify-between">
+              <span>Thoát vị Loại I – Thể trượt (Ca chị Nhi)</span>
+              <span class="font-mono-num text-[10px] text-rose-300">+3,2 cm</span>
+            </div>
+            <div class="text-[10.5px] font-normal text-rose-200/80 mt-0.5">LES &amp; tâm vị trượt lên trên cơ hoành, LES yếu ~7,5 mmHg</div>
+          </button>
+
+          <button data-anatomy="type2" class="anat-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80">
+            <div class="flex items-center justify-between">
+              <span>Thoát vị Loại II – Thể cuốn</span>
+              <span class="font-mono-num text-[10px] text-amber-300">Túi phúc mạc</span>
+            </div>
+            <div class="text-[10.5px] font-normal text-slate-400 mt-0.5">LES dưới cơ hoành, đáy vị cuộn chui lên cạnh thực quản</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. THUỐC & TÁC NHÂN SINH - HÓA -->
+      <div class="pt-2.5 border-t border-slate-700/65">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300/90 mb-1.5 flex items-center justify-between">
+          <span>2. Thuốc &amp; Tác nhân Sinh – Hóa</span>
+          <span class="text-[10px] font-normal text-slate-400">5 kịch bản TSA</span>
+        </div>
+        <div class="space-y-1.5">
+          <button data-drug="none" class="drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-amber-500/20 text-amber-100 border-amber-400/55">
+            1. Chưa uống thuốc (GERD cấp • pH 1,0)
+          </button>
+          <button data-drug="ppi" class="drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80">
+            2. Thuốc PPI (Omeprazole • Khóa -S-S-)
+          </button>
+          <button data-drug="almg" class="drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80">
+            3. Hỗn dịch Al(OH)₃ + Mg(OH)₂ (Câu 11)
+          </button>
+          <button data-drug="co2" class="drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80">
+            4. Muối NaHCO₃ / CaCO₃ (Sinh CO₂↑ • Câu 7)
+          </button>
+          <button data-drug="gastrin" class="drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80">
+            5. Ăn giàu đạm + Sữa (Hồi ứng Gastrin • Câu 13)
+          </button>
+        </div>
+
+        <!-- Nút điều khiển 2 pha của Hồi ứng Gastrin (hiện khi chọn kịch bản 5) -->
+        <div id="gastrin-phase-box" class="hidden mt-2 p-2 rounded-xl bg-orange-950/50 border border-orange-400/40">
+          <div class="flex items-center justify-between text-[11px] font-bold text-orange-200 mb-1.5">
+            <span>Diễn tiến Hồi ứng Gastrin</span>
+            <span id="gastrin-timer-badge" class="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-orange-500/25">Pha 1</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-gastrin-p1" class="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-sky-500/30 text-sky-100 border border-sky-400/50">
+              Pha 1 (0–30p): Đệm pH 4,5
+            </button>
+            <button id="btn-gastrin-p2" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 text-slate-300 border border-slate-600/50">
+              Pha 2 (90p): Gastrin bật lại
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. TƯ THẾ CƠ THỂ -->
+      <div class="pt-2.5 border-t border-slate-700/65">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-emerald-300/90 mb-1.5">
+          3. Tư thế Cơ thể (Trọng lực)
+        </div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-posture-stand" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-400/50 transition">
+            🧍 Đứng thẳng (90°)
+          </button>
+          <button id="btn-posture-lie" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/75 text-slate-300 border border-slate-700/60 hover:bg-slate-700/80 transition">
+            🛌 Nằm ngửa sau ăn (0°)
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. THANH TRƯỢT THÔNG SỐ SINH - LÝ - HÓA -->
+      <div class="pt-2.5 border-t border-slate-700/65 space-y-2.5">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-violet-300/90">
+          4. Thanh trượt Thông số Trực tiếp
+        </div>
+
+        <!-- pH dịch vị -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-ph" class="font-semibold text-slate-200">Độ pH dịch vị</label>
+            <span id="val-ph-slider" class="font-mono-num font-bold text-amber-300">pH 1,00</span>
+          </div>
+          <input id="slider-ph" type="range" min="1.0" max="7.0" step="0.1" value="1.0" class="med-slider" />
+          <div class="flex justify-between text-[10px] text-slate-400 font-mono-num mt-0.5">
+            <span>1,0 (Acid gắt)</span>
+            <span>4,0 (Ngưỡng)</span>
+            <span>7,0 (Trung tính)</span>
+          </div>
+        </div>
+
+        <!-- Áp lực LES -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-les" class="font-semibold text-slate-200">Áp lực cơ thắt LES</label>
+            <span id="val-les-slider" class="font-mono-num font-bold text-rose-300">7,5 mmHg</span>
+          </div>
+          <input id="slider-les" type="range" min="5" max="35" step="0.5" value="7.5" class="med-slider" />
+          <div class="flex justify-between text-[10px] text-slate-400 font-mono-num mt-0.5">
+            <span>5 (Rất yếu)</span>
+            <span>15 (Ngưỡng)</span>
+            <span>35 mmHg</span>
+          </div>
+        </div>
+
+        <!-- Áp lực ổ bụng / Hít sâu -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-abdo" class="font-semibold text-slate-200">Áp lực ổ bụng / Hít sâu</label>
+            <span id="val-abdo-slider" class="font-mono-num font-bold text-sky-300">45%</span>
+          </div>
+          <input id="slider-abdo" type="range" min="0" max="100" step="1" value="45" class="med-slider" />
+          <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+            <span>Thở nhẹ</span>
+            <span>Sau ăn no / Hít sâu</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- HỘP THÔNG SỐ SINH - LÝ - HÓA THỜI GIAN THỰC (GÓC TRÊN PHẢI) -->
+  <section class="fixed top-[66px] sm:top-[64px] right-2.5 z-20 w-[308px] sm:w-[332px] max-w-[calc(100vw-20px)] pointer-events-none flex flex-col items-end">
+    <button id="btn-collapse-right" class="pointer-events-auto mb-1.5 glass-panel px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800/90 transition flex items-center gap-1.5">
+      <span id="right-collapse-text">Thu gọn thông số</span>
+      <span id="right-collapse-icon">❯</span>
+    </button>
+
+    <div id="right-panel" class="pointer-events-auto glass-panel rounded-2xl w-full p-3 space-y-2.5 max-h-[calc(100vh-118px)] overflow-y-auto custom-scroll">
+      <!-- Cảnh báo lâm sàng (Thoát vị Loại II hoặc GERD cấp) -->
+      <div id="clinical-alert" class="p-2 rounded-xl bg-rose-950/65 border border-rose-500/55 text-[11.5px] text-rose-100 leading-snug">
+        <b class="text-rose-300">⚠ Trào ngược GERD cấp:</b> Dịch vị acid pH &lt; 4,0 và Pepsin đang bào mòn niêm mạc thực quản (Viêm độ B Los Angeles).
+      </div>
+
+      <!-- Lưới 4 chỉ số sinh-lý-hóa trực tiếp -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">pH Dạ dày / Thực quản</div>
+          <div class="font-mono-num text-sm font-extrabold mt-0.5 flex items-baseline gap-1.5">
+            <span id="hud-ph-stomach" class="text-amber-300">1,00</span>
+            <span class="text-slate-500 text-xs">/</span>
+            <span id="hud-ph-esoph" class="text-rose-300">1,85</span>
+          </div>
+        </div>
+
+        <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Nồng độ [H⁺] = 10⁻ᵖᴴ</div>
+          <div id="hud-h-conc" class="font-mono-num text-xs sm:text-sm font-bold text-orange-300 mt-0.5">0,100 M</div>
+        </div>
+
+        <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Hoạt tính Pepsin</div>
+          <div id="hud-pepsin" class="font-mono-num text-xs sm:text-sm font-bold text-violet-300 mt-0.5">100% (Hoạt động)</div>
+        </div>
+
+        <div class="p-2 rounded-xl bg-slate-900/80 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Áp lực LES &amp; Trào ngược</div>
+          <div id="hud-les" class="font-mono-num text-xs sm:text-sm font-bold text-rose-300 mt-0.5">7,5 mmHg • Mạnh</div>
+        </div>
+      </div>
+
+      <!-- Phương trình hóa học hiện hành -->
+      <div class="p-2.5 rounded-xl bg-slate-950/85 border border-sky-500/35">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300 mb-1">Phản ứng / Cơ chế Hóa – Sinh hiện hành</div>
+        <div id="hud-equation" class="font-mono-num text-[11px] text-amber-200 leading-relaxed">
+          Pepsinogen (bất hoạt) + H⁺ (pH &lt; 3) → Pepsin (hoạt động)
+        </div>
+      </div>
+
+      <!-- Giải thích cơ chế đang diễn ra -->
+      <div class="p-2.5 rounded-xl bg-slate-900/75 border border-slate-700/60">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">Giải thích trực quan</div>
+        <p id="hud-mechanism" class="text-[11.5px] text-slate-300 leading-relaxed">
+          LES trượt lên trên cơ hoành 3,2 cm làm mất sự hỗ trợ của trụ cơ hoành. Dịch vị pH 1,0 cùng Pepsin tràn ngược lên phá hủy biểu mô lát tầng không sừng hóa (thiếu lớp chất nhầy–HCO₃⁻).
+        </p>
+      </div>
+
+      <!-- Chú giải màu sắc hạt 3D -->
+      <div class="pt-1 border-t border-slate-800 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-slate-300">
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span> Ion H⁺</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-violet-500 inline-block"></span> Pepsin(ogen)</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-300/80 inline-block"></span> Nhầy–HCO₃⁻</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-yellow-300 inline-block"></span> PPI / ATP</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-white inline-block"></span> Khí CO₂↑</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gợi ý thao tác chuột (màn hình lớn) -->
+  <div class="hidden xl:flex fixed bottom-3 left-1/2 -translate-x-1/2 z-10 glass-panel rounded-full px-4 py-1.5 text-[11px] text-slate-300 items-center gap-3 pointer-events-none">
+    <span>🖱️ Kéo trái: Xoay 360°</span>
+    <span class="text-slate-600">•</span>
+    <span>Kéo phải: Di chuyển</span>
+    <span class="text-slate-600">•</span>
+    <span>Cuộn: Phóng to / Thu nhỏ</span>
+    <span class="text-slate-600">•</span>
+    <span>Chuyển Tab 2 để xem Bơm Proton &amp; PPI</span>
+  </div>
+
+  <!-- HỘP THOẠI TÓM TẮT ĐỀ BÀI & CÔNG THỨC NGỮ LIỆU 02 TSA -->
+  <div id="problem-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl max-w-2xl w-full max-h-[88vh] overflow-y-auto custom-scroll p-5 border border-slate-600/60">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-700/70">
+        <div>
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-amber-300">Đề TSA Tư Duy Khoa Học — Ngữ Liệu 02</span>
+          <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Bệnh Trào Ngược Dạ Dày – Thực Quản (GERD) &amp; Thoát Vị Hoành</h2>
+        </div>
+        <button id="btn-close-modal" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+          Đóng ✕
+        </button>
+      </div>
+
+      <div class="mt-3.5 space-y-3.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <!-- Tóm tắt ca bệnh -->
+        <div class="p-3 rounded-xl bg-rose-950/35 border border-rose-500/35">
+          <div class="font-bold text-rose-200 mb-1">1. Tóm tắt Ca lâm sàng (Chị Nhi)</div>
+          <p class="text-xs leading-relaxed">
+            Bệnh nhân có triệu chứng ợ nóng, ợ chua tăng mạnh khi <b>nằm ngửa ngay sau ăn</b> hoặc ăn đồ giàu đạm/uống sữa. Nội soi &amp; đo áp lực thực quản ghi nhận: <b>Thoát vị hoành Loại I (thể trượt)</b> với cơ thắt thực quản dưới (LES) và tâm vị trượt lên trên cơ hoành <b>3,2 cm</b>; áp lực LES giảm còn <b>7,5 mmHg</b> (bình thường 15–30 mmHg); niêm mạc đoạn cuối thực quản có các vết trợt loét dài <b>&gt; 5 mm</b> (Viêm thực quản trào ngược <b>độ B theo phân loại Los Angeles</b>). Nguy cơ lâu dài chuyển sản thành <b>Thực quản Barrett</b>.
+          </p>
+        </div>
+
+        <!-- Bảng so sánh 2 loại thoát vị hoành -->
+        <div>
+          <div class="font-bold text-sky-200 mb-1.5">2. So sánh Thoát vị hoành Loại I vs Loại II</div>
+          <div class="overflow-x-auto rounded-xl border border-slate-700/70">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-800/80 text-slate-200">
+                <tr>
+                  <th class="p-2 border-b border-slate-700">Đặc điểm</th>
+                  <th class="p-2 border-b border-slate-700 text-rose-200">Loại I – Thể trượt (~95%)</th>
+                  <th class="p-2 border-b border-slate-700 text-amber-200">Loại II – Thể cuốn (~5%)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800 bg-slate-900/60">
+                <tr>
+                  <td class="p-2 font-semibold text-slate-200">Vị trí cơ thắt LES</td>
+                  <td class="p-2">Trượt lên <b>trên</b> cơ hoành cùng tâm vị</td>
+                  <td class="p-2">Vẫn nằm cố định <b>dưới</b> cơ hoành</td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-semibold text-slate-200">Cấu trúc chui lên</td>
+                  <td class="p-2">Tâm vị + LES, màng hoành–thực quản giãn căng</td>
+                  <td class="p-2"><b>Đáy vị</b> cuộn qua khe rách lên cạnh thực quản, bọc trong <b>túi phúc mạc</b></td>
+                </tr>
+                <tr>
+                  <td class="p-2 font-semibold text-slate-200">Biến chứng chính</td>
+                  <td class="p-2">Trào ngược GERD nặng, viêm loét thực quản, Barrett</td>
+                  <td class="p-2 text-amber-300 font-semibold">Xoắn dạ dày, nghẹt, thiếu máu cục bộ, hoại tử</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Bảng phản ứng hóa học & cơ chế thuốc -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/70 space-y-2 text-xs">
+          <div class="font-bold text-emerald-200">3. Phương trình Hóa học &amp; Cơ chế Thuốc trọng tâm</div>
+          <ul class="space-y-1.5 list-disc pl-4">
+            <li><b>Thuốc ức chế bơm proton PPI (Omeprazole):</b> Là tiền thuốc theo máu vào tế bào viền, proton hóa tại tiểu quản chế tiết thành <b>Sulfenamide</b>, tạo liên kết cộng hóa trị disunfua (<span class="font-mono-num text-yellow-300">-S-S-</span>) khóa <b>không thuận nghịch</b> bơm H⁺/K⁺-ATPase → nâng pH &gt; 4,0 (bất hoạt Pepsin), tác dụng kéo dài <b>24–48 giờ</b> (chờ tế bào tổng hợp bơm mới).</li>
+            <li><b>Antacid không sinh khí (Al(OH)₃ + Mg(OH)₂):</b><br/>
+              <span class="font-mono-num text-sky-300">Al(OH)₃ + 3HCl → AlCl₃ + 3H₂O</span> &nbsp;|&nbsp; <span class="font-mono-num text-sky-300">Mg(OH)₂ + 2HCl → MgCl₂ + 2H₂O</span>
+            </li>
+            <li><b>Bẫy Antacid muối Carbonat (Câu 7):</b><br/>
+              <span class="font-mono-num text-rose-300">NaHCO₃ + HCl → NaCl + H₂O + CO₂↑</span> &nbsp;|&nbsp; <span class="font-mono-num text-rose-300">CaCO₃ + 2HCl → CaCl₂ + H₂O + CO₂↑</span><br/>
+              → Khí CO₂↑ làm căng phồng dạ dày, tăng áp lực nội vị, kích thích giãn LES thoáng qua và đẩy dịch acid trào ngược mạnh hơn!
+            </li>
+            <li><b>Hồi ứng Gastrin khi ăn giàu đạm + sữa (Câu 13):</b> Pha 1 (0–30p) protein &amp; hệ đệm nâng pH lên ~4,5 nên dịu nhanh; Pha 2 (~90p) acid amin + Ca²⁺ kích thích <b>tế bào G ở hang vị</b> tiết hormone <b>Gastrin</b> tăng cường bơm H⁺ trở lại gây ợ chua dữ dội hơn.</li>
+          </ul>
+        </div>
+
+        <!-- Công thức tính nhanh TSA -->
+        <div class="p-3 rounded-xl bg-indigo-950/45 border border-indigo-400/40 space-y-2 text-xs">
+          <div class="font-bold text-indigo-200">4. Công thức Tính nhanh Câu hỏi TSA</div>
+          <div class="font-mono-num space-y-1.5 text-[11.5px] text-slate-200">
+            <div>• <b>Độ pH &amp; Tỉ lệ [H⁺]:</b> pH = −log₁₀[H⁺] &nbsp;⇒&nbsp; [H⁺]₁ / [H⁺]₂ = 10^(pH₂ − pH₁)</div>
+            <div>• <b>Bài toán Antacid (Câu 11):</b> 200 mL HCl 0,10 M (n<sub>H⁺</sub> = 0,0200 mol) + 0,3900 g Al(OH)₃ (0,0050 mol → 0,0150 mol OH⁻) + 0,1392 g Mg(OH)₂ (0,0024 mol → 0,0048 mol OH⁻)<br/>
+              ⇒ n<sub>H⁺ dư</sub> = 0,0200 − 0,0198 = 0,0002 mol ⇒ [H⁺] = 0,0002 / 0,2 = 10⁻³ M ⇒ <b class="text-emerald-300">pH = 3,0</b>.
+            </div>
+            <div>• <b>Số phân tử ATP tối thiểu (Câu 14):</b> Bơm H⁺/K⁺-ATPase dùng 1 ATP để vận chuyển 1 H⁺ (tỉ lệ 1:1) ⇒ <b class="text-yellow-300">N<sub>ATP</sub> = n<sub>H⁺</sub> × N<sub>A</sub></b> (N<sub>A</sub> = 6,022 × 10²³).</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast thông báo nổi (không dùng alert) -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-8px]">
+    <div id="toast-text" class="glass-panel rounded-xl px-4 py-2 text-xs font-semibold text-sky-100 border border-sky-400/50 shadow-xl"></div>
+  </div>
+
+  <!-- Thông báo dự phòng khi thiếu WebGL -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-950 p-6 text-center">
+    <div class="glass-panel rounded-2xl p-6 max-w-md border border-rose-500/45">
+      <h2 class="text-lg font-bold text-rose-300 mb-2">Không thể khởi tạo WebGL 3D</h2>
+      <p id="webgl-error-msg" class="text-sm text-slate-300">Trình duyệt chưa hỗ trợ tăng tốc phần cứng WebGL.</p>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MÃ NGUỒN THREE.JS 3D — MÔ HÌNH ĐẠI THỂ & VI THỂ DẠ DÀY – GERD            -->
+  <!-- ========================================================================= -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. TRẠNG THÁI SINH - LÝ - HÓA TOÀN CỤC
+    // =========================================================================
+    const state = {
+      activeTab: 'macro',          // 'macro' | 'micro'
+      anatomy: 'type1',            // 'normal' | 'type1' | 'type2'
+      drug: 'none',                // 'none' | 'ppi' | 'almg' | 'co2' | 'gastrin'
+      gastrinPhase: 1,             // 1 (0-30p đệm pH 4.5) | 2 (90p hồi ứng Gastrin)
+      gastrinAutoTimer: 0,
+      posture: 'standing',         // 'standing' (90°) | 'supine' (0°)
+      pH: 1.0,                     // 1.0 - 7.0
+      targetPH: 1.0,
+      lesPressure: 7.5,            // 5 - 35 mmHg
+      targetLesPressure: 7.5,
+      abdoPressure: 45,            // 0 - 100 %
+      showLabels: true,
+      barrett: false,
+      ppiProgress: 0,              // 0 -> 1 mức độ khóa bơm PPI
+      co2Intensity: 0,             // 0 -> 1 cường độ sủi khí CO2
+      swallowAnim: { active: false, t: 0, type: 'none' },
+      leftCollapsed: false,
+      rightCollapsed: false
+    };
+
+    // Các giá trị nội suy mượt theo khung hình
+    const anim = {
+      slideLerp: 1.0,              // 0 = bình thường, 1 = thoát vị trượt Loại I
+      rollLerp: 0.0,               // 0 = bình thường, 1 = thoát vị cuốn Loại II
+      postureAngle: 0.0,           // 0 = đứng thẳng, ~1.42 rad = nằm ngửa
+      stomachBloat: 0.0,           // Phồng dạ dày khi sinh CO2
+      diaphragmY: 2.35
+    };
+
+    // Các thành phần Three.js chính
+    let scene, camera, renderer, controls;
+    const clock = new THREE.Clock();
+
+    // Hai nhánh gốc cho 2 góc nhìn 3D
+    const macroRoot = new THREE.Group();
+    const microRoot = new THREE.Group();
+
+    // Điều khiển chuyển động camera mượt
+    const camLerp = {
+      active: false,
+      pos: new THREE.Vector3(),
+      target: new THREE.Vector3()
+    };
+
+    // Kho lưu các đối tượng 3D để cập nhật động
+    const M = {
+      organRig: null,              // Toàn bộ hệ tiêu hóa + cơ hoành (xoay theo tư thế đứng/nằm)
+      stomachRig: null,            // Khối dạ dày + LES (trượt lên khi Loại I)
+      esophUpperMesh: null,
+      esophInnerMat: null,
+      esophCanvas: null,
+      esophCtx: null,
+      esophTex: null,
+      lesRingMesh: null,
+      stomachOuterMesh: null,
+      stomachInnerMesh: null,
+      mucusBarrierMesh: null,
+      diaphragmGroup: null,
+      membraneMesh: null,
+      membraneTearGlow: null,
+      type2PouchGroup: null,
+      type2Peritoneum: null,
+      type2NeckAlert: null,
+      liquidMesh: null,
+      liquidBasePos: null,
+      liquidMat: null,
+      gCellGlowMesh: null,
+      // Hệ hạt Đại thể
+      hParticles: null,
+      pepsinParticles: null,
+      refluxParticles: null,
+      co2Particles: null,
+      gastrinParticles: null,
+      swallowGroup: null,
+      swallowDrops: [],
+      // Điểm neo nhãn Đại thể
+      anchorsMacro: {}
+    };
+
+    const U = {
+      // Đối tượng Vi thể 3D (Tab 2)
+      pumps: [],                   // 3 cụm bơm H+/K+-ATPase + khóa -S-S- + phân tử ATP/ADP
+      rbcList: [],                 // Hồng cầu chạy trong mao mạch
+      ppiMolecules: [],            // Phân tử PPI đi từ mạch máu lên bơm
+      hIonList: [],                // Ion H+ bơm lên lòng dạ dày
+      kIonList: [],                // Ion K+ kéo vào tế bào viền
+      clIonList: [],               // Ion Cl- qua kênh Cl-
+      pepsinogenList: [],          // Pepsinogen -> Pepsin từ tế bào chính
+      lumenMat: null,
+      mucusWaveMesh: null,
+      mucusBaseY: null,
+      anchorsMicro: {}
+    };
+
+    // =========================================================================
+    // 2. HÀM TIỆN ÍCH MÀU SẮC pH & TEXTURE THỦ TỤC GIẢI PHẪU
+    // =========================================================================
+    function phToAcidColor(ph) {
+      // pH 1-2: vàng chanh/cam acid gắt; pH 3-4: vàng nhạt dịu; pH > 4.5: xanh ngọc/xanh lam trung tính
+      const c1 = new THREE.Color(0xf97316); // pH 1.0 (cam acid gắt)
+      const c2 = new THREE.Color(0xfacc15); // pH 2.0 (vàng chanh acid)
+      const c3 = new THREE.Color(0xfde68a); // pH 3.5 (vàng nhạt dịu)
+      const c4 = new THREE.Color(0x2dd4bf); // pH 5.0 (xanh ngọc)
+      const c5 = new THREE.Color(0x38bdf8); // pH 7.0 (xanh lam trung tính)
+
+      const out = new THREE.Color();
+      if (ph <= 2.0) {
+        out.copy(c1).lerp(c2, Math.max(0, ph - 1.0));
+      } else if (ph <= 3.5) {
+        out.copy(c2).lerp(c3, (ph - 2.0) / 1.5);
+      } else if (ph <= 5.0) {
+        out.copy(c3).lerp(c4, (ph - 3.5) / 1.5);
+      } else {
+        out.copy(c4).lerp(c5, Math.min(1, (ph - 5.0) / 2.0));
+      }
+      return out;
+    }
+
+    // Hoạt tính Pepsin (%) theo pH (cao nhất ở pH 1.5-2.5, giảm mạnh ở pH 3-4, bất hoạt ở pH > 4.0)
+    function computePepsinActivity(ph) {
+      if (ph >= 4.2) return 0;
+      if (ph <= 2.5) return 100;
+      const t = (ph - 2.5) / 1.7;
+      return Math.round(100 * Math.pow(1 - t, 1.8));
+    }
+
+    // Cường độ trào ngược tổng hợp (0.0 -> 1.0)
+    function computeRefluxIntensity() {
+      // Áp lực cản của LES + hỗ trợ trụ cơ hoành (bị mất ở Thoát vị Loại I)
+      const diaphragmSupport = state.anatomy === 'type1' ? 0.0 : (state.anatomy === 'normal' ? 10.0 : 6.0);
+      const barrier = state.lesPressure + diaphragmSupport;
+      // Áp lực đẩy ngược từ ổ bụng + tư thế nằm + khí CO2
+      const posturePush = state.posture === 'supine' ? 11.5 : 0.0;
+      const abdoPush = (state.abdoPressure / 100) * 14.0;
+      const co2Push = state.co2Intensity * 14.5;
+      const driving = 8.0 + posturePush + abdoPush + co2Push;
+
+      const raw = (driving - barrier) / 18.0;
+      return Math.max(0, Math.min(1, raw));
+    }
+
+    // Texture nếp gấp niêm mạc dạ dày (Gastric Rugae) tạo cảm giác mô hữu cơ chân thật
+    function createRugaeTextures() {
+      const w = 512, h = 512;
+      const diffCanvas = document.createElement('canvas');
+      diffCanvas.width = w; diffCanvas.height = h;
+      const dCtx = diffCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = w; bumpCanvas.height = h;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      // Nền hồng đỏ niêm mạc khỏe mạnh
+      dCtx.fillStyle = '#c85b6a';
+      dCtx.fillRect(0, 0, w, h);
+      bCtx.fillStyle = '#404040';
+      bCtx.fillRect(0, 0, w, h);
+
+      // Vẽ các dải nếp gấp uốn lượn dọc theo trục dạ dày
+      for (let i = 0; i < 34; i++) {
+        const baseU = (i / 34) * w;
+        const amp = 8 + (i % 5) * 4;
+        const freq = 0.018 + (i % 4) * 0.005;
+        const phase = i * 1.37;
+
+        // Rãnh tối giữa nếp gấp
+        dCtx.beginPath();
+        bCtx.beginPath();
+        for (let y = 0; y <= h; y += 8) {
+          const x = baseU + Math.sin(y * freq + phase) * amp;
+          if (y === 0) { dCtx.moveTo(x, y); bCtx.moveTo(x, y); }
+          else { dCtx.lineTo(x, y); bCtx.lineTo(x, y); }
+        }
+        dCtx.strokeStyle = 'rgba(122, 32, 48, 0.58)';
+        dCtx.lineWidth = 7;
+        dCtx.stroke();
+
+        bCtx.strokeStyle = 'rgba(20, 20, 20, 0.85)';
+        bCtx.lineWidth = 8;
+        bCtx.stroke();
+
+        // Gờ nếp gấp sáng nổi lên
+        dCtx.beginPath();
+        bCtx.beginPath();
+        for (let y = 0; y <= h; y += 8) {
+          const x = baseU + 6 + Math.sin(y * freq + phase) * amp;
+          if (y === 0) { dCtx.moveTo(x, y); bCtx.moveTo(x, y); }
+          else { dCtx.lineTo(x, y); bCtx.lineTo(x, y); }
+        }
+        dCtx.strokeStyle = 'rgba(232, 134, 146, 0.65)';
+        dCtx.lineWidth = 5;
+        dCtx.stroke();
+
+        bCtx.strokeStyle = 'rgba(235, 235, 235, 0.9)';
+        bCtx.lineWidth = 6;
+        bCtx.stroke();
+      }
+
+      const map = new THREE.CanvasTexture(diffCanvas);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(2, 2);
+      map.colorSpace = THREE.SRGBColorSpace;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2, 2);
+
+      return { map, bumpMap };
+    }
+
+    // Texture sớ cơ vân đỏ sẫm + gân trung tâm sáng màu cho Trụ cơ hoành
+    function createDiaphragmTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+
+      const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 256);
+      grad.addColorStop(0.0, '#d6cfc9'); // Gân trung tâm trắng ngà
+      grad.addColorStop(0.32, '#c8b8b2');
+      grad.addColorStop(0.46, '#9e333f'); // Cơ vân đỏ sẫm
+      grad.addColorStop(1.0, '#6b1c26');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Các tia sớ cơ hướng tâm
+      ctx.save();
+      ctx.translate(256, 256);
+      for (let a = 0; a < 180; a++) {
+        const ang = (a / 180) * Math.PI * 2;
+        ctx.strokeStyle = a % 2 === 0 ? 'rgba(255,210,210,0.13)' : 'rgba(60,10,18,0.22)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 95, Math.sin(ang) * 95);
+        ctx.lineTo(Math.cos(ang) * 255, Math.sin(ang) * 255);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Texture động cho niêm mạc đoạn dưới thực quản (hồng láng -> trợt loét độ B -> Barrett cam đỏ)
+    function updateEsophagusMucosaTexture() {
+      const ctx = M.esophCtx;
+      if (!ctx) return;
+      const W = 512, H = 512;
+
+      // Nền biểu mô lát tầng không sừng hóa hồng nhạt trơn láng
+      const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+      baseGrad.addColorStop(0, '#dfa0ab');
+      baseGrad.addColorStop(0.84, '#d98f9d');
+      baseGrad.addColorStop(1, '#c86072'); // Chuyển tiếp đường Z xuống dạ dày
+      ctx.fillStyle = baseGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Các nếp dọc rất mảnh tự nhiên của thực quản
+      for (let x = 0; x < W; x += 26) {
+        ctx.strokeStyle = 'rgba(170, 82, 98, 0.16)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 4, H);
+        ctx.stroke();
+      }
+
+      // Đường Z (ranh giới biểu mô lát tầng thực quản - biểu mô trụ dạ dày)
+      ctx.strokeStyle = 'rgba(255, 228, 232, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 16) {
+        const y = H - 36 + Math.sin(x * 0.06) * 8;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Biến chứng Thực quản Barrett (mảng chuyển sản trụ màu đỏ cam kiểu ruột bò ngược từ đường Z)
+      if (state.barrett) {
+        const tongues = [
+          { x: 95, w: 68, h: 195 },
+          { x: 225, w: 84, h: 245 },
+          { x: 375, w: 72, h: 185 }
+        ];
+        tongues.forEach(t => {
+          const tg = ctx.createLinearGradient(0, H - t.h, 0, H);
+          tg.addColorStop(0, '#ea580c');
+          tg.addColorStop(0.5, '#dc2626');
+          tg.addColorStop(1, '#b91c1c');
+          ctx.fillStyle = tg;
+          ctx.beginPath();
+          ctx.moveTo(t.x - t.w * 0.6, H);
+          ctx.bezierCurveTo(
+            t.x - t.w * 0.5, H - t.h * 0.85,
+            t.x + t.w * 0.5, H - t.h * 0.85,
+            t.x + t.w * 0.6, H
+          );
+          ctx.closePath();
+          ctx.fill();
+
+          // Viền chuyển sản đặc trưng
+          ctx.strokeStyle = 'rgba(254, 215, 170, 0.65)';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        });
+      }
+
+      // Vết trợt loét viêm thực quản độ B Los Angeles (> 5 mm) khi có trào ngược acid pH < 4.0
+      const reflux = computeRefluxIntensity();
+      const ulcerSeverity = (state.pH < 4.0 && reflux > 0.12)
+        ? Math.min(1, ((4.0 - state.pH) / 2.6) * (0.45 + reflux * 0.85))
+        : (state.drug === 'ppi' ? 0.12 : 0.0);
+
+      if (ulcerSeverity > 0.06) {
+        // Quầng sung huyết đỏ rực đoạn 1/3 dưới thực quản
+        const inflGrad = ctx.createLinearGradient(0, H * 0.42, 0, H);
+        inflGrad.addColorStop(0, 'rgba(220, 38, 38, 0)');
+        inflGrad.addColorStop(1, `rgba(220, 38, 38, ${0.45 * ulcerSeverity})`);
+        ctx.fillStyle = inflGrad;
+        ctx.fillRect(0, H * 0.4, W, H * 0.6);
+
+        // Các vệt trợt niêm mạc dọc > 5 mm (không hội tụ giữa các nếp = Độ B Los Angeles)
+        const streaks = [
+          { x: 115, y: H - 155, rx: 14, ry: 58 },
+          { x: 245, y: H - 180, rx: 16, ry: 72 },
+          { x: 365, y: H - 145, rx: 13, ry: 54 },
+          { x: 440, y: H - 125, rx: 10, ry: 44 }
+        ];
+        streaks.forEach(s => {
+          // Bờ viêm đỏ thẫm
+          ctx.fillStyle = `rgba(185, 28, 28, ${0.88 * ulcerSeverity})`;
+          ctx.beginPath();
+          ctx.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Lõi vết trợt màu vàng xám giả mạc fibrin
+          ctx.fillStyle = `rgba(254, 240, 138, ${0.72 * ulcerSeverity})`;
+          ctx.beginPath();
+          ctx.ellipse(s.x, s.y, s.rx * 0.42, s.ry * 0.62, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      M.esophTex.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 3. BỘ DỰNG HÌNH KHỐI 3D HỮU CƠ CẮT DỌC (LOFTED CUTAWAY TUBE)
+    // =========================================================================
+    /**
+     * Dựng ống cơ quan cắt dọc mặt trước có độ dày thành thật sự:
+     * Trả về { outerGeo, innerGeo, rimGeo, mucusGeo }
+     * sections: mảng { pos: Vector3, rx, ry, wall, tiltZ, rugaeAmp, hasMucus }
+     */
+    function buildLoftedCutawayOrgan(sections, radialSegs = 28) {
+      const nSec = sections.length;
+      const startAng = -0.06 * Math.PI;
+      const endAng = 1.06 * Math.PI; // Mặt sau (z <= 0) kín, mặt trước (z > 0) mở cắt dọc
+
+      // Tính khung tiếp tuyến mượt (Frenet-like ổn định theo trục Z trước-sau)
+      const frames = [];
+      for (let i = 0; i < nSec; i++) {
+        const pPrev = sections[Math.max(0, i - 1)].pos;
+        const pNext = sections[Math.min(nSec - 1, i + 1)].pos;
+        const tangent = new THREE.Vector3().subVectors(pNext, pPrev).normalize();
+        const forward = new THREE.Vector3(0, 0, 1);
+        const normal = new THREE.Vector3().crossVectors(forward, tangent).normalize();
+        if (normal.lengthSq() < 0.001) normal.set(1, 0, 0);
+        const binormal = new THREE.Vector3().crossVectors(tangent, normal).normalize();
+        frames.push({ tangent, normal, binormal });
+      }
+
+      function makeSurface(isInner, offsetExtra = 0, onlyMucus = false) {
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        const validIndices = [];
+        for (let i = 0; i < nSec; i++) {
+          if (onlyMucus && !sections[i].hasMucus) continue;
+          validIndices.push(i);
+        }
+        const mSec = validIndices.length;
+        if (mSec < 2) return new THREE.BufferGeometry();
+
+        for (let ii = 0; ii < mSec; ii++) {
+          const i = validIndices[ii];
+          const sec = sections[i];
+          const fr = frames[i];
+          const vCoord = ii / (mSec - 1);
+
+          for (let j = 0; j <= radialSegs; j++) {
+            const uCoord = j / radialSegs;
+            const ang = startAng + uCoord * (endAng - startAng);
+            const ca = Math.cos(ang);
+            const sa = Math.sin(ang);
+
+            let rx = sec.rx;
+            let ry = sec.ry;
+            if (isInner) {
+              rx = Math.max(0.05, rx - sec.wall + offsetExtra);
+              ry = Math.max(0.05, ry - sec.wall + offsetExtra);
+              // Tạo nếp gấp dạ dày 3D (gastric rugae) lồi lõm hữu cơ trên thành trong
+              if (sec.rugaeAmp && sec.rugaeAmp > 0) {
+                const wave =
+                  Math.sin(ang * 13.0 + vCoord * 9.5) * 0.55 +
+                  Math.sin(ang * 21.0 - vCoord * 14.0) * 0.3 +
+                  Math.cos(vCoord * 24.0 + ang * 5.0) * 0.15;
+                const disp = wave * sec.rugaeAmp;
+                rx += disp;
+                ry += disp * 0.8;
+              }
+            }
+
+            // z hướng ra sau (-binormal) để hở mặt trước (+Z)
+            const px = sec.pos.x + fr.normal.x * (ca * rx) - fr.binormal.x * (sa * ry);
+            const py = sec.pos.y + fr.normal.y * (ca * rx) - fr.binormal.y * (sa * ry);
+            const pz = sec.pos.z + fr.normal.z * (ca * rx) - fr.binormal.z * (sa * ry);
+
+            positions.push(px, py, pz);
+            uvs.push(uCoord, vCoord);
+          }
+        }
+
+        const stride = radialSegs + 1;
+        for (let ii = 0; ii < mSec - 1; ii++) {
+          for (let j = 0; j < radialSegs; j++) {
+            const a = ii * stride + j;
+            const b = (ii + 1) * stride + j;
+            const c = (ii + 1) * stride + (j + 1);
+            const d = ii * stride + (j + 1);
+            if (isInner) {
+              indices.push(a, c, b, a, d, c);
+            } else {
+              indices.push(a, b, c, a, c, d);
+            }
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Tạo 2 dải mặt cắt lớp cơ trơn nối viền ngoài và viền trong dọc theo 2 mép cắt
+      function makeCutRims() {
+        const positions = [];
+        const indices = [];
+        let baseIdx = 0;
+
+        [startAng, endAng].forEach((ang, side) => {
+          const ca = Math.cos(ang);
+          const sa = Math.sin(ang);
+          for (let i = 0; i < nSec; i++) {
+            const sec = sections[i];
+            const fr = frames[i];
+            // Điểm mép ngoài
+            const ox = sec.pos.x + fr.normal.x * (ca * sec.rx) - fr.binormal.x * (sa * sec.ry);
+            const oy = sec.pos.y + fr.normal.y * (ca * sec.rx) - fr.binormal.y * (sa * sec.ry);
+            const oz = sec.pos.z + fr.normal.z * (ca * sec.rx) - fr.binormal.z * (sa * sec.ry);
+            // Điểm mép trong
+            const irx = Math.max(0.05, sec.rx - sec.wall);
+            const iry = Math.max(0.05, sec.ry - sec.wall);
+            const ix = sec.pos.x + fr.normal.x * (ca * irx) - fr.binormal.x * (sa * iry);
+            const iy = sec.pos.y + fr.normal.y * (ca * irx) - fr.binormal.y * (sa * iry);
+            const iz = sec.pos.z + fr.normal.z * (ca * irx) - fr.binormal.z * (sa * iry);
+
+            positions.push(ox, oy, oz, ix, iy, iz);
+          }
+
+          for (let i = 0; i < nSec - 1; i++) {
+            const o0 = baseIdx + i * 2;
+            const i0 = baseIdx + i * 2 + 1;
+            const o1 = baseIdx + (i + 1) * 2;
+            const i1 = baseIdx + (i + 1) * 2 + 1;
+            if (side === 0) {
+              indices.push(o0, i0, i1, o0, i1, o1);
+            } else {
+              indices.push(o0, i1, i0, o0, o1, i1);
+            }
+          }
+          baseIdx += nSec * 2;
+        });
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      return {
+        outerGeo: makeSurface(false, 0, false),
+        innerGeo: makeSurface(true, 0, false),
+        mucusGeo: makeSurface(true, -0.025, true), // Phủ sát trên niêm mạc dạ dày
+        rimGeo: makeCutRims()
+      };
+    }
+
+    // =========================================================================
+    // 4. DỰNG CẢNH 3D ĐẠI THỂ (TAB 1: DẠ DÀY – THỰC QUẢN – CƠ HOÀNH)
+    // =========================================================================
+    function buildMacroAnatomy() {
+      M.organRig = new THREE.Group();
+      macroRoot.add(M.organRig);
+
+      M.stomachRig = new THREE.Group();
+      M.organRig.add(M.stomachRig);
+
+      const { map: rugaeMap, bumpMap: rugaeBump } = createRugaeTextures();
+
+      // Vật liệu giải phẫu đa lớp sắc nét
+      const serosaMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe695a2,
+        roughness: 0.36,
+        metalness: 0.02,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.28,
+        side: THREE.DoubleSide
+      });
+
+      const muscleRimMat = new THREE.MeshStandardMaterial({
+        color: 0xb9384a,
+        roughness: 0.52,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+
+      const stomachInnerMat = new THREE.MeshStandardMaterial({
+        map: rugaeMap,
+        bumpMap: rugaeBump,
+        bumpScale: 0.09,
+        roughness: 0.42,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
+
+      // Lớp màng bóng trong suốt trắng ngà xanh nhạt: Hàng rào chất nhầy – HCO3-
+      const mucusMat = new THREE.MeshPhysicalMaterial({
+        color: 0xb8f3ff,
+        emissive: 0x164e63,
+        emissiveIntensity: 0.22,
+        roughness: 0.14,
+        metalness: 0.0,
+        transmission: 0.35,
+        transparent: true,
+        opacity: 0.42,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      // --- A. DẠ DÀY HÌNH CHỮ J CHUẨN GIẢI PHẪU (Đáy vị -> Thân vị -> Hang vị -> Môn vị -> Tá tràng) ---
+      // Lưu ý góc nhìn giải phẫu mặt trước: Bên trái cơ thể người = phía +X màn hình
+      const stomachKeyPts = [
+        // Đỉnh Đáy vị (Fundus) phồng cong lên trên bên trái cơ thể (+X)
+        { p: [1.35, 2.02, -0.04], rx: 0.20, ry: 0.18, w: 0.14, rug: 0.02, muc: true },
+        { p: [1.45, 1.88, -0.02], rx: 0.72, ry: 0.62, w: 0.16, rug: 0.045, muc: true },
+        { p: [1.42, 1.52,  0.00], rx: 1.18, ry: 0.98, w: 0.17, rug: 0.06, muc: true },
+        { p: [1.26, 0.92,  0.00], rx: 1.44, ry: 1.12, w: 0.18, rug: 0.07, muc: true }, // Thân vị trên
+        { p: [0.95, 0.05,  0.00], rx: 1.46, ry: 1.10, w: 0.18, rug: 0.075, muc: true }, // Thân vị giữa (Bờ cong lớn/nhỏ)
+        { p: [0.45, -0.92, 0.00], rx: 1.28, ry: 0.98, w: 0.18, rug: 0.065, muc: true }, // Thân vị dưới
+        { p: [-0.28, -1.68, 0.00], rx: 1.02, ry: 0.84, w: 0.18, rug: 0.05, muc: true }, // Hang vị (Antrum)
+        { p: [-1.15, -1.92, 0.00], rx: 0.74, ry: 0.64, w: 0.19, rug: 0.035, muc: true },
+        { p: [-1.84, -1.72, 0.00], rx: 0.39, ry: 0.37, w: 0.18, rug: 0.015, muc: true }, // Cơ vòng Môn vị (Pylorus)
+        { p: [-2.42, -1.78, -0.05], rx: 0.46, ry: 0.43, w: 0.14, rug: 0.02, muc: true }, // Hành tá tràng
+        { p: [-2.78, -2.42, -0.10], rx: 0.44, ry: 0.42, w: 0.13, rug: 0.02, muc: true }, // Tá tràng đoạn xuống
+        { p: [-2.68, -3.22, -0.10], rx: 0.43, ry: 0.41, w: 0.13, rug: 0.02, muc: true }
+      ];
+
+      // Nội suy mượt thành 52 lát cắt bằng CatmullRomCurve3
+      const spCurve = new THREE.CatmullRomCurve3(stomachKeyPts.map(k => new THREE.Vector3(...k.p)));
+      const stomachSections = [];
+      const stepsS = 52;
+      for (let i = 0; i <= stepsS; i++) {
+        const t = i / stepsS;
+        const pos = spCurve.getPoint(t);
+        const fIdx = t * (stomachKeyPts.length - 1);
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(stomachKeyPts.length - 1, i0 + 1);
+        const frac = fIdx - i0;
+        const k0 = stomachKeyPts[i0], k1 = stomachKeyPts[i1];
+        stomachSections.push({
+          pos,
+          rx: THREE.MathUtils.lerp(k0.rx, k1.rx, frac),
+          ry: THREE.MathUtils.lerp(k0.ry, k1.ry, frac),
+          wall: THREE.MathUtils.lerp(k0.w, k1.w, frac),
+          rugaeAmp: THREE.MathUtils.lerp(k0.rug, k1.rug, frac),
+          hasMucus: true
+        });
+      }
+
+      const stGeo = buildLoftedCutawayOrgan(stomachSections, 32);
+      M.stomachOuterMesh = new THREE.Mesh(stGeo.outerGeo, serosaMat);
+      M.stomachInnerMesh = new THREE.Mesh(stGeo.innerGeo, stomachInnerMat);
+      const stomachRim = new THREE.Mesh(stGeo.rimGeo, muscleRimMat);
+      M.mucusBarrierMesh = new THREE.Mesh(stGeo.mucusGeo, mucusMat);
+
+      M.stomachRig.add(M.stomachOuterMesh, M.stomachInnerMesh, stomachRim, M.mucusBarrierMesh);
+
+      // Vòng cơ Môn vị (Pyloric Sphincter) nổi rõ màu đỏ cơ trơn
+      const pylorusRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.38, 0.095, 16, 30, Math.PI * 1.15),
+        new THREE.MeshStandardMaterial({ color: 0xa82538, roughness: 0.45 })
+      );
+      pylorusRing.position.set(-1.84, -1.72, -0.02);
+      pylorusRing.rotation.set(0.1, Math.PI * 0.55, 0.25);
+      M.stomachRig.add(pylorusRing);
+
+      // Vùng tế bào G ở Hang vị (phát sáng cam đỏ khi kích hoạt Hồi ứng Gastrin Pha 2)
+      M.gCellGlowMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 20, 20),
+        new THREE.MeshBasicMaterial({
+          color: 0xf97316,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      M.gCellGlowMesh.position.set(-0.85, -1.78, -0.15);
+      M.stomachRig.add(M.gCellGlowMesh);
+
+      // --- B. THỰC QUẢN (ESOPHAGUS) & TÂM VỊ (CARDIA) NỐI VÀO BỜ CONG NHỎ ---
+      M.esophCanvas = document.createElement('canvas');
+      M.esophCanvas.width = 512;
+      M.esophCanvas.height = 512;
+      M.esophCtx = M.esophCanvas.getContext('2d');
+      M.esophTex = new THREE.CanvasTexture(M.esophCanvas);
+      M.esophTex.colorSpace = THREE.SRGBColorSpace;
+      updateEsophagusMucosaTexture();
+
+      M.esophInnerMat = new THREE.MeshStandardMaterial({
+        map: M.esophTex,
+        roughness: 0.36,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      });
+
+      const esophKeyPts = [
+        { p: [-0.22, 6.25, 0.0], rx: 0.48, ry: 0.44, w: 0.13 },
+        { p: [-0.20, 4.70, 0.0], rx: 0.47, ry: 0.43, w: 0.13 },
+        { p: [-0.15, 3.25, 0.0], rx: 0.46, ry: 0.42, w: 0.13 },
+        { p: [-0.08, 2.20, 0.0], rx: 0.45, ry: 0.42, w: 0.15 }, // Vùng LES trên
+        { p: [ 0.04, 1.62, 0.0], rx: 0.47, ry: 0.44, w: 0.16 }, // Tâm vị (Cardia)
+        { p: [ 0.36, 1.18, 0.0], rx: 0.62, ry: 0.56, w: 0.15 }  // Đổ vào thân vị
+      ];
+
+      const esCurve = new THREE.CatmullRomCurve3(esophKeyPts.map(k => new THREE.Vector3(...k.p)));
+      const esSections = [];
+      const stepsE = 30;
+      for (let i = 0; i <= stepsE; i++) {
+        const t = i / stepsE;
+        const pos = esCurve.getPoint(t);
+        const fIdx = t * (esophKeyPts.length - 1);
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(esophKeyPts.length - 1, i0 + 1);
+        const frac = fIdx - i0;
+        const k0 = esophKeyPts[i0], k1 = esophKeyPts[i1];
+        esSections.push({
+          pos,
+          rx: THREE.MathUtils.lerp(k0.rx, k1.rx, frac),
+          ry: THREE.MathUtils.lerp(k0.ry, k1.ry, frac),
+          wall: THREE.MathUtils.lerp(k0.w, k1.w, frac),
+          rugaeAmp: 0.0,
+          hasMucus: false // Thực quản KHÔNG có lớp hàng rào chất nhầy – HCO3-
+        });
+      }
+
+      const esGeo = buildLoftedCutawayOrgan(esSections, 26);
+      const esOuter = new THREE.Mesh(esGeo.outerGeo, serosaMat);
+      const esInner = new THREE.Mesh(esGeo.innerGeo, M.esophInnerMat);
+      const esRim = new THREE.Mesh(esGeo.rimGeo, muscleRimMat);
+      M.stomachRig.add(esOuter, esInner, esRim);
+
+      // --- C. CƠ THẮT THỰC QUẢN DƯỚI (LES — dày dặn dài 3–4 cm, co giãn theo áp lực mmHg) ---
+      const lesGroup = new THREE.Group();
+      lesGroup.position.set(-0.07, 1.98, 0.0);
+      lesGroup.rotation.z = -0.14;
+
+      const lesMat = new THREE.MeshStandardMaterial({
+        color: 0x9f1d32,
+        emissive: 0x3b0812,
+        emissiveIntensity: 0.35,
+        roughness: 0.38,
+        metalness: 0.08
+      });
+
+      // Hai nửa cung cơ vòng dày ôm 2 bên mặt cắt tạo hiệu ứng bóp hẹp lòng thực quản rõ nét
+      const lesArcGeo = new THREE.TorusGeometry(0.49, 0.135, 16, 32, Math.PI * 1.15);
+      const lesArc1 = new THREE.Mesh(lesArcGeo, lesMat);
+      lesArc1.rotation.x = Math.PI / 2;
+      lesArc1.rotation.z = Math.PI * 0.92;
+      lesArc1.position.y = 0.16;
+
+      const lesArc2 = new THREE.Mesh(lesArcGeo, lesMat);
+      lesArc2.rotation.x = Math.PI / 2;
+      lesArc2.rotation.z = Math.PI * 0.92;
+      lesArc2.position.y = -0.16;
+
+      // Hai gờ cơ bên trái và phải mặt cắt tiến gần nhau khi LES siết chặt
+      const padGeo = new THREE.CapsuleGeometry(0.145, 0.36, 10, 16);
+      const lesPadL = new THREE.Mesh(padGeo, lesMat);
+      lesPadL.position.set(-0.34, 0, 0.04);
+      const lesPadR = new THREE.Mesh(padGeo, lesMat);
+      lesPadR.position.set(0.34, 0, 0.04);
+
+      lesGroup.add(lesArc1, lesArc2, lesPadL, lesPadR);
+      lesGroup.userData = { lesPadL, lesPadR, lesArc1, lesArc2 };
+      M.lesRingMesh = lesGroup;
+      M.stomachRig.add(lesGroup);
+
+      // --- D. TRỤ CƠ HOÀNH (DIAPHRAGM) CÓ LỖ THỰC QUẢN & NHỊP HÍT THỞ ---
+      M.diaphragmGroup = new THREE.Group();
+      M.diaphragmGroup.position.set(0, 2.35, 0);
+
+      const diaTex = createDiaphragmTexture();
+      const diaMat = new THREE.MeshStandardMaterial({
+        map: diaTex,
+        roughness: 0.55,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+
+      // Tạo vòm cơ hoành cắt mặt trước (hình bán vành khuyên uốn vòm cong mềm mại)
+      const diaGeo = new THREE.RingGeometry(0.68, 4.4, 48, 12, -0.05 * Math.PI, 1.10 * Math.PI);
+      diaGeo.rotateX(Math.PI / 2); // Đặt nằm ngang XZ với cung mở hướng ra mặt trước (+Z)
+      const dPos = diaGeo.attributes.position;
+      for (let i = 0; i < dPos.count; i++) {
+        const vx = dPos.getX(i);
+        const vz = dPos.getZ(i);
+        const r = Math.hypot(vx, vz);
+        // Hai vòm cơ hoành phải và trái nhô lên tự nhiên, hạ dần ra ngoại vi sườn
+        const dome = Math.cos(Math.min(1, (r - 0.68) / 3.72) * Math.PI * 0.55) * 0.72;
+        const bilobe = 0.22 * Math.sin(Math.min(1, Math.abs(vx) / 2.2) * Math.PI);
+        dPos.setY(i, dome + bilobe - 0.38);
+      }
+      diaGeo.computeVertexNormals();
+      const diaMesh = new THREE.Mesh(diaGeo, diaMat);
+      diaMesh.position.set(-0.08, 0, 0);
+
+      // Vành trụ cơ hoành dày dặn ôm sát lỗ thực quản (Hiatal Crus)
+      const crusGeo = new THREE.TorusGeometry(0.68, 0.12, 14, 34, Math.PI * 1.12);
+      const crusMesh = new THREE.Mesh(
+        crusGeo,
+        new THREE.MeshStandardMaterial({ color: 0x7f1d28, roughness: 0.48 })
+      );
+      crusMesh.rotation.x = Math.PI / 2;
+      crusMesh.rotation.z = Math.PI * 0.94;
+      crusMesh.position.set(-0.08, 0.28, 0);
+
+      M.diaphragmGroup.add(diaMesh, crusMesh);
+      M.organRig.add(M.diaphragmGroup);
+
+      // --- E. MÀNG HOÀNH – THỰC QUẢN (PHRENOESOPHAGEAL MEMBRANE) ---
+      const memGeo = new THREE.CylinderGeometry(0.49, 0.70, 0.52, 28, 1, true, Math.PI * 0.9, Math.PI * 1.2);
+      const memMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf1f5f9,
+        emissive: 0x334155,
+        emissiveIntensity: 0.22,
+        transparent: true,
+        opacity: 0.58,
+        roughness: 0.32,
+        side: THREE.DoubleSide
+      });
+      M.membraneMesh = new THREE.Mesh(memGeo, memMat);
+      M.membraneMesh.position.set(-0.08, 2.55, 0);
+      M.organRig.add(M.membraneMesh);
+
+      // Vết rách khe hở sáng màu hổ phách bên phải màng hoành-thực quản ở Thoát vị Loại II
+      M.membraneTearGlow = new THREE.Mesh(
+        new THREE.TorusGeometry(0.32, 0.035, 10, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.0 })
+      );
+      M.membraneTearGlow.rotation.x = Math.PI / 2;
+      M.membraneTearGlow.position.set(0.86, 2.66, 0.0);
+      M.organRig.add(M.membraneTearGlow);
+
+      // --- F. TÚI THOÁT VỊ HOÀNH LOẠI II – THỂ CUỐN + TÚI PHÚC MẠC (PERITONEUM) ---
+      M.type2PouchGroup = new THREE.Group();
+      M.type2PouchGroup.position.set(1.02, 2.68, -0.05);
+      M.type2PouchGroup.scale.set(0.001, 0.001, 0.001);
+      M.type2PouchGroup.visible = false;
+
+      // Phần Đáy vị cuộn chui lên nằm cạnh thực quản (cắt dọc hở mặt trước thấy nếp gấp)
+      const pouchOuter = new THREE.Mesh(
+        new THREE.SphereGeometry(0.86, 28, 24, Math.PI * 0.92, Math.PI * 1.16),
+        serosaMat
+      );
+      pouchOuter.scale.set(0.95, 1.28, 0.88);
+      pouchOuter.position.y = 0.85;
+
+      const pouchInner = new THREE.Mesh(
+        new THREE.SphereGeometry(0.73, 28, 24, Math.PI * 0.92, Math.PI * 1.16),
+        stomachInnerMat
+      );
+      pouchInner.scale.set(0.95, 1.28, 0.88);
+      pouchInner.position.y = 0.85;
+
+      // Lớp Túi phúc mạc (Peritoneum) trong suốt ánh xanh lục bảo bao bọc khối thoát vị cuốn
+      M.type2Peritoneum = new THREE.Mesh(
+        new THREE.SphereGeometry(0.98, 30, 26),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x34d399,
+          emissive: 0x065f46,
+          emissiveIntensity: 0.35,
+          transparent: true,
+          opacity: 0.34,
+          roughness: 0.15,
+          clearcoat: 0.8,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      M.type2Peritoneum.scale.set(0.98, 1.32, 0.92);
+      M.type2Peritoneum.position.y = 0.88;
+
+      // Vòng cảnh báo thắt nghẹt / xoắn mạch máu tại cổ túi thoát vị
+      M.type2NeckAlert = new THREE.Mesh(
+        new THREE.TorusGeometry(0.46, 0.055, 12, 28),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.9 })
+      );
+      M.type2NeckAlert.rotation.x = Math.PI / 2;
+      M.type2NeckAlert.position.y = 0.05;
+
+      M.type2PouchGroup.add(pouchOuter, pouchInner, M.type2Peritoneum, M.type2NeckAlert);
+      M.organRig.add(M.type2PouchGroup);
+
+      // --- G. KHỐI CHẤT LỎNG DỊCH VỊ CÓ BỀ MẶT GỢN SÓNG ĐỔI MÀU THEO pH ---
+      buildGastricLiquid();
+
+      // --- H. CÁC HỆ HẠT SINH - HÓA 3D (H+, PEPSIN, TRÀO NGƯỢC, CO2, GASTRIN, VIÊN THUỐC) ---
+      buildMacroParticleSystems();
+
+      // Khai báo điểm neo nhãn 3D cho Tab 1
+      M.anchorsMacro = {
+        esophagus: { pos: new THREE.Vector3(-0.22, 4.9, 0.3), text: 'Thực quản (Thiếu chất nhầy)', cls: '' },
+        les:       { pos: new THREE.Vector3(-0.08, 2.0, 0.55), text: 'Cơ thắt thực quản dưới (LES)', cls: 'lbl-danger' },
+        diaphragm: { pos: new THREE.Vector3(-2.6, 2.45, 0.1), text: 'Trụ cơ hoành (Diaphragm)', cls: '' },
+        membrane:  { pos: new THREE.Vector3(0.45, 2.55, 0.45), text: 'Màng hoành – thực quản', cls: 'lbl-cyan' },
+        peritoneum:{ pos: new THREE.Vector3(1.75, 3.9, 0.2), text: 'Túi phúc mạc (Đáy vị cuộn)', cls: 'lbl-emerald' },
+        fundus:    { pos: new THREE.Vector3(1.8, 1.75, 0.25), text: 'Đáy vị (Fundus)', cls: '' },
+        rugae:     { pos: new THREE.Vector3(1.45, 0.15, 0.25), text: 'Nếp gấp niêm mạc & Nhầy–HCO₃⁻', cls: 'lbl-cyan' },
+        antrum:    { pos: new THREE.Vector3(-0.55, -2.05, 0.35), text: 'Hang vị (Tế bào G) & Môn vị', cls: 'lbl-amber' },
+        duodenum:  { pos: new THREE.Vector3(-2.75, -2.85, 0.2), text: 'Tá tràng (Duodenum)', cls: '' },
+        ulcer:     { pos: new THREE.Vector3(-0.18, 3.1, 0.35), text: 'Vết trợt loét độ B (> 5 mm)', cls: 'lbl-danger' }
+      };
+    }
+
+    // Dựng hồ dịch vị nằm khít trong lòng Thân vị – Hang vị
+    function buildGastricLiquid() {
+      // Hình khối lòng hồ uốn theo lòng đáy-thân-hang vị (mặt phẳng đứng có độ dày + sóng trên)
+      const liqShape = new THREE.Shape();
+      liqShape.moveTo(-1.45, -1.62);
+      liqShape.quadraticCurveTo(-0.35, -2.28, 0.85, -1.42);
+      liqShape.quadraticCurveTo(1.88, -0.58, 1.85, 0.35);
+      liqShape.lineTo(-0.42, 0.35);
+      liqShape.quadraticCurveTo(-0.85, -0.45, -1.45, -1.62);
+
+      const extrudeSettings = {
+        depth: 0.92,
+        bevelEnabled: true,
+        bevelThickness: 0.12,
+        bevelSize: 0.08,
+        bevelSegments: 4,
+        curveSegments: 24
+      };
+      const liqGeo = new THREE.ExtrudeGeometry(liqShape, extrudeSettings);
+      liqGeo.translate(0, 0, -0.96); // Nằm sâu bên trong khoang cắt dọc
+
+      M.liquidBasePos = liqGeo.attributes.position.array.slice();
+
+      M.liquidMat = new THREE.MeshPhysicalMaterial({
+        color: phToAcidColor(state.pH),
+        emissive: phToAcidColor(state.pH),
+        emissiveIntensity: 0.24,
+        roughness: 0.18,
+        metalness: 0.02,
+        transparent: true,
+        opacity: 0.78,
+        clearcoat: 0.9,
+        side: THREE.DoubleSide
+      });
+
+      M.liquidMesh = new THREE.Mesh(liqGeo, M.liquidMat);
+      M.stomachRig.add(M.liquidMesh);
+    }
+
+    // Dựng các hệ hạt 3D trong mô hình Đại thể
+    function buildMacroParticleSystems() {
+      // 1. Ion H+ (110 hạt đỏ cam nhỏ phát sáng bên trong dịch vị)
+      const hGeo = new THREE.SphereGeometry(0.052, 10, 10);
+      const hMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
+      const hCount = 110;
+      const hInst = new THREE.InstancedMesh(hGeo, hMat, hCount);
+      hInst.userData.items = [];
+      for (let i = 0; i < hCount; i++) {
+        hInst.userData.items.push({
+          x: -0.9 + Math.random() * 2.5,
+          y: -1.75 + Math.random() * 1.9,
+          z: -0.68 + Math.random() * 0.56,
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: (Math.random() - 0.5) * 0.4,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      M.hParticles = hInst;
+      M.stomachRig.add(hInst);
+
+      // 2. Enzyme Pepsinogen / Pepsin (42 viên nang tím)
+      const pepGeo = new THREE.CapsuleGeometry(0.055, 0.08, 6, 10);
+      const pepMat = new THREE.MeshStandardMaterial({
+        color: 0xa855f7,
+        emissive: 0x7e22ce,
+        emissiveIntensity: 0.6,
+        roughness: 0.3
+      });
+      const pepCount = 42;
+      const pepInst = new THREE.InstancedMesh(pepGeo, pepMat, pepCount);
+      pepInst.userData.items = [];
+      for (let i = 0; i < pepCount; i++) {
+        pepInst.userData.items.push({
+          x: -0.7 + Math.random() * 2.2,
+          y: -1.6 + Math.random() * 1.7,
+          z: -0.62 + Math.random() * 0.52,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.5 + Math.random() * 0.7
+        });
+      }
+      M.pepsinParticles = pepInst;
+      M.stomachRig.add(pepInst);
+
+      // 3. Dòng trào ngược vật lý (65 giọt dịch acid + H+/Pepsin phun ngược lên thực quản)
+      const refGeo = new THREE.SphereGeometry(0.068, 10, 10);
+      const refMat = new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        transparent: true,
+        opacity: 0.9
+      });
+      const refCount = 65;
+      const refInst = new THREE.InstancedMesh(refGeo, refMat, refCount);
+      refInst.userData.items = [];
+      for (let i = 0; i < refCount; i++) {
+        refInst.userData.items.push({
+          t: Math.random(),
+          offsetX: (Math.random() - 0.5) * 0.32,
+          offsetZ: -0.25 + Math.random() * 0.32,
+          speed: 0.35 + Math.random() * 0.45,
+          scale: 0.65 + Math.random() * 0.75
+        });
+      }
+      M.refluxParticles = refInst;
+      M.stomachRig.add(refInst);
+
+      // 4. Bọt khí CO2 trắng xóa (140 bọt khí cho kịch bản NaHCO3/CaCO3)
+      const co2Geo = new THREE.SphereGeometry(0.085, 10, 10);
+      const co2Mat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        emissive: 0xcbd5e1,
+        emissiveIntensity: 0.35,
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.88
+      });
+      const co2Count = 140;
+      const co2Inst = new THREE.InstancedMesh(co2Geo, co2Mat, co2Count);
+      co2Inst.userData.items = [];
+      for (let i = 0; i < co2Count; i++) {
+        co2Inst.userData.items.push({
+          x: -0.9 + Math.random() * 2.4,
+          y: -1.4 + Math.random() * 3.0,
+          z: -0.6 + Math.random() * 0.55,
+          vy: 1.4 + Math.random() * 2.1,
+          phase: Math.random() * Math.PI * 2,
+          inEsoph: i < 45
+        });
+      }
+      M.co2Particles = co2Inst;
+      M.stomachRig.add(co2Inst);
+
+      // 5. Tín hiệu hormone Gastrin (40 xung đỏ cam đi từ tế bào G ở hang vị lên thân/đáy vị)
+      const gasGeo = new THREE.SphereGeometry(0.072, 10, 10);
+      const gasMat = new THREE.MeshBasicMaterial({ color: 0xff3d00 });
+      const gasCount = 40;
+      const gasInst = new THREE.InstancedMesh(gasGeo, gasMat, gasCount);
+      gasInst.userData.items = [];
+      for (let i = 0; i < gasCount; i++) {
+        gasInst.userData.items.push({
+          t: Math.random(),
+          jitterX: (Math.random() - 0.5) * 0.45,
+          jitterZ: -0.45 + Math.random() * 0.35
+        });
+      }
+      M.gastrinParticles = gasInst;
+      M.stomachRig.add(gasInst);
+
+      // 6. Hiệu ứng viên thuốc / hỗn dịch trôi từ thực quản xuống dạ dày khi bấm kịch bản thuốc
+      M.swallowGroup = new THREE.Group();
+      M.swallowDrops = [];
+      for (let i = 0; i < 14; i++) {
+        const drop = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.11, 0.14, 8, 12),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x38bdf8, emissiveIntensity: 0.35 })
+        );
+        drop.visible = false;
+        M.swallowGroup.add(drop);
+        M.swallowDrops.push(drop);
+      }
+      M.stomachRig.add(M.swallowGroup);
+    }
+
+    // =========================================================================
+    // 5. DỰNG CẢNH 3D VI THỂ (TAB 2: TẾ BÀO VIỀN – BƠM PROTON – TẾ BÀO CHÍNH)
+    // =========================================================================
+    function buildMicroCellularScene() {
+      // Nền lớp đệm mô liên kết đáy tuyến
+      const baseFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(11.5, 0.5, 5.2),
+        new THREE.MeshStandardMaterial({ color: 0x1a1e2e, roughness: 0.8 })
+      );
+      baseFloor.position.set(0, -3.55, 0);
+      microRoot.add(baseFloor);
+
+      // --- A. MẠCH MÁU MAO MẠCH PHÍA DƯỚI (Đưa tiền thuốc PPI vào tế bào viền) ---
+      const capCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-5.8, -2.55, 0.2),
+        new THREE.Vector3(-2.0, -2.42, 0.35),
+        new THREE.Vector3( 2.2, -2.52, 0.15),
+        new THREE.Vector3( 5.8, -2.45, 0.25)
+      ]);
+      const capGeo = new THREE.TubeGeometry(capCurve, 40, 0.52, 20, false);
+      const capMat = new THREE.MeshPhysicalMaterial({
+        color: 0xdc2626,
+        emissive: 0x450a0a,
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.25,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const capillary = new THREE.Mesh(capGeo, capMat);
+      microRoot.add(capillary);
+
+      // Hồng cầu chảy trong mao mạch
+      const rbcGeo = new THREE.TorusGeometry(0.14, 0.065, 10, 18);
+      const rbcMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
+      for (let i = 0; i < 14; i++) {
+        const rbc = new THREE.Mesh(rbcGeo, rbcMat);
+        rbc.userData = { t: i / 14, offset: (Math.random() - 0.5) * 0.28, curve: capCurve };
+        microRoot.add(rbc);
+        U.rbcList.push(rbc);
+      }
+
+      // --- B. TẾ BÀO VIỀN (PARIETAL CELL — trung tâm-trái, trong suốt thấy bào quan & tiểu quản) ---
+      const parietalBody = new THREE.Mesh(
+        new THREE.BoxGeometry(5.6, 3.1, 3.0),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xfda4af,
+          emissive: 0x4c0519,
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.36,
+          roughness: 0.2,
+          clearcoat: 0.5,
+          depthWrite: false
+        })
+      );
+      parietalBody.position.set(-1.55, -0.35, 0);
+      microRoot.add(parietalBody);
+
+      // Viền màng đỉnh tế bào viền (Apical Membrane + Tiểu quản chế tiết)
+      const apicalPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(5.66, 0.26, 3.04),
+        new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35, metalness: 0.1 })
+      );
+      apicalPlate.position.set(-1.55, 1.18, 0);
+      microRoot.add(apicalPlate);
+
+      // Nhân tế bào viền & các Ti thể sản xuất ATP
+      const pNucleus = new THREE.Mesh(
+        new THREE.SphereGeometry(0.68, 24, 24),
+        new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.4, transparent: true, opacity: 0.72 })
+      );
+      pNucleus.position.set(-3.15, -0.95, -0.45);
+      microRoot.add(pNucleus);
+
+      const mitoMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.45, roughness: 0.3 });
+      [[-2.4, -0.45, 0.65], [-0.9, -1.1, 0.5], [-0.2, -0.5, -0.55], [-2.1, 0.15, -0.5]].forEach(([mx, my, mz]) => {
+        const mito = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 8, 14), mitoMat);
+        mito.position.set(mx, my, mz);
+        mito.rotation.set(0.4, 0.5, 1.1);
+        microRoot.add(mito);
+      });
+
+      // --- C. 3 PHỨC HỢP PROTEIN 3D: BƠM PROTON H+/K+-ATPase TRÊN MÀNG ĐỈNH ---
+      const pumpXs = [-3.05, -1.65, -0.25];
+      pumpXs.forEach((px, idx) => {
+        const pGroup = new THREE.Group();
+        pGroup.position.set(px, 1.25, 0.18);
+
+        // Tiểu đơn vị alpha & beta của bơm xuyên màng
+        const barrelMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0369a1,
+          emissiveIntensity: 0.42,
+          roughness: 0.25,
+          metalness: 0.25
+        });
+        const barrelL = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.55, 10, 16), barrelMat);
+        barrelL.position.x = -0.17;
+        const barrelR = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.55, 10, 16), barrelMat);
+        barrelR.position.x = 0.17;
+
+        // Vòng kích hoạt năng lượng ATP dưới đáy bơm
+        const atpFlash = new THREE.Mesh(
+          new THREE.SphereGeometry(0.17, 14, 14),
+          new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9 })
+        );
+        atpFlash.position.set(0, -0.58, 0);
+
+        // Khóa cộng hóa trị Disunfua (-S-S-) màu vàng rực khi PPI gắn vào
+        const lockGroup = new THREE.Group();
+        lockGroup.position.set(0, 0.52, 0);
+        const lockMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xeab308,
+          emissiveIntensity: 1.1,
+          roughness: 0.2,
+          metalness: 0.5
+        });
+        const lockBody = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.34, 0.28), lockMat);
+        const lockShackle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.055, 10, 20, Math.PI), lockMat);
+        lockShackle.position.y = 0.16;
+        // Hai quả cầu lưu huỳnh -S-S-
+        const sMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), sMat);
+        s1.position.set(-0.12, 0, 0.16);
+        const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), sMat);
+        s2.position.set(0.12, 0, 0.16);
+        lockGroup.add(lockBody, lockShackle, s1, s2);
+        lockGroup.visible = false;
+
+        pGroup.add(barrelL, barrelR, atpFlash, lockGroup);
+        microRoot.add(pGroup);
+        U.pumps.push({ group: pGroup, barrelMat, atpFlash, lockGroup, phase: idx * 2.1, x: px });
+      });
+
+      // --- D. KÊNH CLORUA (Cl- CHANNEL) KẾ BÊN ---
+      const clChannel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.85, 20, 1, true),
+        new THREE.MeshStandardMaterial({
+          color: 0x22c55e,
+          emissive: 0x15803d,
+          emissiveIntensity: 0.4,
+          roughness: 0.3,
+          side: THREE.DoubleSide
+        })
+      );
+      clChannel.position.set(0.88, 1.24, 0.18);
+      microRoot.add(clChannel);
+
+      // --- E. TẾ BÀO CHÍNH (CHIEF CELL — bên phải, tiết Pepsinogen) ---
+      const chiefBody = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 3.1, 3.0),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xc4b5fd,
+          emissive: 0x2e1065,
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.38,
+          roughness: 0.25,
+          depthWrite: false
+        })
+      );
+      chiefBody.position.set(3.25, -0.35, 0);
+      microRoot.add(chiefBody);
+
+      const chiefApex = new THREE.Mesh(
+        new THREE.BoxGeometry(3.46, 0.26, 3.04),
+        new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.38 })
+      );
+      chiefApex.position.set(3.25, 1.18, 0);
+      microRoot.add(chiefApex);
+
+      // Hạt zymogen chứa Pepsinogen bên trong Tế bào chính
+      const zymMat = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x5b21b6, emissiveIntensity: 0.4 });
+      [[2.5, 0.2, 0.3], [3.3, 0.55, -0.2], [4.0, 0.1, 0.4], [3.1, -0.4, 0.5]].forEach(([zx, zy, zz]) => {
+        const z = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), zymMat);
+        z.position.set(zx, zy, zz);
+        microRoot.add(z);
+      });
+
+      // --- F. LỚP CHẤT NHẦY – HCO3- PHỦ TRÊN BỀ MẶT & LÒNG DẠ DÀY PHÍA TRÊN ---
+      const mucusGeo = new THREE.PlaneGeometry(10.2, 3.1, 36, 12);
+      mucusGeo.rotateX(-Math.PI / 2);
+      U.mucusBaseY = new Float32Array(mucusGeo.attributes.position.count);
+      const mucusMesh = new THREE.Mesh(
+        mucusGeo,
+        new THREE.MeshPhysicalMaterial({
+          color: 0x67e8f9,
+          emissive: 0x0e7490,
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.28,
+          roughness: 0.15,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      mucusMesh.position.set(0.3, 2.05, 0);
+      U.mucusWaveMesh = mucusMesh;
+      microRoot.add(mucusMesh);
+
+      // Khối không gian dịch vị trong lòng dạ dày phía trên
+      U.lumenMat = new THREE.MeshBasicMaterial({
+        color: phToAcidColor(state.pH),
+        transparent: true,
+        opacity: 0.11,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const lumenBox = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.4, 3.0), U.lumenMat);
+      lumenBox.position.set(0.3, 3.25, 0);
+      microRoot.add(lumenBox);
+
+      // --- G. CÁC HẠT ION H+, K+, Cl-, PEPSINOGEN & TIỀN THUỐC PPI (SULFENAMIDE) ---
+      // H+ đi lên từ 3 bơm proton
+      const hGeo = new THREE.SphereGeometry(0.11, 12, 12);
+      const hMat = new THREE.MeshBasicMaterial({ color: 0xff5722 });
+      for (let i = 0; i < 24; i++) {
+        const m = new THREE.Mesh(hGeo, hMat);
+        const pumpIdx = i % 3;
+        m.userData = { pumpIdx, t: (i / 24), xBase: pumpXs[pumpIdx] };
+        microRoot.add(m);
+        U.hIonList.push(m);
+      }
+
+      // K+ kéo từ lòng dạ dày xuống vào tế bào viền
+      const kGeo = new THREE.SphereGeometry(0.10, 12, 12);
+      const kMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      for (let i = 0; i < 15; i++) {
+        const m = new THREE.Mesh(kGeo, kMat);
+        const pumpIdx = i % 3;
+        m.userData = { pumpIdx, t: (i / 15), xBase: pumpXs[pumpIdx] + 0.16 };
+        microRoot.add(m);
+        U.kIonList.push(m);
+      }
+
+      // Cl- khuếch tán qua kênh Cl- lên kết hợp H+ tạo HCl
+      const clGeo = new THREE.SphereGeometry(0.12, 12, 12);
+      const clMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(clGeo, clMat);
+        m.userData = { t: i / 12 };
+        microRoot.add(m);
+        U.clIonList.push(m);
+      }
+
+      // Pepsinogen (tím) giải phóng từ tế bào chính -> tách vỏ thành Pepsin hoạt động khi pH < 3
+      const pepMatAct = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.7 });
+      for (let i = 0; i < 10; i++) {
+        const grp = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.16, 8, 12), pepMatAct.clone());
+        const cap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.085, 10, 10),
+          new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+        );
+        cap.position.y = 0.15; // Đoạn peptide ức chế sẽ tách ra khi pH < 3.0!
+        grp.add(body, cap);
+        grp.userData = { t: i / 10, body, cap, xOff: (Math.random() - 0.5) * 1.6 };
+        microRoot.add(grp);
+        U.pepsinogenList.push(grp);
+      }
+
+      // Phân tử tiền thuốc PPI đi từ mạch máu lên tế bào viền -> Sulfenamide phát sáng vàng
+      const ppiGeo = new THREE.OctahedronGeometry(0.14, 0);
+      for (let i = 0; i < 15; i++) {
+        const ppiMat = new THREE.MeshStandardMaterial({
+          color: 0x60a5fa,
+          emissive: 0x2563eb,
+          emissiveIntensity: 0.7,
+          roughness: 0.2
+        });
+        const m = new THREE.Mesh(ppiGeo, ppiMat);
+        m.visible = false;
+        m.userData = { t: i / 15, pumpIdx: i % 3 };
+        microRoot.add(m);
+        U.ppiMolecules.push(m);
+      }
+
+      // Điểm neo nhãn 3D cho Tab 2 (Vi thể)
+      U.anchorsMicro = {
+        capillary: { pos: new THREE.Vector3(-4.0, -2.55, 0.55), text: 'Mao mạch máu (Đưa tiền thuốc PPI)', cls: 'lbl-danger' },
+        parietal:  { pos: new THREE.Vector3(-3.3, -0.5, 1.5), text: 'Tế bào viền (Parietal Cell)', cls: '' },
+        pump:      { pos: new THREE.Vector3(-1.65, 1.95, 0.3), text: 'Bơm proton H⁺/K⁺-ATPase (ATP → ADP+Pi)', cls: 'lbl-amber' },
+        clChannel: { pos: new THREE.Vector3(0.88, 1.65, 0.3), text: 'Kênh Cl⁻ (Tạo HCl)', cls: 'lbl-emerald' },
+        chief:     { pos: new THREE.Vector3(3.35, -0.5, 1.5), text: 'Tế bào chính (Tiết Pepsinogen)', cls: '' },
+        pepsinAct: { pos: new THREE.Vector3(3.25, 3.1, 0.2), text: 'Pepsinogen → Pepsin (pH < 3,0)', cls: 'lbl-cyan' },
+        mucusMicro:{ pos: new THREE.Vector3(-0.3, 2.35, 1.2), text: 'Lớp chất nhầy – HCO₃⁻ bảo vệ', cls: 'lbl-cyan' }
+      };
+    }
+
+    // =========================================================================
+    // 6. HỆ THỐNG NHÃN TIẾNG VIỆT 2D CHIẾU TỪ 3D (CHỐNG CHỒNG LẤN + ĐƯỜNG NỐI)
+    // =========================================================================
+    const labelPool = {};
+
+    function ensureLabelElement(key, meta) {
+      if (!labelPool[key]) {
+        const el = document.createElement('div');
+        el.className = `label-3d ${meta.cls || ''}`;
+        el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-current opacity-85"></span><span>${meta.text}</span>`;
+        document.getElementById('labels-layer').appendChild(el);
+        labelPool[key] = el;
+      }
+      return labelPool[key];
+    }
+
+    const tmpProj = new THREE.Vector3();
+
+    function updateProjectedLabels() {
+      const svg = document.getElementById('label-lines-svg');
+      svg.innerHTML = '';
+
+      // Ẩn toàn bộ nhãn trước
+      Object.values(labelPool).forEach(el => { el.style.display = 'none'; });
+      if (!state.showLabels) return;
+
+      const isMacro = state.activeTab === 'macro';
+      const activeAnchors = isMacro ? M.anchorsMacro : U.anchorsMicro;
+      const visibleItems = [];
+
+      Object.entries(activeAnchors).forEach(([key, meta]) => {
+        // Điều kiện ẩn nhãn không liên quan ở từng thể giải phẫu
+        if (isMacro) {
+          if (key === 'peritoneum' && state.anatomy !== 'type2') return;
+          if (key === 'ulcer') {
+            const reflux = computeRefluxIntensity();
+            if (state.barrett) {
+              ensureLabelElement(key, meta).querySelector('span:last-child').textContent = 'Thực quản Barrett (Biểu mô trụ)';
+            } else if (state.pH < 4.0 && reflux > 0.15) {
+              ensureLabelElement(key, meta).querySelector('span:last-child').textContent = 'Vết trợt loét độ B (> 5 mm)';
+            } else {
+              return;
+            }
+          }
+          if (key === 'les') {
+            const txt = state.anatomy === 'type1'
+              ? 'LES trượt trên cơ hoành (+3,2 cm)'
+              : 'Cơ thắt thực quản dưới (LES)';
+            ensureLabelElement(key, meta).querySelector('span:last-child').textContent = txt;
+          }
+        } else {
+          if (key === 'pump') {
+            const txt = state.drug === 'ppi'
+              ? 'Bơm H⁺/K⁺-ATPase (Đã khóa -S-S-)'
+              : 'Bơm proton H⁺/K⁺-ATPase (ATP → ADP+Pi)';
+            ensureLabelElement(key, meta).querySelector('span:last-child').textContent = txt;
+          }
+          if (key === 'pepsinAct') {
+            const txt = state.pH < 3.0
+              ? 'Pepsin hoạt động (Đã cắt vỏ ức chế)'
+              : (state.pH > 4.0 ? 'Pepsin bất hoạt hoàn toàn (pH > 4)' : 'Pepsin hoạt tính thấp (pH 3–4)');
+            ensureLabelElement(key, meta).querySelector('span:last-child').textContent = txt;
+          }
+        }
+
+        // Chuyển tọa độ cục bộ của điểm neo sang tọa độ thế giới
+        tmpProj.copy(meta.pos);
+        if (isMacro) {
+          // Các nhãn thuộc dạ dày di chuyển cùng stomachRig; các nhãn thuộc cơ hoành di chuyển cùng organRig
+          const followsStomach = ['esophagus', 'les', 'fundus', 'rugae', 'antrum', 'duodenum', 'ulcer'].includes(key);
+          if (followsStomach) {
+            M.stomachRig.localToWorld(tmpProj);
+          } else {
+            M.organRig.localToWorld(tmpProj);
+          }
+        } else {
+          microRoot.localToWorld(tmpProj);
+        }
+
+        tmpProj.project(camera);
+        if (tmpProj.z > 1.0) return; // Nằm sau camera
+
+        const ax = (tmpProj.x * 0.5 + 0.5) * window.innerWidth;
+        const ay = (-tmpProj.y * 0.5 + 0.5) * window.innerHeight;
+        if (ax < 20 || ax > window.innerWidth - 20 || ay < 64 || ay > window.innerHeight - 24) return;
+
+        // Dịch nhãn nhẹ ra ngoài điểm neo cho gọn
+        const lx = ax + (ax > window.innerWidth * 0.52 ? 42 : -42);
+        const ly = ay - 22;
+
+        visibleItems.push({ key, meta, ax, ay, lx, ly });
+      });
+
+      // Giãn cách đơn giản 2 vòng chống chồng đè theo trục dọc
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < visibleItems.length; i++) {
+          for (let j = i + 1; j < visibleItems.length; j++) {
+            const a = visibleItems[i], b = visibleItems[j];
+            if (Math.abs(a.lx - b.lx) < 165 && Math.abs(a.ly - b.ly) < 28) {
+              const push = (28 - Math.abs(a.ly - b.ly)) * 0.55;
+              if (a.ly <= b.ly) { a.ly -= push; b.ly += push; }
+              else { a.ly += push; b.ly -= push; }
+            }
+          }
+        }
+      }
+
+      // Render DOM nhãn và đường nối SVG
+      visibleItems.forEach(item => {
+        const el = ensureLabelElement(item.key, item.meta);
+        const clampedX = Math.max(92, Math.min(window.innerWidth - 92, item.lx));
+        const clampedY = Math.max(76, Math.min(window.innerHeight - 28, item.ly));
+        el.style.display = 'flex';
+        el.style.left = `${clampedX}px`;
+        el.style.top = `${clampedY}px`;
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', item.ax);
+        line.setAttribute('y1', item.ay);
+        line.setAttribute('x2', clampedX);
+        line.setAttribute('y2', clampedY);
+        line.setAttribute('stroke', 'rgba(148, 163, 184, 0.52)');
+        line.setAttribute('stroke-width', '1.2');
+        line.setAttribute('stroke-dasharray', '3 3');
+        svg.appendChild(line);
+
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', item.ax);
+        dot.setAttribute('cy', item.ay);
+        dot.setAttribute('r', '3.2');
+        dot.setAttribute('fill', '#38bdf8');
+        svg.appendChild(dot);
+      });
+    }
+
+    // =========================================================================
+    // 7. CẬP NHẬT GIAO DIỆN HUD, PHƯƠNG TRÌNH & CẢNH BÁO SINH - LÝ - HÓA
+    // =========================================================================
+    function updateHUDAndControls() {
+      const ph = state.pH;
+      const hConc = Math.pow(10, -ph);
+      const pepsinAct = computePepsinActivity(ph);
+      const reflux = computeRefluxIntensity();
+      // pH thực quản hạ thấp tỉ lệ theo mức độ trào ngược
+      const esophPH = reflux < 0.08 ? 6.8 : Math.max(ph + 0.35, 6.8 - reflux * (6.8 - ph - 0.35));
+
+      // Đồng bộ thanh trượt
+      document.getElementById('slider-ph').value = ph.toFixed(1);
+      document.getElementById('val-ph-slider').textContent = `pH ${ph.toFixed(2).replace('.', ',')}`;
+
+      document.getElementById('slider-les').value = state.lesPressure.toFixed(1);
+      document.getElementById('val-les-slider').textContent = `${state.lesPressure.toFixed(1).replace('.', ',')} mmHg`;
+
+      document.getElementById('slider-abdo').value = state.abdoPressure;
+      document.getElementById('val-abdo-slider').textContent = `${state.abdoPressure}%`;
+
+      // HUD số liệu
+      const phEl = document.getElementById('hud-ph-stomach');
+      phEl.textContent = ph.toFixed(2).replace('.', ',');
+      phEl.className = ph < 2.5 ? 'text-orange-400' : (ph < 4.0 ? 'text-amber-300' : 'text-teal-300');
+
+      const ePhEl = document.getElementById('hud-ph-esoph');
+      ePhEl.textContent = esophPH.toFixed(2).replace('.', ',');
+      ePhEl.className = esophPH < 4.0 ? 'text-rose-400' : 'text-emerald-300';
+
+      // Định dạng khoa học cho [H+]
+      let hStr;
+      if (hConc >= 0.001) hStr = `${hConc.toFixed(4).replace('.', ',')} M`;
+      else {
+        const exp = Math.floor(Math.log10(hConc));
+        const mant = (hConc / Math.pow(10, exp)).toFixed(2).replace('.', ',');
+        hStr = `${mant} × 10^(${exp}) M`;
+      }
+      document.getElementById('hud-h-conc').textContent = hStr;
+
+      const pepEl = document.getElementById('hud-pepsin');
+      pepEl.textContent = pepsinAct === 0 ? '0% (Bất hoạt)' : `${pepsinAct}% (${pepsinAct > 60 ? 'Mạnh' : 'Giảm'})`;
+      pepEl.className = pepsinAct > 50 ? 'font-mono-num text-xs sm:text-sm font-bold text-violet-300 mt-0.5' : 'font-mono-num text-xs sm:text-sm font-bold text-slate-400 mt-0.5';
+
+      const refTxt = reflux < 0.1 ? 'Không' : (reflux < 0.45 ? 'Nhẹ' : (reflux < 0.75 ? 'Mạnh' : 'Rất mạnh'));
+      const lesEl = document.getElementById('hud-les');
+      lesEl.textContent = `${state.lesPressure.toFixed(1).replace('.', ',')} mmHg • ${refTxt}`;
+      lesEl.className = reflux > 0.35
+        ? 'font-mono-num text-xs sm:text-sm font-bold text-rose-300 mt-0.5'
+        : 'font-mono-num text-xs sm:text-sm font-bold text-emerald-300 mt-0.5';
+
+      // Cảnh báo lâm sàng góc trên phải
+      const alertBox = document.getElementById('clinical-alert');
+      alertBox.classList.remove('alert-pulse');
+      if (state.anatomy === 'type2') {
+        alertBox.className = 'p-2 rounded-xl bg-amber-950/75 border border-amber-400/75 text-[11.5px] text-amber-100 leading-snug alert-pulse';
+        alertBox.innerHTML = `<b class="text-amber-300">🚨 CẢNH BÁO THOÁT VỊ LOẠI II (THỂ CUỐN):</b> Đáy vị cuộn lên lồng ngực qua khe khuyết màng hoành–thực quản, bọc trong túi phúc mạc. Nguy cơ cao <b>xoắn dạ dày, thắt nghẹt, thiếu máu cục bộ</b> (cấp cứu ngoại khoa)!`;
+      } else if (state.drug === 'co2') {
+        alertBox.className = 'p-2 rounded-xl bg-rose-950/75 border border-rose-400/75 text-[11.5px] text-rose-100 leading-snug alert-pulse';
+        alertBox.innerHTML = `<b class="text-rose-300">⚠ BẪY KHÍ CO₂↑ (Câu 7):</b> Phản ứng trung hòa giải phóng lượng lớn khí CO₂ làm phồng căng dạ dày, tăng áp lực nội vị và <b>đẩy dịch acid trào ngược nặng hơn</b>!`;
+      } else if (state.barrett) {
+        alertBox.className = 'p-2 rounded-xl bg-orange-950/75 border border-orange-400/70 text-[11.5px] text-orange-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-orange-300">⚠ Biến chứng Thực quản Barrett:</b> Biểu mô lát tầng bị chuyển sản thành biểu mô trụ màu đỏ cam kiểu ruột — tổn thương tiền ung thư cần theo dõi nội soi.`;
+      } else if (reflux > 0.2 && ph < 4.0) {
+        alertBox.className = 'p-2 rounded-xl bg-rose-950/65 border border-rose-500/55 text-[11.5px] text-rose-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-rose-300">⚠ Trào ngược GERD hoạt động:</b> Dịch acid (pH ${ph.toFixed(1).replace('.', ',')}) + Pepsin (${pepsinAct}%) tràn qua khe LES bào mòn niêm mạc thực quản (Viêm độ B Los Angeles).`;
+      } else if (state.drug === 'ppi' || ph >= 4.0) {
+        alertBox.className = 'p-2 rounded-xl bg-emerald-950/65 border border-emerald-400/50 text-[11.5px] text-emerald-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-emerald-300">✓ Kiểm soát acid tốt (pH ≥ 4,0):</b> Pepsin đã bị bất hoạt hoàn toàn; niêm mạc đoạn dưới thực quản dịu viêm và bắt đầu phục hồi.`;
+      } else {
+        alertBox.className = 'p-2 rounded-xl bg-sky-950/65 border border-sky-400/45 text-[11.5px] text-sky-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-sky-300">ℹ Sinh lý bình thường:</b> LES đóng kín dưới sự hỗ trợ của trụ cơ hoành; lớp hàng rào chất nhầy–HCO₃⁻ bảo vệ hoàn toàn thành dạ dày.`;
+      }
+
+      // Phương trình & giải thích cơ chế theo kịch bản thuốc
+      const eqEl = document.getElementById('hud-equation');
+      const mechEl = document.getElementById('hud-mechanism');
+
+      if (state.drug === 'ppi') {
+        eqEl.innerHTML = `Omeprazole + H⁺ → <b>Sulfenamide</b> → Khóa bơm H⁺/K⁺-ATPase (liên kết <b>-S-S-</b>)`;
+        mechEl.textContent = 'Tiền thuốc PPI theo mao mạch vào tế bào viền, tạo khóa cộng hóa trị disunfua (-S-S-) bất hoạt bơm proton không thuận nghịch trong 24–48 giờ. pH tăng lên 4,8 (> 4,0) làm Pepsin mất hoạt tính hoàn toàn, vết loét thực quản lành dần. (Mở Tab 2 để xem cận cảnh!)';
+      } else if (state.drug === 'almg') {
+        eqEl.innerHTML = `Al(OH)₃ + 3HCl → AlCl₃ + 3H₂O<br/>Mg(OH)₂ + 2HCl → MgCl₂ + 2H₂O <span class="text-emerald-300">(Không sinh CO₂)</span>`;
+        mechEl.textContent = 'Bài toán Câu 11: 200 mL HCl 0,10 M (0,0200 mol H⁺) + 0,3900 g Al(OH)₃ + 0,1392 g Mg(OH)₂ (0,0198 mol OH⁻) → dư 0,0002 mol H⁺ → pH tăng từ 1,0 lên đúng 3,0, cắt nhanh cơn ợ nóng mà không gây chướng hơi.';
+      } else if (state.drug === 'co2') {
+        eqEl.innerHTML = `NaHCO₃ + HCl → NaCl + H₂O + <b class="text-rose-300">CO₂↑</b><br/>CaCO₃ + 2HCl → CaCl₂ + H₂O + <b class="text-rose-300">CO₂↑</b>`;
+        mechEl.textContent = 'Bẫy Câu 7: Dù trung hòa nhanh HCl tại chỗ, hàng trăm bọt khí CO₂↑ bùng lên làm căng phồng dạ dày, tăng áp lực nội vị, mở khe LES và đẩy trào ngược dịch acid lẫn bọt khí mạnh hơn.';
+      } else if (state.drug === 'gastrin') {
+        if (state.gastrinPhase === 1) {
+          eqEl.innerHTML = `Pha 1 (0–30p): Protein/Sữa + H⁺ ⇌ Đệm pH ≈ 4,5 (Dịu tạm thời)`;
+          mechEl.textContent = 'Câu 13 — Pha 1: Protein và muối đệm trong sữa tạm thời nâng pH dạ dày lên 4,5 làm giảm nhanh cảm giác nóng rát thực quản. (Bấm chuyển Pha 2 hoặc chờ 6 giây để quan sát Hồi ứng Gastrin!)';
+        } else {
+          eqEl.innerHTML = `Pha 2 (90p): Acid amin + Ca²⁺ → <b>Tế bào G</b> → <b>Gastrin↑</b> → Tế bào viền bơm H⁺ dữ dội`;
+          mechEl.textContent = 'Câu 13 — Pha 2 (Hồi ứng Gastrin): Sau ~90 phút, sản phẩm tiêu hóa đạm & Ca²⁺ kích thích tế bào G ở hang vị tiết hormone Gastrin lan lên thân vị/đáy vị, thúc đẩy bơm proton tăng tiết HCl mạnh hơn trước, pH tụt sâu gây ợ chua dữ dội!';
+        }
+      } else {
+        eqEl.innerHTML = `H⁺/K⁺-ATPase (ATP → ADP + Pi) ⇒ Tiết HCl (pH ${ph.toFixed(1).replace('.', ',')})<br/>Pepsinogen + H⁺ (pH &lt; 3) → Pepsin hoạt động`;
+        mechEl.textContent = state.anatomy === 'type1'
+          ? 'Ca chị Nhi (Thoát vị Loại I – Thể trượt): LES trượt lên trên cơ hoành 3,2 cm, màng hoành–thực quản giãn căng, áp lực LES giảm còn 7,5 mmHg. Dịch acid pH 1,0 và Pepsin trào ngược bào mòn biểu mô lát tầng thực quản.'
+          : (state.anatomy === 'type2'
+            ? 'Thoát vị Loại II (Thể cuốn): LES vẫn giữ dưới cơ hoành nên áp lực LES tương đối bảo tồn, nhưng đáy vị cuộn lách qua khe rách màng hoành–thực quản lên lồng ngực bọc trong túi phúc mạc, dễ bị thắt nghẹt mạch máu.'
+            : 'Cấu trúc bình thường: LES nằm đúng dưới cơ hoành, được trụ cơ hoành ôm siết hỗ trợ giữ áp lực ~22 mmHg, ngăn dịch vị pH thấp và Pepsin trào lên thực quản.');
+      }
+
+      // Cập nhật màu dịch & niêm mạc thực quản
+      const acidCol = phToAcidColor(state.pH);
+      if (M.liquidMat) {
+        M.liquidMat.color.copy(acidCol);
+        M.liquidMat.emissive.copy(acidCol);
+      }
+      if (U.lumenMat) {
+        U.lumenMat.color.copy(acidCol);
+      }
+      updateEsophagusMucosaTexture();
+    }
+
+    // =========================================================================
+    // 8. CHUYỂN ĐỔI KỊCH BẢN, THỂ GIẢI PHẪU, TƯ THẾ & GÓC NHÌN
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = msg;
+      box.style.opacity = '1';
+      box.style.transform = 'translate(-50%, 0)';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.style.opacity = '0';
+        box.style.transform = 'translate(-50%, -8px)';
+      }, 3200);
+    }
+
+    function triggerSwallowEffect(type) {
+      state.swallowAnim.active = true;
+      state.swallowAnim.t = 0;
+      state.swallowAnim.type = type;
+
+      const colorMap = {
+        ppi: 0x3b82f6,
+        almg: 0xf8fafc,
+        co2: 0xe2e8f0,
+        gastrin: 0xfef3c7
+      };
+      const col = colorMap[type] || 0xffffff;
+      M.swallowDrops.forEach((d, idx) => {
+        d.material.color.setHex(col);
+        d.material.emissive.setHex(type === 'ppi' ? 0x1d4ed8 : 0x64748b);
+        d.scale.setScalar(type === 'ppi' ? (idx === 0 ? 1.55 : 0.001) : 0.95);
+        d.visible = true;
+      });
+    }
+
+    function setAnatomy(mode) {
+      state.anatomy = mode;
+      if (mode === 'normal') {
+        state.lesPressure = 22.0;
+        state.targetLesPressure = 22.0;
+        showToast('Giải phẫu Bình thường: LES nằm dưới cơ hoành, áp lực ~22 mmHg');
+      } else if (mode === 'type1') {
+        state.lesPressure = 7.5;
+        state.targetLesPressure = 7.5;
+        showToast('Thoát vị Loại I (Thể trượt — Ca chị Nhi): LES trượt lên trên cơ hoành 3,2 cm');
+      } else if (mode === 'type2') {
+        state.lesPressure = 18.0;
+        state.targetLesPressure = 18.0;
+        showToast('Thoát vị Loại II (Thể cuốn): Đáy vị chui qua khe rách lên cạnh thực quản, bọc trong túi phúc mạc');
+      }
+
+      document.querySelectorAll('.anat-btn').forEach(btn => {
+        const active = btn.dataset.anatomy === mode;
+        btn.className = active
+          ? 'anat-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-rose-500/20 text-rose-100 border-rose-400/55'
+          : 'anat-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80';
+      });
+      updateHUDAndControls();
+    }
+
+    function setDrugScenario(drug) {
+      state.drug = drug;
+      const gBox = document.getElementById('gastrin-phase-box');
+      gBox.classList.toggle('hidden', drug !== 'gastrin');
+
+      if (drug === 'none') {
+        state.targetPH = 1.0;
+        state.pH = 1.0;
+        state.co2Intensity = 0;
+        showToast('Trạng thái GERD cấp chưa dùng thuốc: pH 1,0 • Pepsin hoạt động 100%');
+      } else if (drug === 'ppi') {
+        state.targetPH = 4.8;
+        state.co2Intensity = 0;
+        state.ppiProgress = 0;
+        triggerSwallowEffect('ppi');
+        showToast('Đã uống PPI (Omeprazole): Đang theo máu vào tế bào viền khóa bơm H⁺/K⁺-ATPase (-S-S-)');
+      } else if (drug === 'almg') {
+        state.targetPH = 3.0;
+        state.co2Intensity = 0;
+        triggerSwallowEffect('almg');
+        showToast('Hỗn dịch Al(OH)₃ + Mg(OH)₂ (Câu 11): Trung hòa không sinh khí → pH tăng từ 1,0 lên đúng 3,0');
+      } else if (drug === 'co2') {
+        state.targetPH = 2.6;
+        state.co2Intensity = 1.0;
+        triggerSwallowEffect('co2');
+        showToast('Muối NaHCO₃ / CaCO₃ (Câu 7): Sủi bọt khí CO₂↑ dữ dội làm căng dạ dày & trào ngược nặng hơn!');
+      } else if (drug === 'gastrin') {
+        state.gastrinPhase = 1;
+        state.gastrinAutoTimer = 0;
+        state.co2Intensity = 0;
+        state.targetPH = 4.5;
+        triggerSwallowEffect('gastrin');
+        syncGastrinPhaseButtons();
+        showToast('Ăn giàu đạm + Sữa — Pha 1 (0–30p): Hệ đệm nâng pH lên 4,5, dịu tạm thời...');
+      }
+
+      document.querySelectorAll('.drug-btn').forEach(btn => {
+        const active = btn.dataset.drug === drug;
+        btn.className = active
+          ? 'drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-amber-500/20 text-amber-100 border-amber-400/55'
+          : 'drug-btn w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold border transition bg-slate-800/75 text-slate-300 border-slate-700/60 hover:bg-slate-700/80';
+      });
+      updateHUDAndControls();
+    }
+
+    function setGastrinPhase(phase) {
+      state.gastrinPhase = phase;
+      state.gastrinAutoTimer = 0;
+      if (phase === 1) {
+        state.targetPH = 4.5;
+        showToast('Hồi ứng Gastrin — Pha 1 (0–30p): Đệm protein nâng pH lên 4,5');
+      } else {
+        state.targetPH = 1.15;
+        showToast('Hồi ứng Gastrin — Pha 2 (90p): Tế bào G tiết Gastrin kích thích bơm H⁺ dữ dội!');
+      }
+      syncGastrinPhaseButtons();
+      updateHUDAndControls();
+    }
+
+    function syncGastrinPhaseButtons() {
+      const b1 = document.getElementById('btn-gastrin-p1');
+      const b2 = document.getElementById('btn-gastrin-p2');
+      const badge = document.getElementById('gastrin-timer-badge');
+      badge.textContent = state.gastrinPhase === 1 ? 'Pha 1 (0–30p)' : 'Pha 2 (90p)';
+      b1.className = state.gastrinPhase === 1
+        ? 'px-2 py-1.5 rounded-lg text-[11px] font-bold bg-sky-500/30 text-sky-100 border border-sky-400/50'
+        : 'px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 text-slate-300 border border-slate-600/50';
+      b2.className = state.gastrinPhase === 2
+        ? 'px-2 py-1.5 rounded-lg text-[11px] font-bold bg-orange-500/35 text-orange-100 border border-orange-400/60'
+        : 'px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 text-slate-300 border border-slate-600/50';
+    }
+
+    function setPosture(p) {
+      state.posture = p;
+      const bS = document.getElementById('btn-posture-stand');
+      const bL = document.getElementById('btn-posture-lie');
+      bS.className = p === 'standing'
+        ? 'px-2.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-400/50 transition'
+        : 'px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/75 text-slate-300 border border-slate-700/60 hover:bg-slate-700/80 transition';
+      bL.className = p === 'supine'
+        ? 'px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-500/25 text-rose-100 border border-rose-400/55 transition'
+        : 'px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/75 text-slate-300 border border-slate-700/60 hover:bg-slate-700/80 transition';
+
+      if (state.activeTab === 'macro') {
+        if (p === 'supine') {
+          moveCameraTo(new THREE.Vector3(0.4, 2.2, 12.8), new THREE.Vector3(-0.3, 0.8, 0));
+          showToast('Tư thế Nằm ngửa sau ăn (0°): Dịch vị ngập sát vùng Tâm vị/LES, trào ngược tăng mạnh!');
+        } else {
+          moveCameraTo(new THREE.Vector3(0.2, 1.5, 12.4), new THREE.Vector3(0.0, 0.9, 0));
+          showToast('Tư thế Đứng thẳng (90°): Trọng lực giữ dịch vị nằm dưới đáy dạ dày');
+        }
+      }
+      updateHUDAndControls();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      macroRoot.visible = (tab === 'macro');
+      microRoot.visible = (tab === 'micro');
+
+      const t1 = document.getElementById('tab-macro');
+      const t2 = document.getElementById('tab-micro');
+      t1.className = tab === 'macro'
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500/30 text-sky-100 border border-sky-400/50 transition'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent transition';
+      t2.className = tab === 'micro'
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-violet-500/30 text-violet-100 border border-violet-400/55 transition'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent transition';
+
+      if (tab === 'macro') {
+        moveCameraTo(new THREE.Vector3(0.2, 1.5, 12.4), new THREE.Vector3(0.0, 0.9, 0));
+      } else {
+        moveCameraTo(new THREE.Vector3(0.2, 1.8, 11.2), new THREE.Vector3(0.1, 0.35, 0));
+        showToast('Góc nhìn Vi thể 3D: Tế bào viền, Bơm proton H⁺/K⁺-ATPase, Tế bào chính & Mao mạch');
+      }
+    }
+
+    function moveCameraTo(pos, target) {
+      camLerp.pos.copy(pos);
+      camLerp.target.copy(target);
+      camLerp.active = true;
+    }
+
+    // =========================================================================
+    // 9. VÒNG LẶP MÔ PHỎNG THỜI GIAN THỰC (60 FPS)
+    // =========================================================================
+    const dummy = new THREE.Object3D();
+
+    function updateMacroSimulation(dt, elapsed) {
+      // 1) Diễn tiến pH mượt về pH mục tiêu khi vừa uống thuốc
+      if (Math.abs(state.pH - state.targetPH) > 0.008) {
+        state.pH = THREE.MathUtils.lerp(state.pH, state.targetPH, Math.min(1, dt * 1.45));
+        updateHUDAndControls();
+      }
+
+      // Tự động chuyển từ Pha 1 sang Pha 2 sau 6.5 giây ở kịch bản Hồi ứng Gastrin
+      if (state.drug === 'gastrin' && state.gastrinPhase === 1) {
+        state.gastrinAutoTimer += dt;
+        if (state.gastrinAutoTimer > 6.5) {
+          setGastrinPhase(2);
+        }
+      }
+
+      // 2) Di chuyển giải phẫu 3 thể: Bình thường vs Thoát vị Loại I vs Thoát vị Loại II
+      const targetSlide = state.anatomy === 'type1' ? 1.0 : 0.0;
+      const targetRoll = state.anatomy === 'type2' ? 1.0 : 0.0;
+      anim.slideLerp = THREE.MathUtils.lerp(anim.slideLerp, targetSlide, Math.min(1, dt * 4.5));
+      anim.rollLerp = THREE.MathUtils.lerp(anim.rollLerp, targetRoll, Math.min(1, dt * 4.5));
+
+      // Nhịp hít thở cơ hoành theo thanh trượt Áp lực ổ bụng / Hít sâu
+      const breathFreq = 1.6 + (state.abdoPressure / 100) * 1.2;
+      const breathAmp = 0.06 + (state.abdoPressure / 100) * 0.24;
+      const breathWave = Math.sin(elapsed * breathFreq);
+      // Hít sâu: cơ hoành hạ xuống tạo áp suất âm lồng ngực
+      const diaphragmShift = -breathWave * breathAmp - (state.abdoPressure / 100) * 0.14;
+      M.diaphragmGroup.position.y = 2.35 + diaphragmShift;
+
+      // Trong Thoát vị Loại I, dạ dày + LES trượt lên trên cơ hoành (+1.12 đơn vị ≈ 3,2 cm)
+      const slideExtraAbdo = anim.slideLerp * (state.abdoPressure / 100) * 0.22;
+      M.stomachRig.position.y = anim.slideLerp * 1.12 + slideExtraAbdo;
+
+      // Hiệu ứng căng phồng dạ dày khi sinh khí CO2↑ (NaHCO3 / CaCO3)
+      const targetBloat = state.co2Intensity * 0.095;
+      anim.stomachBloat = THREE.MathUtils.lerp(anim.stomachBloat, targetBloat, Math.min(1, dt * 3.0));
+      const bloatPulse = anim.stomachBloat * (1 + 0.12 * Math.sin(elapsed * 7));
+      M.stomachRig.scale.set(1 + bloatPulse, 1 + bloatPulse * 0.45, 1 + bloatPulse);
+
+      // Màng hoành – thực quản: kéo giãn lên ở Loại I, lộ khe rách sáng ở Loại II
+      M.membraneMesh.position.y = 2.52 + diaphragmShift + anim.slideLerp * 0.48;
+      M.membraneMesh.scale.set(1 + anim.slideLerp * 0.12, 1 + anim.slideLerp * 1.45, 1 + anim.slideLerp * 0.12);
+      M.membraneTearGlow.position.y = 2.62 + diaphragmShift;
+      M.membraneTearGlow.material.opacity = anim.rollLerp * (0.65 + 0.35 * Math.sin(elapsed * 5));
+
+      // Túi thoát vị Loại II (Đáy vị cuộn bọc trong Túi phúc mạc)
+      if (anim.rollLerp > 0.01) {
+        M.type2PouchGroup.visible = true;
+        const s = anim.rollLerp * (1 + (state.abdoPressure / 100) * 0.12);
+        M.type2PouchGroup.scale.set(s, s, s);
+        M.type2PouchGroup.position.y = 2.58 + diaphragmShift;
+        // Nhấp nháy vòng cảnh báo thắt nghẹt mạch máu
+        M.type2NeckAlert.material.opacity = 0.45 + 0.55 * Math.abs(Math.sin(elapsed * 4.5));
+      } else {
+        M.type2PouchGroup.visible = false;
+      }
+
+      // 3) Cơ thắt thực quản dưới (LES) siết hẹp hoặc giãn mở trực tiếp theo áp lực mmHg (5..35)
+      const lesTight = THREE.MathUtils.clamp((state.lesPressure - 5) / 30, 0, 1); // 0 = giãn rộng, 1 = đóng khít
+      const { lesPadL, lesPadR, lesArc1, lesArc2 } = M.lesRingMesh.userData;
+      const padX = THREE.MathUtils.lerp(0.45, 0.21, lesTight);
+      lesPadL.position.x = -padX;
+      lesPadR.position.x = +padX;
+      const arcScale = THREE.MathUtils.lerp(1.16, 0.84, lesTight);
+      lesArc1.scale.set(arcScale, arcScale, 1);
+      lesArc2.scale.set(arcScale, arcScale, 1);
+
+      // 4) Xoay mượt tư thế cơ thể (Đứng thẳng 0 rad vs Nằm ngửa +1.36 rad)
+      const targetAngle = state.posture === 'supine' ? 1.36 : 0.0;
+      anim.postureAngle = THREE.MathUtils.lerp(anim.postureAngle, targetAngle, Math.min(1, dt * 3.8));
+      M.organRig.rotation.z = anim.postureAngle;
+      M.organRig.position.x = anim.postureAngle * 0.55;
+
+      // 5) Gợn sóng bề mặt dịch vị + nghiêng mặt thoáng theo trọng lực khi nằm ngửa
+      const lPos = M.liquidMesh.geometry.attributes.position;
+      const baseArr = M.liquidBasePos;
+      const waveAmp = 0.045 + state.co2Intensity * 0.065 + (state.abdoPressure / 100) * 0.025;
+      for (let i = 0; i < lPos.count; i++) {
+        const bx = baseArr[i * 3];
+        const by = baseArr[i * 3 + 1];
+        const bz = baseArr[i * 3 + 2];
+        // Chỉ tạo sóng mạnh gần bề mặt thoáng phía trên dịch vị (by > -0.2)
+        if (by > -0.15) {
+          const w = Math.sin(bx * 3.4 + elapsed * 3.8) * waveAmp + Math.cos(bz * 4.5 - elapsed * 2.9) * waveAmp * 0.6;
+          // Khi nằm ngửa (postureAngle > 0), dâng dịch về phía tâm vị (bx < 0.2)
+          const tiltShift = (anim.postureAngle / 1.36) * (0.55 - bx * 0.34);
+          lPos.setY(i, by + w + tiltShift);
+        } else {
+          lPos.setY(i, by);
+        }
+      }
+      lPos.needsUpdate = true;
+
+      // 6) Phát sáng tế bào G ở hang vị khi Hồi ứng Gastrin Pha 2
+      const gastrinP2 = (state.drug === 'gastrin' && state.gastrinPhase === 2);
+      M.gCellGlowMesh.material.opacity = gastrinP2 ? (0.35 + 0.25 * Math.sin(elapsed * 5.0)) : 0.0;
+
+      // 7) Cập nhật các hạt H+ trong dịch vị (số hạt hiển thị tỉ lệ theo độ acid pH)
+      const hVisibleRatio = THREE.MathUtils.clamp((6.5 - state.pH) / 5.5, 0.06, 1.0);
+      const hItems = M.hParticles.userData.items;
+      const activeHCount = Math.floor(hItems.length * hVisibleRatio);
+      for (let i = 0; i < hItems.length; i++) {
+        if (i >= activeHCount) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = hItems[i];
+          const px = it.x + Math.sin(elapsed * 1.8 + it.phase) * 0.14;
+          const py = it.y + Math.cos(elapsed * 2.2 + it.phase) * 0.12 + (anim.postureAngle * 0.35);
+          dummy.position.set(px, py, it.z);
+          dummy.scale.setScalar(0.85 + 0.25 * Math.sin(elapsed * 5 + it.phase));
+        }
+        dummy.updateMatrix();
+        M.hParticles.setMatrixAt(i, dummy.matrix);
+      }
+      M.hParticles.instanceMatrix.needsUpdate = true;
+
+      // 8) Cập nhật Enzyme Pepsinogen / Pepsin (hoạt động mạnh tím sáng khi pH < 3, đóng băng mờ khi pH > 4)
+      const pepAct = computePepsinActivity(state.pH) / 100;
+      M.pepsinParticles.material.color.setHex(pepAct > 0.2 ? 0xc084fc : 0x64748b);
+      M.pepsinParticles.material.emissiveIntensity = 0.15 + pepAct * 0.95;
+      const pepItems = M.pepsinParticles.userData.items;
+      for (let i = 0; i < pepItems.length; i++) {
+        const it = pepItems[i];
+        const moveScale = 0.15 + pepAct * 1.1;
+        dummy.position.set(
+          it.x + Math.sin(elapsed * it.speed * moveScale + it.phase) * 0.22,
+          it.y + Math.cos(elapsed * it.speed * 1.3 * moveScale + it.phase) * 0.2,
+          it.z
+        );
+        dummy.rotation.set(elapsed * moveScale, it.phase, elapsed * 0.7 * moveScale);
+        dummy.scale.setScalar(pepAct > 0.2 ? 1.15 : 0.8);
+        dummy.updateMatrix();
+        M.pepsinParticles.setMatrixAt(i, dummy.matrix);
+      }
+      M.pepsinParticles.instanceMatrix.needsUpdate = true;
+
+      // 9) Dòng trào ngược vật lý phun qua khe LES đi dọc lên thực quản
+      const reflux = computeRefluxIntensity();
+      const refItems = M.refluxParticles.userData.items;
+      const refCountActive = reflux < 0.08 ? 0 : Math.floor(refItems.length * reflux);
+      M.refluxParticles.material.color.copy(phToAcidColor(state.pH));
+
+      for (let i = 0; i < refItems.length; i++) {
+        if (i >= refCountActive) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = refItems[i];
+          it.t = (it.t + dt * it.speed * (0.7 + reflux * 1.3)) % 1.0;
+          // Quỹ đạo từ tâm vị (0.25, 0.75) chui qua khe LES (-0.08, 2.0) vọt lên thực quản (-0.22, 5.4)
+          const hMax = 2.0 + reflux * 3.4;
+          const y = THREE.MathUtils.lerp(0.55, hMax, it.t);
+          const xCenter = THREE.MathUtils.lerp(0.28, -0.22, Math.min(1, it.t * 1.2));
+          const spread = (1 - Math.exp(-Math.abs(y - 2.0) * 1.8)) * 0.7 + 0.3;
+          dummy.position.set(
+            xCenter + it.offsetX * spread + Math.sin(elapsed * 6 + i) * 0.04,
+            y,
+            it.offsetZ * spread
+          );
+          const fade = Math.sin(it.t * Math.PI);
+          dummy.scale.setScalar(it.scale * fade * (0.7 + reflux * 0.5));
+        }
+        dummy.updateMatrix();
+        M.refluxParticles.setMatrixAt(i, dummy.matrix);
+      }
+      M.refluxParticles.instanceMatrix.needsUpdate = true;
+
+      // 10) Bọt khí CO2↑ trắng xóa bùng lên dữ dội (NaHCO3 / CaCO3)
+      const co2Items = M.co2Particles.userData.items;
+      for (let i = 0; i < co2Items.length; i++) {
+        if (state.co2Intensity < 0.05) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = co2Items[i];
+          it.y += dt * it.vy;
+          if (it.inEsoph) {
+            if (it.y > 5.4) { it.y = 0.2; }
+            const tE = Math.max(0, (it.y - 0.2) / 5.2);
+            const ex = THREE.MathUtils.lerp(0.25, -0.22, tE) + Math.sin(elapsed * 8 + it.phase) * 0.14;
+            dummy.position.set(ex, it.y, -0.22 + Math.cos(it.phase) * 0.14);
+          } else {
+            if (it.y > 1.75) {
+              it.y = -1.55;
+              it.x = -0.85 + Math.random() * 2.35;
+            }
+            dummy.position.set(it.x + Math.sin(elapsed * 5 + it.phase) * 0.1, it.y, it.z);
+          }
+          dummy.scale.setScalar(state.co2Intensity * (0.7 + 0.5 * Math.sin(elapsed * 7 + it.phase)));
+        }
+        dummy.updateMatrix();
+        M.co2Particles.setMatrixAt(i, dummy.matrix);
+      }
+      M.co2Particles.instanceMatrix.needsUpdate = true;
+
+      // 11) Tín hiệu hormone Gastrin từ hang vị lan lên thân vị / đáy vị (Pha 2)
+      const gasItems = M.gastrinParticles.userData.items;
+      for (let i = 0; i < gasItems.length; i++) {
+        if (!gastrinP2) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = gasItems[i];
+          it.t = (it.t + dt * 0.55) % 1.0;
+          // Đi dọc theo thành dạ dày từ hang vị (-0.8, -1.8) lên thân vị (1.2, 0.6) và đáy vị (1.3, 1.6)
+          const gx = THREE.MathUtils.lerp(-0.85, 1.35, it.t) + it.jitterX * Math.sin(it.t * Math.PI);
+          const gy = THREE.MathUtils.lerp(-1.82, 1.45, it.t);
+          dummy.position.set(gx, gy, it.jitterZ);
+          dummy.scale.setScalar(Math.sin(it.t * Math.PI) * 1.25);
+        }
+        dummy.updateMatrix();
+        M.gastrinParticles.setMatrixAt(i, dummy.matrix);
+      }
+      M.gastrinParticles.instanceMatrix.needsUpdate = true;
+
+      // 12) Hoạt ảnh viên thuốc / dòng hỗn dịch chảy từ thực quản xuống dạ dày
+      if (state.swallowAnim.active) {
+        state.swallowAnim.t += dt * 0.65;
+        M.swallowDrops.forEach((drop, idx) => {
+          const localT = state.swallowAnim.t - idx * 0.045;
+          if (localT < 0 || localT > 1.0) {
+            drop.visible = false;
+          } else {
+            drop.visible = true;
+            const y = THREE.MathUtils.lerp(6.1, -0.5, localT);
+            const x = THREE.MathUtils.lerp(-0.22, 0.35, Math.pow(localT, 1.6)) + Math.sin(idx * 1.7) * 0.08;
+            drop.position.set(x, y, -0.15);
+            drop.rotation.z = localT * 5 + idx;
+          }
+        });
+        if (state.swallowAnim.t > 1.75) {
+          state.swallowAnim.active = false;
+        }
+      }
+    }
+
+    function updateMicroSimulation(dt, elapsed) {
+      // Mức độ khóa bơm PPI (tiến từ 0 -> 1 khi chọn PPI)
+      const targetPPI = state.drug === 'ppi' ? 1.0 : 0.0;
+      state.ppiProgress = THREE.MathUtils.lerp(state.ppiProgress, targetPPI, Math.min(1, dt * 1.1));
+      const locked = state.ppiProgress > 0.55;
+      const pumpRate = locked ? 0.0 : (state.drug === 'gastrin' && state.gastrinPhase === 2 ? 1.85 : 1.0);
+
+      // 1) Hồng cầu chảy liên tục trong mao mạch máu
+      U.rbcList.forEach(rbc => {
+        rbc.userData.t = (rbc.userData.t + dt * 0.18) % 1.0;
+        const p = rbc.userData.curve.getPoint(rbc.userData.t);
+        rbc.position.set(p.x, p.y + rbc.userData.offset * 0.4, p.z + rbc.userData.offset);
+        rbc.rotation.x = elapsed * 1.5;
+        rbc.rotation.y = elapsed * 0.9;
+      });
+
+      // 2) Phân tử tiền thuốc PPI đi từ mao mạch máu -> vào tế bào viền -> Sulfenamide vàng gắn lên bơm
+      U.ppiMolecules.forEach(m => {
+        if (state.drug !== 'ppi') {
+          m.visible = false;
+          return;
+        }
+        m.visible = true;
+        m.userData.t = (m.userData.t + dt * 0.42) % 1.0;
+        const t = m.userData.t;
+        const targetPump = U.pumps[m.userData.pumpIdx];
+        const y = THREE.MathUtils.lerp(-2.48, 1.68, t);
+        const x = THREE.MathUtils.lerp(targetPump.x - 1.2, targetPump.x, Math.min(1, t * 1.35));
+        m.position.set(x, y, 0.25);
+        m.rotation.set(elapsed * 3, elapsed * 2, 0);
+
+        // Proton hóa tại vùng tiểu quản (t > 0.6): chuyển xanh lam -> Sulfenamide phát sáng vàng rực!
+        if (t > 0.58) {
+          m.material.color.setHex(0xfacc15);
+          m.material.emissive.setHex(0xeab308);
+          m.scale.setScalar(1.25);
+        } else {
+          m.material.color.setHex(0x60a5fa);
+          m.material.emissive.setHex(0x2563eb);
+          m.scale.setScalar(0.9);
+        }
+      });
+
+      // 3) Hoạt động 3 bơm proton H+/K+-ATPase + ATP tách thành ADP+Pi + Khóa disunfua -S-S-
+      U.pumps.forEach(p => {
+        p.lockGroup.visible = locked;
+        if (locked) {
+          p.barrelMat.color.setHex(0x64748b);
+          p.barrelMat.emissive.setHex(0x7f1d1d);
+          p.barrelMat.emissiveIntensity = 0.35;
+          p.atpFlash.visible = false;
+          p.lockGroup.scale.setScalar(0.95 + 0.08 * Math.sin(elapsed * 4.5));
+        } else {
+          const pulse = Math.sin(elapsed * 4.2 * pumpRate + p.phase);
+          p.barrelMat.color.setHex(0x38bdf8);
+          p.barrelMat.emissive.setHex(0x0284c7);
+          p.barrelMat.emissiveIntensity = 0.35 + Math.max(0, pulse) * 0.45;
+          p.group.scale.set(1 + pulse * 0.07, 1 - pulse * 0.05, 1 + pulse * 0.07);
+          // Tia lóe ATP -> ADP + Pi mỗi chu kỳ bơm
+          p.atpFlash.visible = true;
+          const flash = Math.pow(Math.max(0, pulse), 3);
+          p.atpFlash.scale.setScalar(0.55 + flash * 1.15);
+          p.atpFlash.material.opacity = 0.25 + flash * 0.75;
+        }
+      });
+
+      // 4) Luồng H+ bơm lên lòng dạ dày (dừng hẳn khi PPI khóa bơm!)
+      U.hIonList.forEach(m => {
+        if (locked) {
+          m.visible = false;
+          return;
+        }
+        m.visible = true;
+        m.userData.t = (m.userData.t + dt * 0.45 * pumpRate) % 1.0;
+        const t = m.userData.t;
+        m.position.set(
+          m.userData.xBase + Math.sin(t * 7 + m.userData.pumpIdx) * 0.14,
+          THREE.MathUtils.lerp(0.25, 4.1, t),
+          0.18 + Math.cos(t * 5) * 0.12
+        );
+      });
+
+      // 5) Luồng K+ đi vào tế bào viền (đối vận chuyển với H+)
+      U.kIonList.forEach(m => {
+        if (locked) {
+          m.visible = false;
+          return;
+        }
+        m.visible = true;
+        m.userData.t = (m.userData.t + dt * 0.38 * pumpRate) % 1.0;
+        const t = m.userData.t;
+        m.position.set(
+          m.userData.xBase,
+          THREE.MathUtils.lerp(3.4, -0.35, t),
+          0.26
+        );
+      });
+
+      // 6) Luồng Cl- khuếch tán qua kênh Cl-
+      U.clIonList.forEach(m => {
+        m.userData.t = (m.userData.t + dt * (locked ? 0.08 : 0.42 * pumpRate)) % 1.0;
+        const t = m.userData.t;
+        m.position.set(
+          0.88 + Math.sin(t * 6) * 0.08,
+          THREE.MathUtils.lerp(-0.2, 3.85, t),
+          0.18
+        );
+      });
+
+      // 7) Tế bào chính giải phóng Pepsinogen -> tự cắt đoạn peptide ức chế khi pH < 3.0
+      const pepAct = computePepsinActivity(state.pH) / 100;
+      U.pepsinogenList.forEach(grp => {
+        grp.userData.t = (grp.userData.t + dt * 0.24) % 1.0;
+        const t = grp.userData.t;
+        grp.position.set(
+          3.25 + grp.userData.xOff * Math.min(1, t * 1.4),
+          THREE.MathUtils.lerp(0.65, 3.95, t),
+          0.15
+        );
+        grp.rotation.z = elapsed * (0.4 + pepAct * 1.4);
+
+        const { body, cap } = grp.userData;
+        if (state.pH < 3.0 && t > 0.35) {
+          // Tự cắt mảnh peptide ức chế bay tách ra khỏi lõi Pepsin hoạt động!
+          cap.position.set(0.28, 0.25, 0.12);
+          body.material.color.setHex(0xd946ef);
+          body.material.emissive.setHex(0xa21caf);
+          body.material.emissiveIntensity = 0.95;
+        } else if (state.pH > 4.0) {
+          // Đóng kín bất hoạt, chuyển xám tím mờ
+          cap.position.set(0, 0.15, 0);
+          body.material.color.setHex(0x64748b);
+          body.material.emissive.setHex(0x1e293b);
+          body.material.emissiveIntensity = 0.2;
+        } else {
+          cap.position.set(0.08, 0.18, 0);
+          body.material.color.setHex(0xa855f7);
+          body.material.emissive.setHex(0x6b21a8);
+          body.material.emissiveIntensity = 0.45;
+        }
+      });
+
+      // 8) Sóng nhẹ lớp chất nhầy – HCO3-
+      const mp = U.mucusWaveMesh.geometry.attributes.position;
+      for (let i = 0; i < mp.count; i++) {
+        const vx = mp.getX(i);
+        const vz = mp.getZ(i);
+        mp.setY(i, Math.sin(vx * 0.9 + elapsed * 2.0) * 0.07 + Math.cos(vz * 1.2 - elapsed * 1.5) * 0.04);
+      }
+      mp.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 10. KHỞI TẠO CẢNH THREE.JS, ÁNH SÁNG Y KHOA & SỰ KIỆN GIAO DIỆN
+    // =========================================================================
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x060b16);
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+      camera.position.set(0.2, 1.5, 12.4);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.target.set(0.0, 0.9, 0);
+      controls.minDistance = 4.2;
+      controls.maxDistance = 26;
+      controls.addEventListener('start', () => { camLerp.active = false; });
+
+      // Hệ thống ánh sáng chuẩn studio y khoa (3-point + hemisphere)
+      const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e1b2e, 0.72);
+      scene.add(hemi);
+
+      const keyLight = new THREE.DirectionalLight(0xfff5f5, 1.35);
+      keyLight.position.set(6, 10, 11);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+      fillLight.position.set(-9, 4, 8);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xfbcfe8, 0.65);
+      rimLight.position.set(0, 7, -11);
+      scene.add(rimLight);
+
+      scene.add(macroRoot);
+      scene.add(microRoot);
+      microRoot.visible = false;
+    }
+
+    function bindEvents() {
+      // Chuyển Tab 1 / Tab 2
+      document.getElementById('tab-macro').addEventListener('click', () => switchTab('macro'));
+      document.getElementById('tab-micro').addEventListener('click', () => switchTab('micro'));
+
+      // Nút chọn 3 thể giải phẫu
+      document.querySelectorAll('.anat-btn').forEach(btn => {
+        btn.addEventListener('click', () => setAnatomy(btn.dataset.anatomy));
+      });
+
+      // Nút chọn 5 kịch bản thuốc & sinh-hóa
+      document.querySelectorAll('.drug-btn').forEach(btn => {
+        btn.addEventListener('click', () => setDrugScenario(btn.dataset.drug));
+      });
+
+      // Pha 1 / Pha 2 Hồi ứng Gastrin
+      document.getElementById('btn-gastrin-p1').addEventListener('click', () => setGastrinPhase(1));
+      document.getElementById('btn-gastrin-p2').addEventListener('click', () => setGastrinPhase(2));
+
+      // Tư thế đứng / nằm
+      document.getElementById('btn-posture-stand').addEventListener('click', () => setPosture('standing'));
+      document.getElementById('btn-posture-lie').addEventListener('click', () => setPosture('supine'));
+
+      // 3 thanh trượt thông số
+      document.getElementById('slider-ph').addEventListener('input', e => {
+        state.pH = parseFloat(e.target.value);
+        state.targetPH = state.pH;
+        updateHUDAndControls();
+      });
+
+      document.getElementById('slider-les').addEventListener('input', e => {
+        state.lesPressure = parseFloat(e.target.value);
+        state.targetLesPressure = state.lesPressure;
+        updateHUDAndControls();
+      });
+
+      document.getElementById('slider-abdo').addEventListener('input', e => {
+        state.abdoPressure = parseInt(e.target.value, 10);
+        updateHUDAndControls();
+      });
+
+      // Các nút thanh đỉnh
+      document.getElementById('btn-cam-reset').addEventListener('click', () => {
+        if (state.activeTab === 'macro') {
+          moveCameraTo(new THREE.Vector3(0.2, 1.5, 12.4), new THREE.Vector3(0.0, 0.9, 0));
+        } else {
+          moveCameraTo(new THREE.Vector3(0.2, 1.8, 11.2), new THREE.Vector3(0.1, 0.35, 0));
+        }
+      });
+
+      document.getElementById('btn-cam-les').addEventListener('click', () => {
+        if (state.activeTab !== 'macro') switchTab('macro');
+        moveCameraTo(new THREE.Vector3(0.4, 3.1, 6.2), new THREE.Vector3(0.15, 2.55, 0));
+      });
+
+      document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+        state.showLabels = !state.showLabels;
+        e.currentTarget.className = state.showLabels
+          ? 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 hover:bg-emerald-500/30 transition'
+          : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-400 border border-slate-600/50 hover:bg-slate-700 transition';
+      });
+
+      document.getElementById('btn-toggle-barrett').addEventListener('click', (e) => {
+        state.barrett = !state.barrett;
+        e.currentTarget.className = state.barrett
+          ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-orange-500/30 text-orange-100 border border-orange-400/60 transition'
+          : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 border border-slate-600/50 hover:bg-orange-500/20 transition';
+        if (state.barrett && state.activeTab === 'macro') {
+          moveCameraTo(new THREE.Vector3(0.2, 3.4, 6.4), new THREE.Vector3(-0.05, 3.0, 0));
+          showToast('Bật Biến chứng Thực quản Barrett: Biểu mô lát tầng chuyển sản đỏ cam kiểu ruột');
+        }
+        updateHUDAndControls();
+      });
+
+      // Thu gọn bảng trái & bảng phải
+      document.getElementById('btn-collapse-left').addEventListener('click', () => {
+        state.leftCollapsed = !state.leftCollapsed;
+        document.getElementById('left-panel').classList.toggle('hidden', state.leftCollapsed);
+        document.getElementById('left-collapse-icon').textContent = state.leftCollapsed ? '❯' : '❮';
+        document.getElementById('left-collapse-text').textContent = state.leftCollapsed ? 'Mở điều khiển' : 'Thu gọn bảng điều khiển';
+      });
+
+      document.getElementById('btn-collapse-right').addEventListener('click', () => {
+        state.rightCollapsed = !state.rightCollapsed;
+        document.getElementById('right-panel').classList.toggle('hidden', state.rightCollapsed);
+        document.getElementById('right-collapse-icon').textContent = state.rightCollapsed ? '❮' : '❯';
+        document.getElementById('right-collapse-text').textContent = state.rightCollapsed ? 'Mở thông số' : 'Thu gọn thông số';
+      });
+
+      // Modal Đề bài & Công thức Ngữ liệu 02
+      const modal = document.getElementById('problem-modal');
+      document.getElementById('btn-open-modal').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', e => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      // Co giãn cửa sổ mượt mà
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // Trên màn hình điện thoại nhỏ, tự thu gọn 2 bảng để lộ rõ mô hình 3D
+      if (window.innerWidth < 760) {
+        document.getElementById('btn-collapse-left').click();
+        document.getElementById('btn-collapse-right').click();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      if (state.activeTab === 'macro') {
+        updateMacroSimulation(dt, elapsed);
+      } else {
+        // Vẫn cho phép pH tiến mượt về pH mục tiêu khi đang xem ở Tab 2
+        if (Math.abs(state.pH - state.targetPH) > 0.008) {
+          state.pH = THREE.MathUtils.lerp(state.pH, state.targetPH, Math.min(1, dt * 1.45));
+          updateHUDAndControls();
+        }
+        updateMicroSimulation(dt, elapsed);
+      }
+
+      if (camLerp.active) {
+        camera.position.lerp(camLerp.pos, 0.085);
+        controls.target.lerp(camLerp.target, 0.085);
+        if (camera.position.distanceTo(camLerp.pos) < 0.05 && controls.target.distanceTo(camLerp.target) < 0.05) {
+          camLerp.active = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    // Khởi chạy sau khi trang tải xong
+    window.addEventListener('load', () => {
+      try {
+        initScene();
+        buildMacroAnatomy();
+        buildMicroCellularScene();
+        bindEvents();
+        updateHUDAndControls();
+        animate();
+      } catch (err) {
+        console.error('Lỗi khởi tạo 3D GERD:', err);
+        const box = document.getElementById('webgl-error');
+        const msg = document.getElementById('webgl-error-msg');
+        if (box && msg) {
+          msg.textContent = 'Chi tiết lỗi: ' + (err.message || err);
+          box.classList.remove('hidden');
+          box.classList.add('flex');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
