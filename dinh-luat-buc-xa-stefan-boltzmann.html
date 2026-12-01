@@ -1,0 +1,3031 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô Phỏng 3D Định Luật Bức Xạ Stefan-Boltzmann — TSA Ngữ Liệu 03</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Inter & JetBrains Mono hỗ trợ tiếng Việt sắc nét -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Import Map Three.js & OrbitControls từ jsDelivr ổn định -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050912;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Khung WebGL 3D toàn màn hình */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* Lớp SVG vẽ đường dẫn nhãn 3D */
+    #label-lines-svg {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 8;
+    }
+
+    /* Lớp nhãn tiếng Việt chiếu từ tọa độ 3D */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 9;
+    }
+
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 3.5px 9px;
+      border-radius: 999px;
+      background: rgba(7, 13, 25, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f1f5f9;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: opacity 0.16s ease;
+    }
+
+    .label-3d.lbl-warm {
+      border-color: rgba(251, 146, 60, 0.72);
+      background: rgba(45, 16, 8, 0.88);
+      color: #fed7aa;
+    }
+
+    .label-3d.lbl-cyan {
+      border-color: rgba(56, 189, 248, 0.68);
+      color: #bae6fd;
+    }
+
+    .label-3d.lbl-emerald {
+      border-color: rgba(52, 211, 153, 0.68);
+      color: #a7f3d0;
+    }
+
+    .label-3d.lbl-amber {
+      border-color: rgba(250, 204, 21, 0.7);
+      color: #fef08a;
+    }
+
+    .label-3d.lbl-rose {
+      border-color: rgba(244, 63, 94, 0.72);
+      background: rgba(48, 10, 20, 0.88);
+      color: #fecdd3;
+    }
+
+    /* Glassmorphism Dark Lab */
+    .glass-panel {
+      background: rgba(9, 15, 29, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
+    }
+
+    /* Thanh trượt phòng Lab */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(51, 65, 85, 0.88);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+    }
+
+    /* Thanh trượt nhiệt độ khối đồng có dải màu bức xạ nhiệt */
+    input[type="range"]#slider-T {
+      background: linear-gradient(
+        90deg,
+        #475569 0%,
+        #7c2d12 30%,
+        #dc2626 55%,
+        #f97316 78%,
+        #fde047 100%
+      );
+    }
+
+    /* Thanh cuộn tinh gọn */
+    .custom-scroll::-webkit-scrollbar { width: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.32);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+
+    @keyframes pulse-warn {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.45); }
+      50% { box-shadow: 0 0 14px 2px rgba(249, 115, 22, 0.7); }
+    }
+    .warn-pulse {
+      animation: pulse-warn 1.6s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <!-- Vùng hiển thị WebGL 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Lớp SVG vẽ đường dẫn nhãn 3D -->
+  <svg id="label-lines-svg"></svg>
+
+  <!-- Lớp nhãn chú thích tiếng Việt 3D -->
+  <div id="labels-layer"></div>
+
+  <!-- THANH HEADER TRÊN CÙNG -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 z-20 pointer-events-none flex flex-wrap items-center justify-between gap-2">
+    <!-- Tiêu đề + 2 Tab chế độ 3D -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex flex-wrap items-center gap-1.5">
+      <div class="flex items-center gap-2 px-2 py-1">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-orange-500/20 border border-orange-400/50 text-orange-300 text-xs font-extrabold">IR</span>
+        <div>
+          <h1 class="text-xs sm:text-sm font-bold text-slate-100 leading-tight">
+            Định Luật Bức Xạ Stefan-Boltzmann
+          </h1>
+          <p class="text-[10px] text-slate-400 leading-tight hidden sm:block">
+            Ngữ liệu 03 — Đề thi thử công khai lần 7 (TSA)
+          </p>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-slate-700/80 hidden sm:block"></div>
+
+      <!-- 2 nút chuyển Tab chế độ 3D -->
+      <div class="flex items-center gap-1 bg-slate-900/85 p-1 rounded-xl border border-slate-700/60">
+        <button id="tab-macro" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-orange-500/30 text-orange-100 border border-orange-400/55 transition">
+          1. Toàn cảnh Thí nghiệm (Hình 1)
+        </button>
+        <button id="tab-micro" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent transition">
+          2. Cắt lớp Nhiệt điện trụ (Seebeck)
+        </button>
+      </div>
+    </div>
+
+    <!-- Cụm nút công cụ nhanh -->
+    <div class="glass-panel rounded-2xl p-1.5 pointer-events-auto flex flex-wrap items-center gap-1">
+      <button id="btn-toggle-labels" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/45 hover:bg-emerald-500/30 transition">
+        Nhãn 3D: Bật
+      </button>
+      <button id="btn-reset-cam" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-200 bg-slate-800/80 hover:bg-slate-700 border border-slate-600/50 transition">
+        ↺ Đặt lại góc nhìn
+      </button>
+      <button id="btn-open-modal" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/50 hover:bg-amber-500/30 transition">
+        📘 Đề bài &amp; Câu hỏi 72–76
+      </button>
+    </div>
+  </header>
+
+  <!-- BẢNG ĐIỀU KHIỂN BÊN TRÁI (CÓ THỂ THU GỌN) -->
+  <aside class="fixed top-[66px] sm:top-[64px] left-2.5 bottom-2.5 z-20 flex flex-col items-start pointer-events-none max-w-[calc(100vw-20px)]">
+    <button id="btn-collapse-left" class="pointer-events-auto mb-1.5 glass-panel px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800/90 transition flex items-center gap-1.5">
+      <span id="left-collapse-icon">❮</span>
+      <span id="left-collapse-text">Thu gọn điều khiển</span>
+    </button>
+
+    <div id="left-panel" class="pointer-events-auto glass-panel rounded-2xl w-[332px] max-w-full max-h-full overflow-y-auto custom-scroll p-3.5 space-y-3">
+      <!-- Hàng công tắc chính: Lò nhiệt & Chạy tự động -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-furnace-power" class="py-2 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-500 hover:to-red-400 text-white border border-orange-300/45 shadow-lg shadow-orange-950/50 transition active:scale-[0.98]">
+          <span id="furnace-led-dot" class="w-2.5 h-2.5 rounded-full bg-yellow-200 shadow-[0_0_8px_#fef08a]"></span>
+          <span id="furnace-btn-text">LÒ ĐANG BẬT</span>
+        </button>
+
+        <button id="btn-auto-run" class="py-2 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-sky-600/85 hover:bg-sky-500 text-white border border-sky-300/45 shadow-lg shadow-sky-950/50 transition active:scale-[0.98]">
+          <span id="auto-run-text">▶ Chạy U↑ → U↓</span>
+        </button>
+      </div>
+
+      <!-- 4 Công tắc cấu hình thiết bị -->
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btn-shutter" class="px-2 py-2 rounded-xl text-[11.5px] font-semibold bg-slate-800/85 text-slate-300 border border-slate-700/70 hover:bg-slate-700/85 transition text-left flex items-center justify-between">
+          <span>Che bìa tối màu</span>
+          <span id="badge-shutter" class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-slate-900 text-slate-400">MỞ</span>
+        </button>
+
+        <button id="btn-glass" class="px-2 py-2 rounded-xl text-[11.5px] font-semibold bg-emerald-500/15 text-emerald-200 border border-emerald-400/40 hover:bg-emerald-500/25 transition text-left flex items-center justify-between">
+          <span>Cửa kính lò</span>
+          <span id="badge-glass" class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300">ĐÓNG</span>
+        </button>
+
+        <button id="btn-vacuum" class="px-2 py-2 rounded-xl text-[11.5px] font-semibold bg-slate-800/85 text-slate-300 border border-slate-700/70 hover:bg-slate-700/85 transition text-left flex items-center justify-between">
+          <span>Môi trường</span>
+          <span id="badge-vacuum" class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300">THỰC TẾ</span>
+        </button>
+
+        <button id="btn-cutaway" class="px-2 py-2 rounded-xl text-[11.5px] font-semibold bg-sky-500/15 text-sky-200 border border-sky-400/40 hover:bg-sky-500/25 transition text-left flex items-center justify-between">
+          <span>Cắt lớp vỏ lò</span>
+          <span id="badge-cutaway" class="text-[10px] font-mono-num px-1.5 py-0.5 rounded bg-sky-950 text-sky-300">BẬT</span>
+        </button>
+      </div>
+
+      <!-- 5 Thanh trượt thông số vật lý -->
+      <div class="pt-2 border-t border-slate-700/65 space-y-2.5">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-sky-300/90">
+          Thông số Thí nghiệm
+        </div>
+
+        <!-- 1. Nhiệt độ khối đồng T -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-T" class="font-semibold text-slate-200 flex items-center gap-1.5">
+              Nhiệt độ khối đồng T
+              <span id="temp-color-dot" class="w-3 h-3 rounded-full border border-white/40 inline-block"></span>
+            </label>
+            <span id="val-T" class="font-mono-num font-bold text-orange-300">500 K (227 °C)</span>
+          </div>
+          <input id="slider-T" type="range" min="300" max="1000" step="5" value="500" class="lab-slider" />
+          <div class="flex justify-between text-[10px] text-slate-500 font-mono-num mt-0.5">
+            <span>300 K</span>
+            <span>650 K</span>
+            <span>1000 K</span>
+          </div>
+        </div>
+
+        <!-- 2. Nhiệt độ môi trường T0 -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-T0" class="font-semibold text-slate-200">Nhiệt độ môi trường T₀</label>
+            <span id="val-T0" class="font-mono-num font-bold text-sky-300">300 K (27 °C)</span>
+          </div>
+          <input id="slider-T0" type="range" min="250" max="400" step="5" value="300" class="lab-slider" />
+        </div>
+
+        <!-- 3. Độ phát xạ epsilon -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-eps" class="font-semibold text-slate-200">Độ phát xạ ε (Vật đen = 1)</label>
+            <span id="val-eps" class="font-mono-num font-bold text-amber-300">0,90</span>
+          </div>
+          <input id="slider-eps" type="range" min="0.10" max="1.00" step="0.05" value="0.90" class="lab-slider" />
+        </div>
+
+        <!-- 4. Diện tích bề mặt A -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-A" class="font-semibold text-slate-200">Diện tích bề mặt A</label>
+            <span id="val-A" class="font-mono-num font-bold text-emerald-300">0,020 m²</span>
+          </div>
+          <input id="slider-A" type="range" min="0.005" max="0.050" step="0.001" value="0.020" class="lab-slider" />
+        </div>
+
+        <!-- 5. Khoảng cách nhiệt điện trụ d -->
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <label for="slider-d" class="font-semibold text-slate-200">Khoảng cách nhiệt điện trụ d</label>
+            <span id="val-d" class="font-mono-num font-bold text-violet-300">25 cm</span>
+          </div>
+          <input id="slider-d" type="range" min="8" max="50" step="1" value="25" class="lab-slider" />
+          <div class="flex justify-between text-[10px] text-slate-500 font-mono-num mt-0.5">
+            <span>8 cm (Gần lò)</span>
+            <span>25 cm</span>
+            <span>50 cm</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5 Nút Kịch bản Giải nhanh Ngữ liệu 03 (Câu 72 - 76) -->
+      <div class="pt-2 border-t border-slate-700/65">
+        <div class="text-[10.5px] font-extrabold uppercase tracking-wider text-amber-300/90 mb-1.5">
+          Kịch bản Giải nhanh Ngữ liệu 03 (Câu 72–76)
+        </div>
+        <div class="space-y-1.5">
+          <button id="preset-q72" class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-600/55 text-slate-200 transition">
+            Câu 72: Che bìa tối màu (Đo U<sub>nhiễu</sub>)
+          </button>
+          <button id="preset-q73" class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold bg-orange-500/10 hover:bg-orange-500/20 border border-orange-400/40 text-orange-200 transition">
+            Câu 73: Tăng T lên 2 lần → 16P &amp; Hằng số σ
+          </button>
+          <button id="preset-q74" class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/40 text-rose-200 transition flex items-center justify-between">
+            <span>Câu 74: Cân bằng (T=T₀) ↔ Đối lưu</span>
+            <span id="q74-sub-badge" class="font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300">a / b</span>
+          </button>
+          <button id="preset-q75" class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 transition">
+            Câu 75: Chân không lý tưởng (Quét U↑ → U↓)
+          </button>
+          <button id="preset-q76" class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 transition">
+            Câu 76: Tính P = 55,5 W (A=0,02; ε=0,9; 500K)
+          </button>
+        </div>
+
+        <!-- Bảng so sánh phụ khi kích hoạt Câu 73 -->
+        <div id="q73-compare-box" class="hidden mt-2 p-2.5 rounded-xl bg-orange-950/55 border border-orange-400/45 space-y-1.5 text-[11px]">
+          <div class="font-bold text-orange-200 flex items-center justify-between">
+            <span>Kiểm chứng Câu 73 (T₀ ≪ T)</span>
+            <span class="font-mono-num px-1.5 py-0.5 rounded bg-orange-500/25 text-yellow-200">P(2T)/P(T) = 16,00×</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-q73-1t" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-mono-num font-bold border border-slate-600">
+              T₁ = 350 K
+            </button>
+            <button id="btn-q73-2t" class="px-2 py-1 rounded-lg bg-orange-600/70 hover:bg-orange-500 text-white font-mono-num font-bold border border-orange-300/60">
+              2T₁ = 700 K (16P)
+            </button>
+          </div>
+          <p class="text-[10.5px] text-orange-100/85 leading-snug">
+            Thử kéo thanh trượt <b>d</b>: điện áp U giảm theo 1/d², nhưng hằng số <b>σ = 5,67×10⁻⁸</b> hoàn toàn không đổi!
+          </p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BẢNG HUD THỜI GIAN THỰC + ĐỒ THỊ HÌNH 3 (BÊN PHẢI, CÓ THỂ THU GỌN) -->
+  <section class="fixed top-[66px] sm:top-[64px] right-2.5 bottom-2.5 z-20 w-[330px] sm:w-[360px] max-w-[calc(100vw-20px)] pointer-events-none flex flex-col items-end">
+    <button id="btn-collapse-right" class="pointer-events-auto mb-1.5 glass-panel px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-200 hover:bg-slate-800/90 transition flex items-center gap-1.5">
+      <span id="right-collapse-text">Thu gọn HUD &amp; Đồ thị</span>
+      <span id="right-collapse-icon">❯</span>
+    </button>
+
+    <div id="right-panel" class="pointer-events-auto glass-panel rounded-2xl w-full max-h-full overflow-y-auto custom-scroll p-3 space-y-2.5">
+      <!-- Hộp cảnh báo / giải thích trực quan -->
+      <div id="lab-alert-box" class="p-2.5 rounded-xl bg-sky-950/60 border border-sky-400/45 text-[11.5px] text-sky-100 leading-snug">
+        <b class="text-sky-300">ℹ Chế độ Thực tế:</b> Khối trụ đồng phát bức xạ hồng ngoại vào nhiệt điện trụ. Bấm <b>▶ Chạy U↑ → U↓</b> để vẽ Đồ thị Hình 3.
+      </div>
+
+      <!-- Lưới 4 chỉ số đo trực tiếp -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2 rounded-xl bg-slate-900/85 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Công suất ròng P = εAσ(T⁴−T₀⁴)</div>
+          <div id="hud-P" class="font-mono-num text-sm font-extrabold text-orange-300 mt-0.5">55,52 W</div>
+        </div>
+
+        <div class="p-2 rounded-xl bg-slate-900/85 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Điện áp Vôn kế U (mV)</div>
+          <div id="hud-U" class="font-mono-num text-sm font-extrabold text-emerald-300 mt-0.5">11,22 mV</div>
+          <div id="hud-U-sub" class="font-mono-num text-[9.5px] text-slate-400">U_lt: 11,10 mV</div>
+        </div>
+
+        <div class="p-2 rounded-xl bg-slate-900/85 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Hiệu (T⁴ − T₀⁴)</div>
+          <div id="hud-dT4" class="font-mono-num text-xs sm:text-sm font-bold text-sky-300 mt-0.5">5,44 × 10¹⁰ K⁴</div>
+        </div>
+
+        <div class="p-2 rounded-xl bg-slate-900/85 border border-slate-700/60">
+          <div class="text-[10px] text-slate-400">Hằng số σ (Phổ dụng)</div>
+          <div class="font-mono-num text-xs sm:text-sm font-bold text-amber-300 mt-0.5">5,67×10⁻⁸</div>
+          <div class="text-[9.5px] text-slate-400">Không phụ thuộc A, ε, d</div>
+        </div>
+      </div>
+
+      <!-- Khối công thức thế số trực tiếp (đặc biệt nổi bật ở Câu 76 & Câu 73) -->
+      <div id="formula-live-box" class="p-2 rounded-xl bg-slate-950/85 border border-slate-700/70 font-mono-num text-[10.5px] text-slate-200 leading-relaxed">
+        P = 0,90 × 0,020 × 5,67×10⁻⁸ × (500⁴ − 300⁴) = <b class="text-emerald-300">55,52 W</b>
+      </div>
+
+      <!-- ĐỒ THỊ HÌNH 3 TRỰC TIẾP (CANVAS 2D) -->
+      <div class="pt-1 border-t border-slate-700/65">
+        <div class="flex items-center justify-between mb-1.5">
+          <div>
+            <h2 class="text-xs font-bold text-slate-100">Đồ thị Hình 3: U (mV) theo (T⁴ − T₀⁴)</h2>
+            <div class="flex flex-wrap items-center gap-2.5 text-[10px] text-slate-400 mt-0.5">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-400 inline-block"></span> U↑ Gia nhiệt</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400 inline-block"></span> U↓ Làm nguội</span>
+              <span class="flex items-center gap-1"><span class="w-3 border-t border-dashed border-emerald-400 inline-block"></span> Lý thuyết</span>
+            </div>
+          </div>
+          <button id="btn-clear-graph" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10.5px] font-semibold text-slate-300 border border-slate-600/50 transition">
+            Xóa điểm
+          </button>
+        </div>
+
+        <div class="w-full h-[185px] rounded-xl overflow-hidden bg-slate-950 border border-slate-800 relative">
+          <canvas id="graph-fig3" class="w-full h-full block"></canvas>
+        </div>
+
+        <!-- Thông tin trễ nhiệt điểm tham chiếu -->
+        <div id="graph-footer-note" class="mt-1.5 text-[10.5px] text-slate-400 leading-snug">
+          Chế độ <b class="text-amber-300">Thực tế</b>: có sai lệch nhẹ &amp; trễ giữa U↑/U↓ do tích tụ nhiệt tại các điểm tham chiếu và nhiễu nền U<sub>nhiễu</sub> = 0,12 mV.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gợi ý thao tác nhanh phía dưới giữa -->
+  <div class="hidden xl:flex fixed bottom-3 left-1/2 -translate-x-1/2 z-10 glass-panel rounded-full px-4 py-1.5 text-[11px] text-slate-300 items-center gap-3 pointer-events-none">
+    <span>🖱️ Kéo trái: Xoay 360°</span>
+    <span class="text-slate-600">•</span>
+    <span>Kéo phải: Dịch chuyển</span>
+    <span class="text-slate-600">•</span>
+    <span>Bấm Bộ điều khiển: Bật/Tắt lò</span>
+    <span class="text-slate-600">•</span>
+    <span>Bấm Tấm bìa cứng: Đóng/Mở chắn IR</span>
+  </div>
+
+  <!-- MODAL ĐỀ BÀI & CÂU HỎI TƯƠNG TÁC TSA (CÂU 72 - 76) -->
+  <div id="quiz-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/78 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto custom-scroll p-5 border border-slate-600/60">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-700/70">
+        <div>
+          <span class="text-[10.5px] font-bold uppercase tracking-wider text-orange-300">Đề thi thử công khai lần 7 — TSA Tư Duy Khoa Học</span>
+          <h2 class="text-base sm:text-lg font-extrabold text-white mt-0.5">Ngữ liệu 03: Khảo Sát Định Luật Bức Xạ Stefan-Boltzmann</h2>
+        </div>
+        <button id="btn-close-modal" class="px-3 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+          Đóng ✕
+        </button>
+      </div>
+
+      <!-- Tóm tắt Ngữ liệu 03 -->
+      <div class="mt-3.5 p-3.5 rounded-xl bg-slate-900/80 border border-slate-700/70 text-xs sm:text-sm text-slate-300 space-y-2 leading-relaxed">
+        <div class="font-bold text-sky-300">Tóm tắt Ngữ liệu 03:</div>
+        <p>
+          Mọi vật có nhiệt độ tuyệt đối $T > 0\text{ K}$ đều phát ra bức xạ nhiệt. Theo <b>Định luật Stefan-Boltzmann</b>, công suất bức xạ ròng trao đổi giữa một vật có diện tích bề mặt <b>A</b>, hệ số phát xạ <b>ε</b> ($0 < \varepsilon \le 1$, vật đen lý tưởng $\varepsilon = 1$) ở nhiệt độ <b>T</b> với môi trường xung quanh ở nhiệt độ <b>T₀</b> là:
+        </p>
+        <div class="p-2 rounded-lg bg-slate-950/90 border border-orange-400/35 text-center font-mono-num text-amber-200 font-bold text-xs sm:text-sm">
+          P = ε · A · σ · (T⁴ − T₀⁴) &nbsp;&nbsp;với&nbsp;&nbsp; σ = 5,67 × 10⁻⁸ W·m⁻²·K⁻⁴
+        </div>
+        <p class="text-xs text-slate-300">
+          <b>Bố trí thí nghiệm (Hình 1):</b> Khối trụ bằng đồng đặt trong lò điện (có cửa kính bảo vệ, cảm biến nhiệt độ nối bộ điều khiển). Bức xạ hồng ngoại truyền dọc giá quang học vào <b>nhiệt điện trụ (Thermopile)</b> (hoạt động theo hiệu ứng Seebeck) để xuất điện áp <b>U (mV)</b> trên Vôn kế. Tiến hành đo khi gia nhiệt (<b>U↑</b>) và khi làm nguội (<b>U↓</b>), bước cuối cùng dùng <b>tấm bìa cứng tối màu</b> chắn trước nhiệt điện trụ để đo tín hiệu nền.
+        </p>
+      </div>
+
+      <!-- Danh sách 5 câu hỏi tương tác (mặc định ẨN đáp án) -->
+      <div id="quiz-questions-container" class="mt-4 space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- Toast thông báo nổi (không dùng alert/confirm) -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-[-8px]">
+    <div id="toast-text" class="glass-panel rounded-xl px-4 py-2 text-xs font-semibold text-amber-100 border border-amber-400/50 shadow-xl"></div>
+  </div>
+
+  <!-- Khung dự phòng nếu trình duyệt không hỗ trợ WebGL -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 items-center justify-center bg-slate-950 p-6 text-center">
+    <div class="glass-panel rounded-2xl p-6 max-w-md border border-rose-500/45">
+      <h2 class="text-lg font-bold text-rose-300 mb-2">Không thể khởi tạo WebGL 3D</h2>
+      <p id="webgl-error-msg" class="text-sm text-slate-300">Vui lòng bật tăng tốc phần cứng WebGL trên trình duyệt.</p>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MÃ NGUỒN MÔ PHỎNG 3D THREE.JS & ĐỘNG CƠ VẬT LÝ STEFAN-BOLTZMANN           -->
+  <!-- ========================================================================= -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. HẰNG SỐ VẬT LÝ & TRẠNG THÁI THÍ NGHIỆM
+    // =========================================================================
+    const SIGMA = 5.67e-8; // W·m^-2·K^-4 (Hằng số phổ dụng Stefan-Boltzmann)
+
+    const state = {
+      activeTab: 'macro',     // 'macro' (Hình 1) | 'micro' (Cắt lớp Nhiệt điện trụ)
+      furnaceOn: true,
+      T: 500,                 // Nhiệt độ khối trụ đồng (K): 300 - 1000
+      T0: 300,                // Nhiệt độ môi trường (K): 250 - 400
+      eps: 0.90,              // Độ phát xạ bề mặt: 0.10 - 1.00
+      A: 0.020,               // Diện tích bề mặt (m²): 0.005 - 0.050
+      d: 25,                  // Khoảng cách từ cửa lò đến nhiệt điện trụ (cm): 8 - 50
+      shutterClosed: false,   // Tấm bìa cứng tối màu chắn trước nhiệt điện trụ
+      glassClosed: true,      // Cửa kính bảo vệ miệng lò
+      vacuumMode: false,      // false = Thực tế (không khí), true = Chân không lý tưởng
+      furnaceCutaway: true,   // Cắt lớp vỏ lò để thấy dây điện trở & khối trụ đồng
+      showLabels: true,
+      leftCollapsed: false,
+      rightCollapsed: false,
+      q73Active: false,
+      q74Toggle: 0,           // Luân phiên 0 (cân bằng T=T0) và 1 (đối lưu d=10cm)
+
+      // Trạng thái chạy thí nghiệm tự động U↑ -> U↓
+      autoRun: {
+        active: false,
+        phase: 'idle',        // 'idle' | 'heating' | 'cooling'
+        lastPlotT: -1
+      },
+      // Mảng lưu các điểm đo thực nghiệm cho Đồ thị Hình 3
+      plotUp: [],             // { dT4_10, U }
+      plotDown: []            // { dT4_10, U }
+    };
+
+    // Hằng số hình học trên giá quang học 3D
+    const GEO = {
+      BENCH_Y: 0.56,          // Mặt trên thanh ray giá quang học
+      AXIS_Y: 2.08,           // Độ cao trục quang học tâm lò -> tâm nhiệt điện trụ
+      FURNACE_X: -4.2,        // Tâm lò điện
+      MOUTH_X: -3.0,          // Miệng lò (mốc 0 cm trên thước giá quang học)
+      CM_TO_3D: 0.16          // 1 cm = 0.16 đơn vị 3D (0..50 cm -> x = -3.0..+5.0)
+    };
+
+    function getThermopileX() {
+      return GEO.MOUTH_X + state.d * GEO.CM_TO_3D;
+    }
+
+    // =========================================================================
+    // 2. ĐỘNG CƠ VẬT LÝ ĐỊNH LUẬT STEFAN-BOLTZMANN & SAI SỐ THỰC TẾ
+    // =========================================================================
+    function computePhysics(customT = null, direction = 'stable') {
+      const T = customT !== null ? customT : state.T;
+      const T0 = state.T0;
+      const dT4 = Math.pow(T, 4) - Math.pow(T0, 4);
+      const dT4_10 = dT4 / 1e10; // Đơn vị ×10^10 K^4
+
+      // Công suất bức xạ ròng P = ε·A·σ·(T^4 - T0^4) (W)
+      const P = state.eps * state.A * SIGMA * dT4;
+
+      // Hệ số truyền quang học tỷ lệ nghịch bình phương khoảng cách (I ∝ P / d^2)
+      // Chuẩn hóa sao cho tại d = 25 cm, P = 55.52 W -> U_lt ≈ 11.10 mV
+      const distFactor = Math.pow(25 / state.d, 2);
+      const kSens = 0.20 * distFactor; // mV / W
+      const U_lt = kSens * P;
+
+      // Điện áp thực tế (khi ở chế độ Thực tế có nhiễu nền, đối lưu, tổn thất & tích tụ nhiệt tham chiếu)
+      const U_offset = state.vacuumMode ? 0.0 : 0.12; // Nhiễu nền 0.12 mV (Câu 72)
+
+      // Nếu tấm bìa cứng tối màu che chắn hoàn toàn -> tia IR từ lò bị chặn 100%, chỉ còn U_nhiễu!
+      if (state.shutterClosed) {
+        return {
+          T, T0, dT4, dT4_10, P, U_lt,
+          U_out: U_offset,
+          U_offset,
+          convectionErr: 0,
+          refHeatDrift: 0,
+          isConvectionWarn: false,
+          isEquilibrium: Math.abs(T - T0) < 0.5
+        };
+      }
+
+      if (state.vacuumMode) {
+        // Chân không lý tưởng (Câu 75): không đối lưu, điểm tham chiếu ổn định, tuyến tính tuyệt đối qua (0,0)
+        return {
+          T, T0, dT4, dT4_10, P, U_lt,
+          U_out: U_lt,
+          U_offset: 0,
+          convectionErr: 0,
+          refHeatDrift: 0,
+          isConvectionWarn: false,
+          isEquilibrium: Math.abs(T - T0) < 0.5
+        };
+      }
+
+      // Chế độ Thực tế trong không khí:
+      // 1) Tổn thất bức xạ khi tháo cửa kính bảo vệ
+      const glassLossFactor = state.glassClosed ? 1.0 : 0.935;
+
+      // 2) Tích tụ nhiệt không đồng đều tại các điểm tham chiếu khi T cao -> giảm nhẹ hiệu (T_hot - T_ref)
+      const excessT = Math.max(0, T - T0);
+      const refWarmRatio = Math.min(0.11, Math.pow(excessT / 700, 1.85) * 0.068);
+      // Hiện tượng trễ nhiệt nhẹ khi làm nguội (U↓): điểm tham chiếu còn ấm hơn chút so với lúc gia nhiệt (U↑)
+      const hysteresisFactor = direction === 'cooling' ? 0.965 : (direction === 'heating' ? 1.008 : 0.992);
+
+      // 3) Sai số do luồng khí đối lưu nóng tạt vào phễu khi d < 16 cm (mạnh hơn nữa khi tháo cửa kính)
+      let convectionErr = 0;
+      const isConvectionWarn = (!state.vacuumMode && state.d < 16 && excessT > 40);
+      if (isConvectionWarn) {
+        const proximity = (16 - state.d) / 8.0; // 0 -> 1
+        const openBoost = state.glassClosed ? 1.0 : 1.75;
+        convectionErr = proximity * proximity * (excessT / 400) * 4.2 * openBoost;
+      }
+
+      const U_real = U_lt * glassLossFactor * (1 - refWarmRatio) * hysteresisFactor + convectionErr + U_offset;
+
+      return {
+        T, T0, dT4, dT4_10, P, U_lt,
+        U_out: U_real,
+        U_offset,
+        convectionErr,
+        refHeatDrift: refWarmRatio,
+        isConvectionWarn,
+        isEquilibrium: Math.abs(T - T0) < 0.5
+      };
+    }
+
+    // Chuyển nhiệt độ T (300..1000 K) sang màu phát sáng bức xạ nhiệt chân thực
+    function tempToBlackbodyColor(T, eps = 0.9) {
+      // Màu nền nguội của khối trụ đồng: ε càng gần 1 càng tối đen nhám (gần vật đen tuyệt đối)
+      const coldBrass = new THREE.Color(0xc28b42);
+      const coldBlack = new THREE.Color(0x1e1e22);
+      const baseCol = coldBrass.clone().lerp(coldBlack, Math.min(1, Math.max(0, (eps - 0.1) / 0.9)));
+
+      if (T <= 480) {
+        return { base: baseCol, emissive: new THREE.Color(0x000000), intensity: 0.0 };
+      }
+
+      const tNorm = Math.min(1, (T - 480) / 520); // 480K -> 1000K
+      const cCherry = new THREE.Color(0x7f1108);  // ~600K đỏ thẫm
+      const cRedOrg = new THREE.Color(0xea3c0c);  // ~800K đỏ cam
+      const cYelOrg = new THREE.Color(0xffb830);  // ~1000K vàng cam rực
+
+      const emCol = new THREE.Color();
+      if (tNorm < 0.45) {
+        emCol.copy(cCherry).lerp(cRedOrg, tNorm / 0.45);
+      } else {
+        emCol.copy(cRedOrg).lerp(cYelOrg, (tNorm - 0.45) / 0.55);
+      }
+
+      return {
+        base: baseCol,
+        emissive: emCol,
+        intensity: Math.pow(tNorm, 1.45) * 2.4 * (0.45 + 0.55 * eps)
+      };
+    }
+
+    // =========================================================================
+    // 3. KHỞI TẠO CẢNH 3D THREE.JS, ÁNH SÁNG & ORBITCONTROLS
+    // =========================================================================
+    let scene, camera, renderer, controls, raycaster, pointer;
+    const clock = new THREE.Clock();
+
+    const macroRoot = new THREE.Group();
+    const microRoot = new THREE.Group();
+
+    const camLerp = {
+      active: false,
+      pos: new THREE.Vector3(),
+      target: new THREE.Vector3()
+    };
+
+    // Kho lưu các đối tượng 3D để điều khiển động
+    const S = {
+      // Lò nhiệt & bên trong
+      furnaceShellFull: null,
+      furnaceShellCut: null,
+      furnaceLedMat: null,
+      coilMat: null,
+      brassMat: null,
+      brassLight: null,
+      glassWindowGroup: null,
+
+      // Bộ điều khiển nhiệt độ
+      controllerGroup: null,
+      ctrlCanvas: null,
+      ctrlCtx: null,
+      ctrlTex: null,
+
+      // Nhiệt điện trụ + tấm bìa cứng tối màu + dây đo
+      thermopileCarriage: null,
+      thermoRearMat: null,
+      shutterPivot: null,
+      shutterHitMesh: null,
+      cableRedMesh: null,
+      cableBlackMesh: null,
+
+      // Vôn kế kỹ thuật số
+      vmCanvas: null,
+      vmCtx: null,
+      vmTex: null,
+
+      // Buồng chân không lý tưởng
+      vacuumGroup: null,
+      vacGaugeCanvas: null,
+      vacGaugeCtx: null,
+      vacGaugeTex: null,
+
+      // Hệ hạt & sóng bức xạ IR, đối lưu, tổn thất
+      irPhotons: null,
+      irRings: [],
+      eqBackPhotons: null,
+      strayRays: null,
+      convParticles: null,
+
+      // Nhãn neo Tab 1
+      anchorsMacro: {}
+    };
+
+    // Kho đối tượng Tab 2 (Cắt lớp Vi cấu trúc Nhiệt điện trụ Seebeck)
+    const Micro = {
+      absorberMat: null,
+      hotJunctionMats: [],
+      refJunctionMats: [],
+      irParticles: [],
+      electronParticles: [],
+      electronPath: null,
+      anchorsMicro: {}
+    };
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x050912);
+      scene.fog = new THREE.FogExp2(0x050912, 0.019);
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+      camera.position.set(1.2, 6.2, 12.6);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.target.set(-0.2, 1.85, 0.2);
+      controls.minDistance = 3.5;
+      controls.maxDistance = 30;
+      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.addEventListener('start', () => { camLerp.active = false; });
+
+      raycaster = new THREE.Raycaster();
+      pointer = new THREE.Vector2();
+
+      // Ánh sáng Dark Lab cân bằng giữa vật liệu kim loại và ánh sáng nhiệt
+      scene.add(new THREE.HemisphereLight(0x93c5fd, 0x0f172a, 0.65));
+
+      const keyLight = new THREE.DirectionalLight(0xe2e8f0, 1.15);
+      keyLight.position.set(5, 14, 10);
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x64748b, 0.55);
+      rimLight.position.set(-10, 8, -10);
+      scene.add(rimLight);
+
+      scene.add(macroRoot);
+      scene.add(microRoot);
+      microRoot.visible = false;
+    }
+
+    // =========================================================================
+    // 4. DỰNG CẢNH 3D TAB 1: TOÀN CẢNH THÍ NGHIỆM HÌNH 1
+    // =========================================================================
+    function buildMacroScene() {
+      buildLabTableAndBench();
+      buildElectricFurnace();
+      buildTemperatureSensorAndController();
+      buildThermopileAndShutter();
+      buildDigitalVoltmeterAndCables();
+      buildVacuumChamber();
+      buildRadiationAndConvectionSystems();
+
+      // Khai báo tọa độ điểm neo nhãn tiếng Việt cho Tab 1
+      S.anchorsMacro = {
+        furnace:    { pos: new THREE.Vector3(-4.2, 3.35, 0), text: 'Lò nhiệt (Lò điện)', cls: 'lbl-warm' },
+        brass:      { pos: new THREE.Vector3(-3.85, 2.08, 0.2), text: 'Khối trụ bằng đồng', cls: 'lbl-amber' },
+        glass:      { pos: new THREE.Vector3(-2.96, 2.85, 0.2), text: 'Cửa kính bảo vệ lò', cls: 'lbl-cyan' },
+        sensor:     { pos: new THREE.Vector3(-5.65, 2.25, 0.0), text: 'Cảm biến nhiệt độ', cls: '' },
+        controller: { pos: new THREE.Vector3(-4.65, 1.68, 2.65), text: 'Bộ điều khiển nhiệt độ', cls: 'lbl-cyan' },
+        bench:      { pos: new THREE.Vector3(1.5, 0.48, 0.65), text: 'Giá quang học (Thước cm)', cls: '' },
+        shutter:    { pos: new THREE.Vector3(0, 2.85, 0), text: 'Tấm bìa cứng tối màu', cls: 'lbl-rose' },
+        thermopile: { pos: new THREE.Vector3(0, 3.12, 0), text: 'Nhiệt điện trụ (Thermopile)', cls: 'lbl-emerald' },
+        voltmeter:  { pos: new THREE.Vector3(2.8, 1.65, 2.75), text: 'Vôn kế kỹ thuật số (mV)', cls: 'lbl-emerald' },
+        vacuum:     { pos: new THREE.Vector3(0.5, 4.35, 0), text: 'Lồng kính Chân không (0 Pa)', cls: 'lbl-cyan' }
+      };
+    }
+
+    // 1 & 2. Bàn thí nghiệm phòng Lab + Giá quang học có thước chia cm
+    function buildLabTableAndBench() {
+      // Mặt bàn thí nghiệm chắc chắn + viền nhôm + lưới chia mờ
+      const tableGroup = new THREE.Group();
+      const topMat = new THREE.MeshStandardMaterial({ color: 0x0d1424, roughness: 0.72, metalness: 0.25 });
+      const tableTop = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.36, 9.2), topMat);
+      tableTop.position.set(0.2, -0.18, 0.6);
+      tableGroup.add(tableTop);
+
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.7 });
+      const frontEdge = new THREE.Mesh(new THREE.BoxGeometry(17.56, 0.40, 0.14), trimMat);
+      frontEdge.position.set(0.2, -0.18, 5.22);
+      tableGroup.add(frontEdge);
+
+      // 4 chân bàn thép hộp
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.75 });
+      [[-8.0, -3.5], [8.4, -3.5], [-8.0, 4.7], [8.4, 4.7]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 0.45), legMat);
+        leg.position.set(lx, -2.4, lz);
+        tableGroup.add(leg);
+      });
+
+      const grid = new THREE.GridHelper(17, 34, 0x1e3a5f, 0x121f36);
+      grid.position.set(0.2, 0.005, 0.6);
+      tableGroup.add(grid);
+      macroRoot.add(tableGroup);
+
+      // Giá quang học dài dọc trục X (từ x = -5.8 đến +6.2)
+      const benchGroup = new THREE.Group();
+      const railLen = 12.2;
+      const railCenterX = 0.2;
+
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x2a374b, roughness: 0.32, metalness: 0.82 });
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(railLen, 0.34, 1.12), railMat);
+      rail.position.set(railCenterX, 0.39, 0);
+      benchGroup.add(rail);
+
+      // Hai gờ dẫn hướng thép sáng hai bên ray
+      const trimSteel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.22, metalness: 0.9 });
+      [-0.52, 0.52].forEach(z => {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(railLen, 0.07, 0.10), trimSteel);
+        strip.position.set(railCenterX, 0.58, z);
+        benchGroup.add(strip);
+      });
+
+      // Vẽ thước chia vạch cm sắc nét (0 cm tại cửa lò x = -3.0 -> 50 cm tại x = +5.0)
+      const rulerCanvas = document.createElement('canvas');
+      rulerCanvas.width = 2048;
+      rulerCanvas.height = 140;
+      const ctx = rulerCanvas.getContext('2d');
+      ctx.fillStyle = '#172033';
+      ctx.fillRect(0, 0, 2048, 140);
+
+      const xMin = railCenterX - railLen / 2;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let cm = 0; cm <= 50; cm++) {
+        const wx = GEO.MOUTH_X + cm * GEO.CM_TO_3D;
+        const u = ((wx - xMin) / railLen) * 2048;
+        const isTen = cm % 10 === 0;
+        const isFive = cm % 5 === 0;
+        ctx.strokeStyle = isTen ? '#38bdf8' : (isFive ? '#cbd5e1' : '#64748b');
+        ctx.lineWidth = isTen ? 3.5 : (isFive ? 2.2 : 1.3);
+        const hTick = isTen ? 46 : (isFive ? 30 : 18);
+
+        ctx.beginPath();
+        ctx.moveTo(u, 140);
+        ctx.lineTo(u, 140 - hTick);
+        ctx.moveTo(u, 0);
+        ctx.lineTo(u, hTick * 0.55);
+        ctx.stroke();
+
+        if (isFive) {
+          ctx.font = isTen ? 'bold 24px monospace' : '600 18px monospace';
+          ctx.fillStyle = isTen ? '#7dd3fc' : '#94a3b8';
+          ctx.fillText(`${cm}`, u, 74);
+        }
+      }
+      ctx.font = 'bold 18px Inter, sans-serif';
+      ctx.fillStyle = '#38bdf8';
+      ctx.textAlign = 'right';
+      ctx.fillText('d (cm)', 2028, 74);
+
+      const rulerTex = new THREE.CanvasTexture(rulerCanvas);
+      rulerTex.anisotropy = 8;
+      const rulerMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(railLen, 0.90),
+        new THREE.MeshStandardMaterial({ map: rulerTex, roughness: 0.45, metalness: 0.45 })
+      );
+      rulerMesh.rotation.x = -Math.PI / 2;
+      rulerMesh.position.set(railCenterX, 0.565, 0);
+      benchGroup.add(rulerMesh);
+
+      // Hai chân đế vững chắc có ốc cân bằng bằng đồng
+      const footMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.72 });
+      const knobMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.85 });
+      [-5.1, 5.5].forEach(fx => {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.22, 2.35), footMat);
+        foot.position.set(fx, 0.11, 0);
+        benchGroup.add(foot);
+
+        [-0.95, 0.95].forEach(fz => {
+          const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.18, 16), knobMat);
+          screw.position.set(fx, 0.26, fz);
+          benchGroup.add(screw);
+        });
+      });
+
+      macroRoot.add(benchGroup);
+    }
+
+    // 3. Lò nhiệt / Lò điện có cắt lớp vỏ lò, gạch cách nhiệt, dây điện trở xoắn, khối đồng & cửa kính trượt
+    function buildElectricFurnace() {
+      const fGroup = new THREE.Group();
+      fGroup.position.set(GEO.FURNACE_X, 0, 0);
+
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.75 });
+      const paintShellMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.45,
+        metalness: 0.55,
+        side: THREE.DoubleSide
+      });
+
+      // Chân đế gắn lò lên giá quang học
+      const standBase = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.42, 1.38), darkMetal);
+      standBase.position.y = 0.74;
+      fGroup.add(standBase);
+
+      const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.7, 1.15), darkMetal);
+      pillarL.position.set(-0.65, 1.12, 0);
+      const pillarR = pillarL.clone();
+      pillarR.position.x = 0.65;
+      fGroup.add(pillarL, pillarR);
+
+      // --- Vỏ lò đầy đủ (hiện khi tắt Cắt lớp vỏ lò) ---
+      const fullShellGroup = new THREE.Group();
+      const outerCylFull = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.06, 1.06, 2.38, 36, 1, true),
+        paintShellMat
+      );
+      outerCylFull.rotation.z = Math.PI / 2;
+      outerCylFull.position.y = GEO.AXIS_Y;
+      fullShellGroup.add(outerCylFull);
+
+      // Đèn LED & công tắc nhỏ gắn bên hông vỏ lò
+      S.furnaceLedMat = new THREE.MeshStandardMaterial({
+        color: 0xf97316,
+        emissive: 0xf97316,
+        emissiveIntensity: 2.2,
+        roughness: 0.2
+      });
+      const sideLed = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 16), S.furnaceLedMat);
+      sideLed.position.set(-0.6, GEO.AXIS_Y - 0.55, 0.94);
+      fGroup.add(sideLed);
+
+      S.furnaceShellFull = fullShellGroup;
+      fGroup.add(fullShellGroup);
+
+      // --- Vỏ lò cắt lớp (hở góc 125° mặt trước +Z để nhìn rõ bên trong) ---
+      const cutShellGroup = new THREE.Group();
+      const outerCylCut = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.06, 1.06, 2.38, 36, 1, true, Math.PI * 0.68, Math.PI * 1.38),
+        paintShellMat
+      );
+      outerCylCut.rotation.z = Math.PI / 2;
+      outerCylCut.position.y = GEO.AXIS_Y;
+      cutShellGroup.add(outerCylCut);
+
+      // Lớp gạch/gốm cách nhiệt chịu lửa bên trong (màu vàng đất nung)
+      const ceramicMat = new THREE.MeshStandardMaterial({
+        color: 0x9a7b5c,
+        roughness: 0.88,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+      const ceramicCut = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.86, 0.86, 2.26, 32, 1, true, Math.PI * 0.68, Math.PI * 1.38),
+        ceramicMat
+      );
+      ceramicCut.rotation.z = Math.PI / 2;
+      ceramicCut.position.y = GEO.AXIS_Y;
+      cutShellGroup.add(ceramicCut);
+
+      // Vỏ kính X-ray cực mờ phủ phần cắt để vẫn thấy hình dáng trụ lò
+      const xrayGlass = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.065, 1.065, 2.38, 32, 1, true, -Math.PI * 0.06, Math.PI * 0.74),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.14,
+          roughness: 0.15,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      xrayGlass.rotation.z = Math.PI / 2;
+      xrayGlass.position.y = GEO.AXIS_Y;
+      cutShellGroup.add(xrayGlass);
+
+      S.furnaceShellCut = cutShellGroup;
+      fGroup.add(cutShellGroup);
+
+      // Nắp sau kín của lò & vành miệng lò phía trước (+X = +1.19)
+      const backCap = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.14, 32), darkMetal);
+      backCap.rotation.z = Math.PI / 2;
+      backCap.position.set(-1.18, GEO.AXIS_Y, 0);
+      fGroup.add(backCap);
+
+      // Vành miệng lò mở lỗ tròn chính giữa hướng về nhiệt điện trụ
+      const frontRingShape = new THREE.Shape();
+      frontRingShape.absarc(0, 0, 1.06, 0, Math.PI * 2, false);
+      const holePath = new THREE.Path();
+      holePath.absarc(0, 0, 0.54, 0, Math.PI * 2, true);
+      frontRingShape.holes.push(holePath);
+      const frontPlateGeo = new THREE.ExtrudeGeometry(frontRingShape, { depth: 0.12, bevelEnabled: false });
+      const frontPlate = new THREE.Mesh(frontPlateGeo, darkMetal);
+      frontPlate.rotation.y = Math.PI / 2;
+      frontPlate.position.set(1.10, GEO.AXIS_Y, 0);
+      fGroup.add(frontPlate);
+
+      // --- Cuộn dây điện trở gia nhiệt xoắn ốc bao quanh khối đồng ---
+      const coilPts = [];
+      const turns = 11;
+      for (let i = 0; i <= 180; i++) {
+        const t = i / 180;
+        const ang = t * Math.PI * 2 * turns;
+        const x = -0.88 + t * 1.72;
+        const r = 0.67;
+        coilPts.push(new THREE.Vector3(x, GEO.AXIS_Y + Math.cos(ang) * r, Math.sin(ang) * r));
+      }
+      const coilCurve = new THREE.CatmullRomCurve3(coilPts);
+      const coilGeo = new THREE.TubeGeometry(coilCurve, 220, 0.036, 8, false);
+      S.coilMat = new THREE.MeshStandardMaterial({
+        color: 0x475569,
+        emissive: 0xf97316,
+        emissiveIntensity: 1.4,
+        roughness: 0.35,
+        metalness: 0.7
+      });
+      const coilMesh = new THREE.Mesh(coilGeo, S.coilMat);
+      fGroup.add(coilMesh);
+
+      // --- Khối trụ bằng đồng (Brass Cylinder) ở chính giữa khoang lò ---
+      S.brassMat = new THREE.MeshStandardMaterial({
+        color: 0x2b2622,
+        emissive: 0x8a1c08,
+        emissiveIntensity: 0.4,
+        roughness: 0.48,
+        metalness: 0.62
+      });
+      const brassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.38, 32), S.brassMat);
+      brassCyl.rotation.z = Math.PI / 2;
+      brassCyl.position.set(0.08, GEO.AXIS_Y, 0);
+      fGroup.add(brassCyl);
+
+      // Đèn điểm tỏa ánh sáng nhiệt đỏ cam từ khối đồng ra khoang lò và miệng lò
+      S.brassLight = new THREE.PointLight(0xff5500, 1.6, 7.5);
+      S.brassLight.position.set(1.0, GEO.AXIS_Y, 0);
+      fGroup.add(S.brassLight);
+
+      // --- Cửa kính bảo vệ lò (Removable Quartz Glass Window) gắn trên khớp trượt ---
+      const winGroup = new THREE.Group();
+      winGroup.position.set(1.25, GEO.AXIS_Y, 0); // Chính xác ngay miệng lò (world x = -2.95)
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.3, metalness: 0.85 });
+      const winFrame = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 12, 32), frameMat);
+      winFrame.rotation.y = Math.PI / 2;
+      winGroup.add(winFrame);
+
+      // Thanh tay cầm nhỏ trên vành cửa kính
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 12), frameMat);
+      handle.position.set(0, 0.72, 0);
+      winGroup.add(handle);
+
+      // Tấm kính thạch anh truyền hồng ngoại bóng mượt
+      const glassPane = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.56, 0.56, 0.04, 32),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xbae6fd,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.12,
+          transparent: true,
+          opacity: 0.36,
+          roughness: 0.06,
+          metalness: 0.05,
+          clearcoat: 1.0,
+          side: THREE.DoubleSide
+        })
+      );
+      glassPane.rotation.z = Math.PI / 2;
+      winGroup.add(glassPane);
+
+      S.glassWindowGroup = winGroup;
+      fGroup.add(winGroup);
+
+      macroRoot.add(fGroup);
+    }
+
+    // 4 & 5. Cảm biến nhiệt độ (Thermocouple) & Bộ điều khiển nhiệt độ (Controller)
+    function buildTemperatureSensorAndController() {
+      // Đầu dò thanh inox cắm xuyên từ đuôi lò vào tâm khối trụ đồng
+      const inoxMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.92 });
+      const probeRod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.05, 16), inoxMat);
+      probeRod.rotation.z = Math.PI / 2;
+      probeRod.position.set(GEO.FURNACE_X - 1.05, GEO.AXIS_Y, 0);
+      macroRoot.add(probeRod);
+
+      // Đầu nối cảm biến màu cam công nghiệp phía sau lò
+      const probeHead = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.09, 0.34, 16),
+        new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4 })
+      );
+      probeHead.rotation.z = Math.PI / 2;
+      probeHead.position.set(GEO.FURNACE_X - 1.98, GEO.AXIS_Y, 0);
+      macroRoot.add(probeHead);
+
+      // Bộ điều khiển nhiệt độ đặt phía trước bên trái trên mặt bàn
+      const cGroup = new THREE.Group();
+      cGroup.position.set(-4.65, 0, 2.65);
+      cGroup.rotation.y = 0.26;
+
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.6 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.25, 1.45), boxMat);
+      body.position.y = 0.65;
+      body.userData.interactive = 'controller';
+      cGroup.add(body);
+
+      const bezel = new THREE.Mesh(
+        new THREE.BoxGeometry(1.9, 1.08, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x090f1d, roughness: 0.5 })
+      );
+      bezel.position.set(0, 0.66, 0.72);
+      bezel.userData.interactive = 'controller';
+      cGroup.add(bezel);
+
+      // Màn hình kỹ thuật số CanvasTexture
+      S.ctrlCanvas = document.createElement('canvas');
+      S.ctrlCanvas.width = 512;
+      S.ctrlCanvas.height = 256;
+      S.ctrlCtx = S.ctrlCanvas.getContext('2d');
+      S.ctrlTex = new THREE.CanvasTexture(S.ctrlCanvas);
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.64, 0.82),
+        new THREE.MeshBasicMaterial({ map: S.ctrlTex })
+      );
+      screen.position.set(0, 0.70, 0.77);
+      screen.userData.interactive = 'controller';
+      cGroup.add(screen);
+
+      S.controllerGroup = cGroup;
+      macroRoot.add(cGroup);
+
+      // Dây cáp uốn cong nối đầu dò cảm biến nhiệt độ -> Bộ điều khiển
+      const cableCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(GEO.FURNACE_X - 2.15, GEO.AXIS_Y, 0),
+        new THREE.Vector3(GEO.FURNACE_X - 2.45, 1.15, 0.95),
+        new THREE.Vector3(-5.8, 0.28, 1.95),
+        new THREE.Vector3(-5.0, 0.55, 2.1)
+      ]);
+      const cable = new THREE.Mesh(
+        new THREE.TubeGeometry(cableCurve, 36, 0.042, 10, false),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 })
+      );
+      macroRoot.add(cable);
+    }
+
+    function updateControllerScreen() {
+      const ctx = S.ctrlCtx;
+      if (!ctx) return;
+      ctx.fillStyle = '#040914';
+      ctx.fillRect(0, 0, 512, 256);
+
+      ctx.strokeStyle = state.furnaceOn ? '#f97316' : '#475569';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, 500, 244);
+
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.fillText('BỘ ĐIỀU KHIỂN NHIỆT ĐỘ', 26, 42);
+
+      // Trạng thái góc phải
+      let statusLabel = state.furnaceOn ? 'ỔN ĐỊNH' : 'LÒ TẮT';
+      let statusCol = state.furnaceOn ? '#34d399' : '#94a3b8';
+      if (state.autoRun.active && state.autoRun.phase === 'heating') {
+        statusLabel = 'GIA NHIỆT U↑';
+        statusCol = '#fb923c';
+      } else if (state.autoRun.active && state.autoRun.phase === 'cooling') {
+        statusLabel = 'LÀM NGUỘI U↓';
+        statusCol = '#38bdf8';
+      }
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = statusCol;
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText(statusLabel, 486, 42);
+
+      // Giá trị nhiệt độ T lớn
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 92px monospace';
+      ctx.fillStyle = state.furnaceOn ? '#fb923c' : '#475569';
+      ctx.fillText(`${Math.round(state.T)} K`, 256, 144);
+
+      // Giá trị độ C + T0
+      const tc = Math.round(state.T - 273);
+      ctx.font = 'bold 28px monospace';
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillText(`${tc} °C   |   T₀ = ${Math.round(state.T0)} K`, 256, 214);
+
+      S.ctrlTex.needsUpdate = true;
+    }
+
+    // 6 & 7. Nhiệt điện trụ (Thermopile) trên con trượt + Tấm bìa cứng tối màu gập bản lề
+    function buildThermopileAndShutter() {
+      const carriage = new THREE.Group();
+      carriage.position.set(getThermopileX(), 0, 0);
+
+      const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.38, metalness: 0.8 });
+      const steelMetal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.9 });
+
+      // Đế trượt ôm thanh ray giá quang học + núm vặn chốt
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 1.44), darkMetal);
+      base.position.y = 0.74;
+      carriage.add(base);
+
+      const lockKnob = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.28, 16),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35, metalness: 0.6 })
+      );
+      lockKnob.rotation.x = Math.PI / 2;
+      lockKnob.position.set(0, 0.72, 0.84);
+      carriage.add(lockKnob);
+
+      // Trụ đứng giữ thân nhiệt điện trụ
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.85, 16), steelMetal);
+      post.position.y = 1.32;
+      carriage.add(post);
+
+      // Phễu gom bức xạ hình nón cụt (lòng trong mạ bóng gương hướng về -X)
+      const funnelMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        roughness: 0.14,
+        metalness: 0.96,
+        side: THREE.DoubleSide
+      });
+      const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.56, 0.72, 32, 1, true), funnelMat);
+      funnel.rotation.z = -Math.PI / 2; // Miệng rộng 0.56 hướng về -X (lò), đáy nhỏ 0.26 hướng về +X
+      funnel.position.set(-0.42, GEO.AXIS_Y, 0);
+      carriage.add(funnel);
+
+      // Đĩa hấp thụ màu đen tuyền ở đáy phễu
+      const absorberDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.255, 24),
+        new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.95, metalness: 0.05 })
+      );
+      absorberDisc.rotation.y = -Math.PI / 2;
+      absorberDisc.position.set(-0.07, GEO.AXIS_Y, 0);
+      carriage.add(absorberDisc);
+
+      // Thân vỏ trụ sau bọc các mối nối tham chiếu (ấm màu cam nhẹ khi tích tụ nhiệt thực tế)
+      S.thermoRearMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.0,
+        roughness: 0.35,
+        metalness: 0.72
+      });
+      const rearHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.92, 28), S.thermoRearMat);
+      rearHousing.rotation.z = Math.PI / 2;
+      rearHousing.position.set(0.38, GEO.AXIS_Y, 0);
+      carriage.add(rearHousing);
+
+      // Hai cọc đấu dây đo (Đỏ + và Đen -) ở đuôi nhiệt điện trụ
+      const redPost = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.22, 14),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+      );
+      redPost.rotation.z = Math.PI / 2;
+      redPost.position.set(0.92, GEO.AXIS_Y + 0.14, 0.12);
+      carriage.add(redPost);
+
+      const blackPost = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.22, 14),
+        new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 })
+      );
+      blackPost.rotation.z = Math.PI / 2;
+      blackPost.position.set(0.92, GEO.AXIS_Y - 0.14, 0.12);
+      carriage.add(blackPost);
+
+      // --- Tấm bìa cứng tối màu (Dark Cardboard Shutter) gắn bản lề ngay trước phễu ---
+      const bracketArm = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.08), steelMetal);
+      bracketArm.position.set(-0.45, 0.92, -0.58);
+      carriage.add(bracketArm);
+
+      const bracketPost = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.95, 12), steelMetal);
+      bracketPost.position.set(-0.90, 1.88, -0.58);
+      carriage.add(bracketPost);
+
+      // Trục bản lề đặt ở mép trên (-0.90, AXIS_Y + 0.74, 0) để gập lên/xuống chắn kín miệng phễu
+      const shutterPivot = new THREE.Group();
+      shutterPivot.position.set(-0.90, GEO.AXIS_Y + 0.74, 0);
+
+      const cardMat = new THREE.MeshStandardMaterial({
+        color: 0x18181b,
+        roughness: 0.92,
+        metalness: 0.05
+      });
+      const cardPlate = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.38, 1.38), cardMat);
+      cardPlate.position.set(0, -0.72, 0);
+      cardPlate.userData.interactive = 'shutter';
+
+      // Viền cam mảnh quanh tấm bìa để người dùng dễ nhận diện và bấm vào trong 3D
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(0.07, 1.39, 1.39)),
+        new THREE.LineBasicMaterial({ color: 0xf43f5e })
+      );
+      cardPlate.add(edges);
+
+      shutterPivot.add(cardPlate);
+      S.shutterPivot = shutterPivot;
+      S.shutterHitMesh = cardPlate;
+      carriage.add(shutterPivot);
+
+      S.thermopileCarriage = carriage;
+      macroRoot.add(carriage);
+    }
+
+    // 8. Vôn kế kỹ thuật số (Digital Voltmeter) + 2 sợi dây cong đỏ/đen động
+    function buildDigitalVoltmeterAndCables() {
+      const vGroup = new THREE.Group();
+      vGroup.position.set(2.85, 0, 2.75);
+      vGroup.rotation.y = -0.32;
+
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.15, 1.25, 1.48),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 })
+      );
+      body.position.y = 0.65;
+      vGroup.add(body);
+
+      const bezel = new THREE.Mesh(
+        new THREE.BoxGeometry(1.98, 1.08, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x090f1d, roughness: 0.5 })
+      );
+      bezel.position.set(0, 0.66, 0.73);
+      vGroup.add(bezel);
+
+      S.vmCanvas = document.createElement('canvas');
+      S.vmCanvas.width = 512;
+      S.vmCanvas.height = 256;
+      S.vmCtx = S.vmCanvas.getContext('2d');
+      S.vmTex = new THREE.CanvasTexture(S.vmCanvas);
+
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.74, 0.84),
+        new THREE.MeshBasicMaterial({ map: S.vmTex })
+      );
+      screen.position.set(0, 0.70, 0.78);
+      vGroup.add(screen);
+
+      macroRoot.add(vGroup);
+
+      // Tạo 2 mesh dây đo đỏ & đen (hình học được cập nhật khi di chuyển d)
+      S.cableRedMesh = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.55 })
+      );
+      S.cableBlackMesh = new THREE.Mesh(
+        new THREE.BufferGeometry(),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
+      );
+      macroRoot.add(S.cableRedMesh, S.cableBlackMesh);
+      updateVoltmeterCables();
+    }
+
+    function updateVoltmeterCables() {
+      const tx = getThermopileX();
+      const startRed = new THREE.Vector3(tx + 0.98, GEO.AXIS_Y + 0.14, 0.12);
+      const startBlk = new THREE.Vector3(tx + 0.98, GEO.AXIS_Y - 0.14, 0.12);
+      const endRed = new THREE.Vector3(2.35, 0.52, 2.22);
+      const endBlk = new THREE.Vector3(2.85, 0.52, 2.15);
+
+      const curveR = new THREE.CatmullRomCurve3([
+        startRed,
+        new THREE.Vector3(tx + 1.55, 1.35, 0.85),
+        new THREE.Vector3((tx + 2.35) * 0.5 + 0.4, 0.25, 1.85),
+        endRed
+      ]);
+      const curveB = new THREE.CatmullRomCurve3([
+        startBlk,
+        new THREE.Vector3(tx + 1.55, 1.05, 0.95),
+        new THREE.Vector3((tx + 2.85) * 0.5 + 0.5, 0.20, 1.75),
+        endBlk
+      ]);
+
+      S.cableRedMesh.geometry.dispose();
+      S.cableRedMesh.geometry = new THREE.TubeGeometry(curveR, 28, 0.036, 8, false);
+
+      S.cableBlackMesh.geometry.dispose();
+      S.cableBlackMesh.geometry = new THREE.TubeGeometry(curveB, 28, 0.036, 8, false);
+    }
+
+    function updateVoltmeterScreen(phys) {
+      const ctx = S.vmCtx;
+      if (!ctx) return;
+      ctx.fillStyle = '#030812';
+      ctx.fillRect(0, 0, 512, 256);
+
+      const borderCol = state.shutterClosed ? '#f43f5e' : (state.vacuumMode ? '#38bdf8' : '#10b981');
+      ctx.strokeStyle = borderCol;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(6, 6, 500, 244);
+
+      ctx.font = 'bold 24px Inter, sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'left';
+      ctx.fillText('VÔN KẾ KỸ THUẬT SỐ (mV)', 26, 42);
+
+      const modeTag = state.shutterClosed ? 'U_NHIỄU' : (state.vacuumMode ? 'CHÂN KHÔNG' : 'THỰC TẾ');
+      ctx.textAlign = 'right';
+      ctx.fillStyle = borderCol;
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText(modeTag, 486, 42);
+
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 84px monospace';
+      ctx.fillStyle = state.shutterClosed ? '#fda4af' : '#34d399';
+      const uStr = phys.U_out.toFixed(2).replace('.', ',');
+      ctx.fillText(`${uStr} mV`, 256, 146);
+
+      ctx.font = 'bold 24px monospace';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(`d = ${state.d} cm  |  P = ${phys.P.toFixed(1).replace('.', ',')} W`, 256, 214);
+
+      S.vmTex.needsUpdate = true;
+    }
+
+    // 9. Lồng kính Chân không (Vacuum Chamber) trùm lên toàn bộ hệ giá quang học
+    function buildVacuumChamber() {
+      const vGroup = new THREE.Group();
+      vGroup.position.set(0.2, 0.02, 0);
+
+      // Đế mặt bích thép không gỉ
+      const flange = new THREE.Mesh(
+        new THREE.BoxGeometry(13.2, 0.14, 3.6),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.32, metalness: 0.85 })
+      );
+      flange.position.y = 0.07;
+      vGroup.add(flange);
+
+      // Lồng kính trong suốt có viền khung sáng cyan
+      const glassBoxGeo = new THREE.BoxGeometry(12.9, 4.15, 3.35);
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0x7dd3fc,
+        emissive: 0x0c4a6e,
+        emissiveIntensity: 0.14,
+        transparent: true,
+        opacity: 0.16,
+        roughness: 0.08,
+        metalness: 0.05,
+        clearcoat: 1.0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const glassBox = new THREE.Mesh(glassBoxGeo, glassMat);
+      glassBox.position.y = 2.18;
+      vGroup.add(glassBox);
+
+      const edges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(glassBoxGeo),
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 })
+      );
+      edges.position.y = 2.18;
+      vGroup.add(edges);
+
+      // Van hút chân không + Đồng hồ áp suất (0 Pa) gắn phía trên bên phải buồng kính
+      const pipe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.12, 0.12, 0.65, 16),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.25, metalness: 0.9 })
+      );
+      pipe.position.set(5.6, 4.52, 0);
+      vGroup.add(pipe);
+
+      const valveWheel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.24, 0.045, 10, 20),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+      );
+      valveWheel.rotation.x = Math.PI / 2;
+      valveWheel.position.set(5.6, 4.86, 0);
+      vGroup.add(valveWheel);
+
+      // Mặt đồng hồ áp suất 0 Pa
+      S.vacGaugeCanvas = document.createElement('canvas');
+      S.vacGaugeCanvas.width = 256;
+      S.vacGaugeCanvas.height = 256;
+      S.vacGaugeCtx = S.vacGaugeCanvas.getContext('2d');
+      const gCtx = S.vacGaugeCtx;
+      gCtx.fillStyle = '#090f1d';
+      gCtx.beginPath(); gCtx.arc(128, 128, 122, 0, Math.PI * 2); gCtx.fill();
+      gCtx.strokeStyle = '#38bdf8'; gCtx.lineWidth = 10; gCtx.stroke();
+      gCtx.fillStyle = '#7dd3fc'; gCtx.font = 'bold 28px Inter, sans-serif'; gCtx.textAlign = 'center';
+      gCtx.fillText('CHÂN KHÔNG', 128, 92);
+      gCtx.fillStyle = '#34d399'; gCtx.font = 'bold 54px monospace';
+      gCtx.fillText('0 Pa', 128, 158);
+      S.vacGaugeTex = new THREE.CanvasTexture(S.vacGaugeCanvas);
+
+      const gaugeFace = new THREE.Mesh(
+        new THREE.CircleGeometry(0.42, 24),
+        new THREE.MeshBasicMaterial({ map: S.vacGaugeTex })
+      );
+      gaugeFace.position.set(4.55, 4.58, 0.16);
+      vGroup.add(gaugeFace);
+
+      vGroup.visible = false;
+      S.vacuumGroup = vGroup;
+      macroRoot.add(vGroup);
+    }
+
+    // 10. Hệ thống hạt & sóng Vật lý 3D: Bức xạ IR, Cân bằng hai chiều, Đối lưu nóng, Tổn thất bức xạ
+    function buildRadiationAndConvectionSystems() {
+      // A) Photon bức xạ hồng ngoại chính bay từ khối đồng -> phễu nhiệt điện trụ
+      const pGeo = new THREE.SphereGeometry(0.055, 10, 10);
+      const pMat = new THREE.MeshBasicMaterial({
+        color: 0xff4d1a,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending
+      });
+      const pCount = 135;
+      const pInst = new THREE.InstancedMesh(pGeo, pMat, pCount);
+      pInst.userData.items = [];
+      for (let i = 0; i < pCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = Math.sqrt(Math.random()) * 0.36;
+        pInst.userData.items.push({
+          t: Math.random(),
+          ry: Math.cos(ang) * rad,
+          rz: Math.sin(ang) * rad,
+          speed: 0.45 + Math.random() * 0.35,
+          spread: 1.0 + Math.random() * 0.55
+        });
+      }
+      S.irPhotons = pInst;
+      macroRoot.add(pInst);
+
+      // B) Các vòng sóng hồng ngoại lan truyền dọc trục quang học
+      for (let i = 0; i < 6; i++) {
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xff5722,
+          transparent: true,
+          opacity: 0.4,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.28, 0.33, 28), ringMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.userData = { t: i / 6 };
+        macroRoot.add(ring);
+        S.irRings.push(ring);
+      }
+
+      // C) Photon trao đổi ngược từ môi trường về lò khi T = T0 (hiển thị cân bằng động P = 0)
+      const eqGeo = new THREE.SphereGeometry(0.048, 8, 8);
+      const eqMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.7,
+        blending: THREE.AdditiveBlending
+      });
+      const eqCount = 36;
+      const eqInst = new THREE.InstancedMesh(eqGeo, eqMat, eqCount);
+      eqInst.userData.items = [];
+      for (let i = 0; i < eqCount; i++) {
+        eqInst.userData.items.push({
+          t: Math.random(),
+          ry: (Math.random() - 0.5) * 0.6,
+          rz: (Math.random() - 0.5) * 0.6,
+          dir: i % 2 === 0 ? 1 : -1
+        });
+      }
+      S.eqBackPhotons = eqInst;
+      macroRoot.add(eqInst);
+
+      // D) Tia tổn thất bức xạ tản xiên ra môi trường (tăng khi tháo cửa kính)
+      const sGeo = new THREE.SphereGeometry(0.042, 8, 8);
+      const sMat = new THREE.MeshBasicMaterial({
+        color: 0xfb7185,
+        transparent: true,
+        opacity: 0.65,
+        blending: THREE.AdditiveBlending
+      });
+      const sCount = 64;
+      const sInst = new THREE.InstancedMesh(sGeo, sMat, sCount);
+      sInst.userData.items = [];
+      for (let i = 0; i < sCount; i++) {
+        const phi = Math.random() * Math.PI * 2;
+        const cone = 0.42 + Math.random() * 0.62; // Góc tỏa xiên ra ngoài phễu
+        sInst.userData.items.push({
+          t: Math.random(),
+          dx: Math.cos(cone),
+          dy: Math.sin(cone) * Math.cos(phi),
+          dz: Math.sin(cone) * Math.sin(phi),
+          speed: 0.5 + Math.random() * 0.4
+        });
+      }
+      S.strayRays = sInst;
+      macroRoot.add(sInst);
+
+      // E) Luồng đối lưu không khí nóng uốn lượn bay lên từ miệng lò
+      const cGeo = new THREE.SphereGeometry(0.095, 10, 10);
+      const cMat = new THREE.MeshBasicMaterial({
+        color: 0xfdba74,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const cCount = 95;
+      const cInst = new THREE.InstancedMesh(cGeo, cMat, cCount);
+      cInst.userData.items = [];
+      for (let i = 0; i < cCount; i++) {
+        cInst.userData.items.push({
+          t: Math.random(),
+          phase: Math.random() * Math.PI * 2,
+          driftX: 0.25 + Math.random() * 1.95, // Vươn ngang tới ~16 cm khi khí nóng bốc lên
+          driftZ: (Math.random() - 0.5) * 0.9,
+          speed: 0.35 + Math.random() * 0.45
+        });
+      }
+      S.convParticles = cInst;
+      macroRoot.add(cInst);
+    }
+
+    // =========================================================================
+    // 5. DỰNG CẢNH 3D TAB 2: CẮT LỚP VI CẤU TRÚC NHIỆT ĐIỆN TRỤ (HIỆU ỨNG SEEBECK)
+    // =========================================================================
+    function buildMicroThermopileScene() {
+      // Vỏ phễu gom bức xạ cắt dọc (hở mặt trước +Z)
+      const funnelCut = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 2.55, 3.2, 32, 1, true, Math.PI * 0.95, Math.PI * 1.1),
+        new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.14,
+          metalness: 0.94,
+          side: THREE.DoubleSide
+        })
+      );
+      funnelCut.rotation.z = -Math.PI / 2;
+      funnelCut.position.set(-3.2, 0, 0);
+      microRoot.add(funnelCut);
+
+      // Vỏ bảo vệ thân sau nhiệt điện trụ (cắt dọc hở mặt trước)
+      const housingCut = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.95, 1.95, 4.8, 32, 1, true, Math.PI * 0.95, Math.PI * 1.1),
+        new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.42,
+          metalness: 0.72,
+          side: THREE.DoubleSide
+        })
+      );
+      housingCut.rotation.z = Math.PI / 2;
+      housingCut.position.set(0.8, 0, 0);
+      microRoot.add(housingCut);
+
+      // Tấm hấp thụ đen ở đáy phễu (Vùng Mối nối nóng - Hot Junctions)
+      Micro.absorberMat = new THREE.MeshStandardMaterial({
+        color: 0x111115,
+        emissive: 0xea580c,
+        emissiveIntensity: 0.35,
+        roughness: 0.9
+      });
+      const absorberPlate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.35, 2.15), Micro.absorberMat);
+      absorberPlate.position.set(-1.55, 0, -0.15);
+      microRoot.add(absorberPlate);
+
+      // Khối tản nhiệt tham chiếu phía sau (Vùng Điểm tham chiếu - Cold Junctions)
+      const heatSink = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, 2.65, 2.35),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.85 })
+      );
+      heatSink.position.set(2.35, 0, -0.15);
+      microRoot.add(heatSink);
+
+      // Mảng 6 cặp nhiệt điện nối tiếp zig-zag giữa Mối nối nóng (-1.35) và Điểm tham chiếu (+2.05)
+      const metalAMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, metalness: 0.88 }); // Kim loại A (Đồng/Constantan)
+      const metalBMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.92 }); // Kim loại B (Bạc/Chromel)
+
+      const numPairs = 6;
+      const yTop = 0.98;
+      const yStep = 1.96 / (numPairs - 1);
+      const pathPoints = [];
+
+      // Cọc ra cực âm (-)
+      pathPoints.push(new THREE.Vector3(3.35, yTop + 0.15, 0.25));
+
+      for (let i = 0; i < numPairs; i++) {
+        const y = yTop - i * yStep;
+        const yNext = y - yStep * 0.5;
+
+        // Điểm tham chiếu (Cold Junction) tại x = 2.05
+        const refMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.45,
+          roughness: 0.3
+        });
+        const refNode = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 16), refMat);
+        refNode.position.set(2.05, y, 0.25);
+        microRoot.add(refNode);
+        Micro.refJunctionMats.push(refMat);
+
+        // Mối nối nóng (Hot Junction) tại x = -1.35
+        const hotMat = new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          emissive: 0xea580c,
+          emissiveIntensity: 0.85,
+          roughness: 0.3
+        });
+        const hotNode = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 16), hotMat);
+        hotNode.position.set(-1.35, y, 0.25);
+        microRoot.add(hotNode);
+        Micro.hotJunctionMats.push(hotMat);
+
+        // Thanh kim loại A nằm ngang nối Cold -> Hot
+        const legA = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 3.4, 14), metalAMat);
+        legA.rotation.z = Math.PI / 2;
+        legA.position.set(0.35, y, 0.25);
+        microRoot.add(legA);
+
+        pathPoints.push(new THREE.Vector3(2.05, y, 0.25));
+        pathPoints.push(new THREE.Vector3(-1.35, y, 0.25));
+
+        // Thanh kim loại B nối chéo từ Hot(i) sang Cold(i+1)
+        if (i < numPairs - 1) {
+          const p1 = new THREE.Vector3(-1.35, y, 0.25);
+          const p2 = new THREE.Vector3(2.05, y - yStep, 0.25);
+          const dir = new THREE.Vector3().subVectors(p2, p1);
+          const len = dir.length();
+          const legB = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, len, 14), metalBMat);
+          legB.position.copy(p1).add(p2).multiplyScalar(0.5);
+          legB.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          microRoot.add(legB);
+        } else {
+          // Thanh B cuối dẫn ra cực dương (+)
+          const legEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 3.4, 14), metalBMat);
+          legEnd.rotation.z = Math.PI / 2;
+          legEnd.position.set(0.35, y - 0.22, 0.25);
+          microRoot.add(legEnd);
+          pathPoints.push(new THREE.Vector3(-1.35, y - 0.22, 0.25));
+          pathPoints.push(new THREE.Vector3(3.35, y - 0.22, 0.25));
+        }
+      }
+
+      // Hai cực nối ra Vôn kế
+      const leadPos = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 1.3, 14),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+      );
+      leadPos.rotation.z = Math.PI / 2;
+      leadPos.position.set(2.95, yTop - (numPairs - 1) * yStep - 0.22, 0.25);
+      microRoot.add(leadPos);
+
+      const leadNeg = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 1.3, 14),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45 })
+      );
+      leadNeg.rotation.z = Math.PI / 2;
+      leadNeg.position.set(2.95, yTop + 0.02, 0.25);
+      microRoot.add(leadNeg);
+
+      Micro.electronPath = new THREE.CurvePath();
+      for (let i = 0; i < pathPoints.length - 1; i++) {
+        Micro.electronPath.add(new THREE.LineCurve3(pathPoints[i], pathPoints[i + 1]));
+      }
+
+      // 30 hạt tín hiệu dòng điện Seebeck chạy dọc chuỗi cặp nhiệt điện
+      const eGeo = new THREE.SphereGeometry(0.095, 10, 10);
+      const eMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+      for (let i = 0; i < 30; i++) {
+        const e = new THREE.Mesh(eGeo, eMat);
+        e.userData = { t: i / 30 };
+        microRoot.add(e);
+        Micro.electronParticles.push(e);
+      }
+
+      // 28 hạt photon IR bay từ trái vào phễu đập lên tấm hấp thụ đen
+      const irGeo = new THREE.SphereGeometry(0.09, 10, 10);
+      const irMat = new THREE.MeshBasicMaterial({ color: 0xff5722, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.9 });
+      for (let i = 0; i < 28; i++) {
+        const p = new THREE.Mesh(irGeo, irMat);
+        p.userData = {
+          t: Math.random(),
+          yStart: (Math.random() - 0.5) * 3.4,
+          yEnd: (Math.random() - 0.5) * 1.8,
+          zOff: (Math.random() - 0.5) * 1.1
+        };
+        microRoot.add(p);
+        Micro.irParticles.push(p);
+      }
+
+      // Điểm neo nhãn tiếng Việt cho Tab 2
+      Micro.anchorsMicro = {
+        irBeam:    { pos: new THREE.Vector3(-4.6, 0.85, 0.2), text: 'Chùm tia bức xạ hồng ngoại (IR)', cls: 'lbl-warm' },
+        funnel:    { pos: new THREE.Vector3(-3.0, 2.05, 0), text: 'Phễu gom bức xạ (Mạ phản xạ)', cls: '' },
+        absorber:  { pos: new THREE.Vector3(-1.55, 1.35, 0.2), text: 'Tấm hấp thụ đen (Mối nối nóng T_hot)', cls: 'lbl-amber' },
+        metalAB:   { pos: new THREE.Vector3(0.35, 1.18, 0.3), text: 'Cặp nhiệt điện nối tiếp (Kim loại A – B)', cls: 'lbl-cyan' },
+        coldJunc:  { pos: new THREE.Vector3(2.15, 1.35, 0.3), text: 'Điểm tham chiếu (Cold Junctions)', cls: 'lbl-rose' },
+        seebeckOut:{ pos: new THREE.Vector3(3.45, -1.2, 0.3), text: 'Điện áp Seebeck U (mV) → Vôn kế', cls: 'lbl-emerald' }
+      };
+    }
+
+    // =========================================================================
+    // 6. VẼ ĐỒ THỊ HÌNH 3 (CANVAS 2D): U (mV) THEO (T⁴ - T₀⁴) (×10¹⁰ K⁴)
+    // =========================================================================
+    function redrawGraphFig3(phys) {
+      const canvas = document.getElementById('graph-fig3');
+      if (!canvas || state.rightCollapsed) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(260, Math.floor(rect.width * dpr));
+      const h = Math.max(150, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const cw = rect.width;
+      const ch = rect.height;
+
+      const padL = 42, padR = 14, padT = 16, padB = 28;
+      const plotW = cw - padL - padR;
+      const plotH = ch - padT - padB;
+
+      ctx.fillStyle = '#040813';
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Tự động chọn thang trục X gọn gàng (45 khi T ≤ 820 K, mở rộng lên 105 khi kéo tới 1000 K)
+      let maxX = 45;
+      if (phys.dT4_10 > 42 || state.plotUp.some(p => p.dT4_10 > 42)) maxX = 105;
+
+      // Giá trị lý thuyết lớn nhất trên trục Y tại maxX (theo d, ε, A hiện tại)
+      const pAtMaxX = state.eps * state.A * SIGMA * (maxX * 1e10);
+      const uAtMaxX = 0.20 * Math.pow(25 / state.d, 2) * pAtMaxX;
+      const maxY = Math.max(15, Math.ceil((Math.max(uAtMaxX, phys.U_out * 1.15)) / 10) * 10);
+
+      const mapX = x => padL + (Math.max(0, Math.min(maxX, x)) / maxX) * plotW;
+      const mapY = y => padT + plotH - (Math.max(0, Math.min(maxY, y)) / maxY) * plotH;
+
+      // Lưới ngang & nhãn trục Y (U mV)
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 4; i++) {
+        const valY = (maxY * i) / 4;
+        const py = mapY(valY);
+        ctx.strokeStyle = i === 0 ? 'rgba(148, 163, 184, 0.5)' : 'rgba(51, 65, 85, 0.42)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, py);
+        ctx.lineTo(cw - padR, py);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(valY.toFixed(0), padL - 5, py);
+      }
+
+      // Lưới dọc & nhãn trục X (×10^10 K^4)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const xStep = maxX <= 50 ? 10 : 20;
+      for (let vx = 0; vx <= maxX; vx += xStep) {
+        const px = mapX(vx);
+        ctx.strokeStyle = vx === 0 ? 'rgba(148, 163, 184, 0.5)' : 'rgba(51, 65, 85, 0.42)';
+        ctx.beginPath();
+        ctx.moveTo(px, padT);
+        ctx.lineTo(px, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(`${vx}`, px, padT + plotH + 4);
+      }
+
+      // Tên trục
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 9.5px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('U (mV)', 4, 8);
+      ctx.textAlign = 'right';
+      ctx.fillText('(T⁴ − T₀⁴) ×10¹⁰ K⁴', cw - 6, ch - 10);
+
+      // 1) Đường thẳng lý thuyết nét đứt đi qua gốc tọa độ (0, 0)
+      ctx.save();
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(mapX(0), mapY(0));
+      ctx.lineTo(mapX(maxX), mapY(uAtMaxX));
+      ctx.stroke();
+      ctx.restore();
+
+      // 2) Vẽ đường & điểm đo Gia nhiệt U↑ (đỏ cam)
+      if (state.plotUp.length > 0) {
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        state.plotUp.forEach((pt, idx) => {
+          const px = mapX(pt.dT4_10), py = mapY(pt.U);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = '#fb923c';
+        state.plotUp.forEach(pt => {
+          ctx.beginPath();
+          ctx.arc(mapX(pt.dT4_10), mapY(pt.U), 2.7, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 3) Vẽ đường & điểm đo Làm nguội U↓ (xanh dương)
+      if (state.plotDown.length > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        state.plotDown.forEach((pt, idx) => {
+          const px = mapX(pt.dT4_10), py = mapY(pt.U);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        state.plotDown.forEach(pt => {
+          ctx.beginPath();
+          ctx.arc(mapX(pt.dT4_10), mapY(pt.U), 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // 4) Điểm đo tức thời hiện tại phát sáng
+      const curX = mapX(phys.dT4_10);
+      const curY = mapY(phys.U_out);
+      ctx.beginPath();
+      ctx.arc(curX, curY, 7, 0, Math.PI * 2);
+      ctx.fillStyle = state.shutterClosed ? 'rgba(244, 63, 94, 0.28)' : 'rgba(250, 204, 21, 0.3)';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(curX, curY, 4.0, 0, Math.PI * 2);
+      ctx.fillStyle = state.shutterClosed ? '#f43f5e' : '#facc15';
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. ĐỒNG BỘ HUD, CẢNH BÁO, MÀN HÌNH THIẾT BỊ 3D & NHÃN TIẾNG VIỆT
+    // =========================================================================
+    function syncAllUIAndMaterials() {
+      const dir = state.autoRun.active ? state.autoRun.phase : 'stable';
+      const phys = computePhysics(null, dir);
+      const bb = tempToBlackbodyColor(state.T, state.eps);
+
+      // 1) Đồng bộ vật liệu 3D Lò nhiệt & Khối đồng
+      S.furnaceShellFull.visible = !state.furnaceCutaway;
+      S.furnaceShellCut.visible = state.furnaceCutaway;
+
+      S.brassMat.color.copy(bb.base);
+      S.brassMat.emissive.copy(bb.emissive);
+      S.brassMat.emissiveIntensity = bb.intensity;
+
+      S.brassLight.color.copy(bb.intensity > 0.05 ? bb.emissive : new THREE.Color(0xff5500));
+      S.brassLight.intensity = state.furnaceOn ? (0.4 + bb.intensity * 1.1) : bb.intensity * 0.7;
+
+      // Dây điện trở xoắn ốc phát sáng đỏ cam khi lò đang bật
+      const coilGlow = state.furnaceOn ? (0.65 + Math.min(1, (state.T - 300) / 500) * 1.65) : 0.0;
+      S.coilMat.emissiveIntensity = coilGlow;
+      S.furnaceLedMat.emissiveIntensity = state.furnaceOn ? 2.2 : 0.0;
+      S.furnaceLedMat.color.setHex(state.furnaceOn ? 0xf97316 : 0x334155);
+
+      // Độ ấm vỏ sau nhiệt điện trụ (tích tụ nhiệt điểm tham chiếu ở chế độ Thực tế)
+      S.thermoRearMat.emissiveIntensity = state.vacuumMode ? 0.0 : phys.refHeatDrift * 5.2;
+
+      // Vị trí con trượt nhiệt điện trụ + dây nối Vôn kế
+      S.thermopileCarriage.position.x = getThermopileX();
+      updateVoltmeterCables();
+
+      // Buồng chân không lý tưởng
+      S.vacuumGroup.visible = state.vacuumMode;
+
+      // Cập nhật màn hình CanvasTexture trên Bộ điều khiển & Vôn kế
+      updateControllerScreen();
+      updateVoltmeterScreen(phys);
+
+      // 2) Đồng bộ giá trị các thanh trượt & nút điều khiển
+      document.getElementById('slider-T').value = Math.round(state.T);
+      document.getElementById('val-T').textContent = `${Math.round(state.T)} K (${Math.round(state.T - 273)} °C)`;
+      const dotCol = bb.intensity > 0.1 ? '#' + bb.emissive.getHexString() : '#' + bb.base.getHexString();
+      document.getElementById('temp-color-dot').style.backgroundColor = dotCol;
+
+      document.getElementById('slider-T0').value = Math.round(state.T0);
+      document.getElementById('val-T0').textContent = `${Math.round(state.T0)} K (${Math.round(state.T0 - 273)} °C)`;
+
+      document.getElementById('slider-eps').value = state.eps.toFixed(2);
+      document.getElementById('val-eps').textContent = state.eps.toFixed(2).replace('.', ',');
+
+      document.getElementById('slider-A').value = state.A.toFixed(3);
+      document.getElementById('val-A').textContent = `${state.A.toFixed(3).replace('.', ',')} m²`;
+
+      document.getElementById('slider-d').value = state.d;
+      document.getElementById('val-d').textContent = `${state.d} cm`;
+
+      // Nút Lò bật/tắt
+      const fBtn = document.getElementById('btn-furnace-power');
+      const fTxt = document.getElementById('furnace-btn-text');
+      const fDot = document.getElementById('furnace-led-dot');
+      if (state.furnaceOn) {
+        fBtn.className = 'py-2 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-500 hover:to-red-400 text-white border border-orange-300/45 shadow-lg shadow-orange-950/50 transition active:scale-[0.98]';
+        fTxt.textContent = 'LÒ ĐANG BẬT';
+        fDot.className = 'w-2.5 h-2.5 rounded-full bg-yellow-200 shadow-[0_0_8px_#fef08a]';
+      } else {
+        fBtn.className = 'py-2 px-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600/60 transition active:scale-[0.98]';
+        fTxt.textContent = 'LÒ ĐANG TẮT';
+        fDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+      }
+
+      // 4 nút trạng thái thiết bị
+      syncSwitchStyle('btn-shutter', 'badge-shutter', state.shutterClosed, 'ĐANG CHE', 'MỞ', 'rose');
+      syncSwitchStyle('btn-glass', 'badge-glass', state.glassClosed, 'ĐÓNG', 'ĐÃ THÁO', 'emerald', 'amber');
+      syncSwitchStyle('btn-vacuum', 'badge-vacuum', state.vacuumMode, 'CHÂN KHÔNG', 'THỰC TẾ', 'cyan', 'amber');
+      syncSwitchStyle('btn-cutaway', 'badge-cutaway', state.furnaceCutaway, 'BẬT', 'TẮT', 'sky');
+
+      // 3) Đồng bộ HUD số liệu
+      document.getElementById('hud-P').textContent = `${phys.P.toFixed(2).replace('.', ',')} W`;
+      document.getElementById('hud-U').textContent = `${phys.U_out.toFixed(2).replace('.', ',')} mV`;
+      document.getElementById('hud-U-sub').textContent = state.shutterClosed
+        ? `Tín hiệu nền U_nhiễu = ${phys.U_offset.toFixed(2).replace('.', ',')} mV`
+        : `Lý thuyết: ${phys.U_lt.toFixed(2).replace('.', ',')} mV`;
+      document.getElementById('hud-dT4').textContent = `${phys.dT4_10.toFixed(2).replace('.', ',')} × 10¹⁰ K⁴`;
+
+      // Công thức thế số trực tiếp
+      document.getElementById('formula-live-box').innerHTML =
+        `P = ${state.eps.toFixed(2).replace('.', ',')} × ${state.A.toFixed(3).replace('.', ',')} × 5,67×10⁻⁸ × (${Math.round(state.T)}⁴ − ${Math.round(state.T0)}⁴) = <b class="text-emerald-300">${phys.P.toFixed(2).replace('.', ',')} W</b>`;
+
+      // 4) Hộp cảnh báo & giải thích động
+      const alertBox = document.getElementById('lab-alert-box');
+      alertBox.classList.remove('warn-pulse');
+      if (state.shutterClosed) {
+        alertBox.className = 'p-2.5 rounded-xl bg-rose-950/70 border border-rose-400/60 text-[11.5px] text-rose-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-rose-300">🛡 Câu 72 — Đã che tấm bìa cứng tối màu:</b> Toàn bộ tia hồng ngoại từ lò bị chắn. Vôn kế chỉ còn đọc <b>điện áp nhiễu nền U<sub>nhiễu</sub> = ${phys.U_offset.toFixed(2).replace('.', ',')} mV</b> để hiệu chỉnh loại trừ bức xạ môi trường!`;
+      } else if (phys.isConvectionWarn) {
+        alertBox.className = 'p-2.5 rounded-xl bg-orange-950/75 border border-orange-400/75 text-[11.5px] text-orange-100 leading-snug warn-pulse';
+        alertBox.innerHTML = `<b class="text-orange-300">⚠ Sai số do đối lưu không khí nóng!</b> Nhiệt điện trụ đặt quá sát lò (<b>d = ${state.d} cm &lt; 16 cm</b>${!state.glassClosed ? ', lại tháo cửa kính' : ''}). Dòng khí nóng tạt trực tiếp vào phễu gây cộng sai số <b>+${phys.convectionErr.toFixed(2).replace('.', ',')} mV</b>!`;
+      } else if (phys.isEquilibrium) {
+        alertBox.className = 'p-2.5 rounded-xl bg-cyan-950/70 border border-cyan-400/60 text-[11.5px] text-cyan-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-cyan-300">⚖ Cân bằng trao đổi bức xạ (T = T₀ = ${Math.round(state.T)} K):</b> Vật vẫn phát và hấp thụ bức xạ liên tục nhưng công suất phát bằng công suất hấp thụ ⇒ <b>P<sub>ròng</sub> = 0,00 W</b>!`;
+      } else if (state.vacuumMode) {
+        alertBox.className = 'p-2.5 rounded-xl bg-cyan-950/65 border border-cyan-400/55 text-[11.5px] text-cyan-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-cyan-300">✦ Chế độ Chân không lý tưởng (0 Pa — Câu 75):</b> Không còn đối lưu không khí và điểm tham chiếu luôn ổn định ⇒ Đồ thị U theo (T⁴ − T₀⁴) là <b>đường thẳng đi qua gốc tọa độ (0, 0)</b> với hệ số góc không đổi!`;
+      } else if (!state.glassClosed) {
+        alertBox.className = 'p-2.5 rounded-xl bg-amber-950/70 border border-amber-400/60 text-[11.5px] text-amber-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-amber-300">⚠ Đã tháo cửa kính bảo vệ lò:</b> Luồng đối lưu khí nóng thoát ra ngoài tăng mạnh kèm tia tổn thất bức xạ ra môi trường làm sai lệch phép đo.`;
+      } else {
+        alertBox.className = 'p-2.5 rounded-xl bg-sky-950/60 border border-sky-400/45 text-[11.5px] text-sky-100 leading-snug';
+        alertBox.innerHTML = `<b class="text-sky-300">ℹ Chế độ Thực tế:</b> Công suất bức xạ ròng <b>P = ${phys.P.toFixed(2).replace('.', ',')} W</b>. Bấm <b>▶ Chạy U↑ → U↓</b> hoặc chuyển <b>Tab 2</b> để xem cơ chế Seebeck bên trong nhiệt điện trụ.`;
+      }
+
+      // Chú thích chân đồ thị
+      document.getElementById('graph-footer-note').innerHTML = state.vacuumMode
+        ? `Chế độ <b class="text-cyan-300">Chân không lý tưởng</b>: U↑ và U↓ trùng khít đường thẳng lý thuyết đi qua gốc tọa độ (0, 0).`
+        : `Chế độ <b class="text-amber-300">Thực tế</b>: Đường đo hơi lệch và có trễ nhỏ giữa U↑ / U↓ do tích tụ nhiệt tại các điểm tham chiếu (lệch ${(phys.refHeatDrift * 100).toFixed(1).replace('.', ',')}%) và nhiễu nền U<sub>nhiễu</sub> = 0,12 mV.`;
+
+      redrawGraphFig3(phys);
+    }
+
+    function syncSwitchStyle(btnId, badgeId, isOn, onText, offText, onTheme, offTheme = 'slate') {
+      const btn = document.getElementById(btnId);
+      const badge = document.getElementById(badgeId);
+      const themeMap = {
+        rose:    ['bg-rose-500/20 text-rose-100 border-rose-400/55', 'bg-rose-950 text-rose-300'],
+        emerald: ['bg-emerald-500/15 text-emerald-200 border-emerald-400/45', 'bg-emerald-950 text-emerald-300'],
+        cyan:    ['bg-cyan-500/20 text-cyan-100 border-cyan-400/55', 'bg-cyan-950 text-cyan-300'],
+        sky:     ['bg-sky-500/15 text-sky-200 border-sky-400/45', 'bg-sky-950 text-sky-300'],
+        amber:   ['bg-amber-500/15 text-amber-200 border-amber-400/45', 'bg-amber-950/80 text-amber-300'],
+        slate:   ['bg-slate-800/85 text-slate-300 border-slate-700/70', 'bg-slate-900 text-slate-400']
+      };
+      const [bCls, tCls] = isOn ? themeMap[onTheme] : themeMap[offTheme];
+      btn.className = `px-2 py-2 rounded-xl text-[11.5px] font-semibold border transition text-left flex items-center justify-between ${bCls}`;
+      badge.className = `text-[10px] font-mono-num px-1.5 py-0.5 rounded ${tCls}`;
+      badge.textContent = isOn ? onText : offText;
+    }
+
+    // =========================================================================
+    // 8. HỆ THỐNG NHÃN CHÚ THÍCH TIẾNG VIỆT CHIẾU TỪ TỌA ĐỘ 3D
+    // =========================================================================
+    const labelPool = {};
+    const tmpProj = new THREE.Vector3();
+
+    function ensureLabelEl(key, meta) {
+      if (!labelPool[key]) {
+        const el = document.createElement('div');
+        el.className = `label-3d ${meta.cls || ''}`;
+        el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-current opacity-85"></span><span>${meta.text}</span>`;
+        document.getElementById('labels-layer').appendChild(el);
+        labelPool[key] = el;
+      }
+      return labelPool[key];
+    }
+
+    function updateProjectedLabels() {
+      const svg = document.getElementById('label-lines-svg');
+      svg.innerHTML = '';
+      Object.values(labelPool).forEach(el => { el.style.display = 'none'; });
+      if (!state.showLabels) return;
+
+      const isMacro = state.activeTab === 'macro';
+      const anchors = isMacro ? S.anchorsMacro : Micro.anchorsMicro;
+
+      // Cập nhật tọa độ động theo khoảng cách d & trạng thái cửa kính/chân không
+      if (isMacro) {
+        const tx = getThermopileX();
+        anchors.thermopile.pos.set(tx + 0.1, 3.05, 0);
+        anchors.shutter.pos.set(tx - 0.9, state.shutterClosed ? 2.75 : 3.25, 0);
+        anchors.glass.pos.set(-2.95, 2.85, state.glassClosed ? 0.15 : -1.55);
+      }
+
+      const visibleList = [];
+      Object.entries(anchors).forEach(([key, meta]) => {
+        if (isMacro) {
+          if (key === 'vacuum' && !state.vacuumMode) return;
+          if (key === 'brass' && !state.furnaceCutaway) return;
+          if (key === 'glass') {
+            ensureLabelEl(key, meta).querySelector('span:last-child').textContent =
+              state.glassClosed ? 'Cửa kính bảo vệ lò' : 'Cửa kính (Đã tháo)';
+          }
+          if (key === 'shutter') {
+            ensureLabelEl(key, meta).querySelector('span:last-child').textContent =
+              state.shutterClosed ? 'Tấm bìa tối màu (Đang chắn IR)' : 'Tấm bìa cứng tối màu';
+          }
+        } else {
+          if (key === 'coldJunc') {
+            ensureLabelEl(key, meta).querySelector('span:last-child').textContent =
+              state.vacuumMode
+                ? 'Điểm tham chiếu (Ổn định T₀)'
+                : (state.T > 520 ? 'Điểm tham chiếu (Tích tụ nhiệt không đều!)' : 'Điểm tham chiếu (Cold Junctions)');
+          }
+        }
+
+        tmpProj.copy(meta.pos).project(camera);
+        if (tmpProj.z > 1.0) return;
+
+        const ax = (tmpProj.x * 0.5 + 0.5) * window.innerWidth;
+        const ay = (-tmpProj.y * 0.5 + 0.5) * window.innerHeight;
+        if (ax < 25 || ax > window.innerWidth - 25 || ay < 62 || ay > window.innerHeight - 24) return;
+
+        const lx = ax + (ax > window.innerWidth * 0.5 ? 24 : -24);
+        const ly = ay - 26;
+        visibleList.push({ key, meta, ax, ay, lx, ly });
+      });
+
+      // Chống chồng lấn nhãn nhẹ
+      for (let pass = 0; pass < 3; pass++) {
+        for (let i = 0; i < visibleList.length; i++) {
+          for (let j = i + 1; j < visibleList.length; j++) {
+            const a = visibleList[i], b = visibleList[j];
+            if (Math.abs(a.lx - b.lx) < 155 && Math.abs(a.ly - b.ly) < 26) {
+              const push = (26 - Math.abs(a.ly - b.ly)) * 0.55;
+              if (a.ly <= b.ly) { a.ly -= push; b.ly += push; }
+              else { a.ly += push; b.ly -= push; }
+            }
+          }
+        }
+      }
+
+      visibleList.forEach(item => {
+        const el = ensureLabelEl(item.key, item.meta);
+        const cx = Math.max(92, Math.min(window.innerWidth - 92, item.lx));
+        const cy = Math.max(76, Math.min(window.innerHeight - 28, item.ly));
+        el.style.display = 'flex';
+        el.style.left = `${cx}px`;
+        el.style.top = `${cy}px`;
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', item.ax);
+        line.setAttribute('y1', item.ay);
+        line.setAttribute('x2', cx);
+        line.setAttribute('y2', cy);
+        line.setAttribute('stroke', 'rgba(148, 163, 184, 0.52)');
+        line.setAttribute('stroke-width', '1.2');
+        line.setAttribute('stroke-dasharray', '3 3');
+        svg.appendChild(line);
+
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', item.ax);
+        dot.setAttribute('cy', item.ay);
+        dot.setAttribute('r', '3.1');
+        dot.setAttribute('fill', '#fb923c');
+        svg.appendChild(dot);
+      });
+    }
+
+    // =========================================================================
+    // 9. VÒNG LẶP MÔ PHỎNG THỜI GIAN THỰC 60 FPS
+    // =========================================================================
+    const dummy = new THREE.Object3D();
+
+    function updateAutoRun(dt) {
+      if (!state.autoRun.active) return;
+
+      const speedK = 105; // ~105 K/giây (toàn chu trình 300->800->300 mất ~9.5 giây mượt mà)
+      if (state.autoRun.phase === 'heating') {
+        state.furnaceOn = true;
+        state.T = Math.min(800, state.T + speedK * dt);
+        if (state.T - state.autoRun.lastPlotT >= 25 || state.T >= 800) {
+          state.autoRun.lastPlotT = state.T;
+          const p = computePhysics(state.T, 'heating');
+          state.plotUp.push({ dT4_10: p.dT4_10, U: p.U_out });
+        }
+        if (state.T >= 800) {
+          state.autoRun.phase = 'cooling';
+          state.autoRun.lastPlotT = 800;
+          state.furnaceOn = false;
+          showToast('Đạt 800 K — Chuyển sang pha Làm nguội (U↓) vẽ điểm xanh dương!');
+        }
+      } else if (state.autoRun.phase === 'cooling') {
+        state.furnaceOn = false;
+        state.T = Math.max(300, state.T - speedK * dt);
+        if (state.autoRun.lastPlotT - state.T >= 25 || state.T <= 300) {
+          state.autoRun.lastPlotT = state.T;
+          const p = computePhysics(state.T, 'cooling');
+          state.plotDown.push({ dT4_10: p.dT4_10, U: p.U_out });
+        }
+        if (state.T <= 300) {
+          state.autoRun.active = false;
+          state.autoRun.phase = 'idle';
+          state.furnaceOn = true;
+          document.getElementById('auto-run-text').textContent = '▶ Chạy U↑ → U↓';
+          showToast(state.vacuumMode
+            ? 'Hoàn tất quét Chân không: Đường U↑ và U↓ trùng khít đường thẳng đi qua gốc tọa độ!'
+            : 'Hoàn tất chu trình U↑ → U↓: Quan sát độ lệch nhẹ và trễ nhiệt trên Đồ thị Hình 3!');
+        }
+      }
+      syncAllUIAndMaterials();
+    }
+
+    function animateMacro(dt, elapsed) {
+      const phys = computePhysics(null, state.autoRun.active ? state.autoRun.phase : 'stable');
+
+      // 1) Trượt mượt Cửa kính bảo vệ lò (đóng z=0 <-> tháo z=-1.55)
+      const targetGlassZ = state.glassClosed ? 0.0 : -1.55;
+      S.glassWindowGroup.position.z = THREE.MathUtils.lerp(S.glassWindowGroup.position.z, targetGlassZ, Math.min(1, dt * 7));
+
+      // 2) Bản lề Tấm bìa cứng tối màu (đóng rotZ = 0 <-> mở gập lên rotZ = 1.82 rad)
+      const targetShutterRot = state.shutterClosed ? 0.0 : 1.82;
+      S.shutterPivot.rotation.z = THREE.MathUtils.lerp(S.shutterPivot.rotation.z, targetShutterRot, Math.min(1, dt * 8));
+
+      // 3) Chùm photon & vòng sóng Bức xạ hồng ngoại (IR)
+      const tx = getThermopileX();
+      const xStart = GEO.MOUTH_X - 0.1;
+      const xEnd = state.shutterClosed ? (tx - 0.94) : (tx - 0.14);
+      const beamLen = Math.max(0.25, xEnd - xStart);
+
+      // Mật độ & vận tốc tỷ lệ theo công suất ròng P > 0
+      const pNorm = Math.min(1, Math.max(0, phys.P / 280));
+      const activeRatio = phys.P > 0.5 ? (0.14 + Math.pow(pNorm, 0.52) * 0.86) : 0.0;
+      const pItems = S.irPhotons.userData.items;
+      const activeCount = Math.floor(pItems.length * activeRatio);
+      const distDim = Math.min(1.25, Math.max(0.35, 25 / state.d));
+
+      // Màu tia IR sáng dần từ đỏ thẫm sang đỏ cam rực theo nhiệt độ
+      const irCol = new THREE.Color(0xdc2626).lerp(new THREE.Color(0xff9a3c), Math.min(1, Math.max(0, (state.T - 350) / 650)));
+      S.irPhotons.material.color.copy(irCol);
+
+      for (let i = 0; i < pItems.length; i++) {
+        if (i >= activeCount) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = pItems[i];
+          it.t = (it.t + dt * it.speed * (0.75 + pNorm * 1.45)) % 1.0;
+          const x = xStart + it.t * beamLen;
+          const coneExpand = 1.0 + it.t * 0.45 * it.spread;
+          dummy.position.set(x, GEO.AXIS_Y + it.ry * coneExpand, it.rz * coneExpand);
+          const s = (0.65 + pNorm * 0.75) * distDim * (1 - 0.25 * it.t);
+          dummy.scale.setScalar(s);
+        }
+        dummy.updateMatrix();
+        S.irPhotons.setMatrixAt(i, dummy.matrix);
+      }
+      S.irPhotons.instanceMatrix.needsUpdate = true;
+
+      // Vòng sóng IR
+      S.irRings.forEach(ring => {
+        if (phys.P <= 0.5) {
+          ring.visible = false;
+          return;
+        }
+        ring.visible = true;
+        ring.userData.t = (ring.userData.t + dt * (0.38 + pNorm * 0.65)) % 1.0;
+        const t = ring.userData.t;
+        ring.position.set(xStart + t * beamLen, GEO.AXIS_Y, 0);
+        const sc = 0.75 + t * (0.95 + (state.d / 50) * 0.6);
+        ring.scale.setScalar(sc);
+        ring.material.color.copy(irCol);
+        ring.material.opacity = (1 - t) * (0.12 + pNorm * 0.35) * distDim;
+      });
+
+      // 4) Trạng thái Cân bằng nhiệt (T = T0 -> trao đổi bức xạ hai chiều bằng nhau, P = 0)
+      const eqItems = S.eqBackPhotons.userData.items;
+      const showEq = phys.isEquilibrium && !state.shutterClosed;
+      for (let i = 0; i < eqItems.length; i++) {
+        if (!showEq) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = eqItems[i];
+          it.t = (it.t + dt * 0.35) % 1.0;
+          const prog = it.dir > 0 ? it.t : (1 - it.t);
+          dummy.position.set(xStart + prog * beamLen, GEO.AXIS_Y + it.ry, it.rz);
+          dummy.scale.setScalar(0.85 * Math.sin(it.t * Math.PI));
+        }
+        dummy.updateMatrix();
+        S.eqBackPhotons.setMatrixAt(i, dummy.matrix);
+      }
+      S.eqBackPhotons.instanceMatrix.needsUpdate = true;
+
+      // 5) Tia tổn thất bức xạ tản xiên ra môi trường (tăng gấp đôi khi tháo cửa kính)
+      const strayItems = S.strayRays.userData.items;
+      const strayRatio = phys.P > 1.0 ? (state.glassClosed ? 0.28 : 0.95) * (0.3 + pNorm * 0.7) : 0;
+      const strayActive = Math.floor(strayItems.length * strayRatio);
+      for (let i = 0; i < strayItems.length; i++) {
+        if (i >= strayActive) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = strayItems[i];
+          it.t = (it.t + dt * it.speed * (0.7 + pNorm)) % 1.0;
+          const dist = it.t * (state.glassClosed ? 2.2 : 3.6);
+          dummy.position.set(
+            GEO.MOUTH_X + it.dx * dist,
+            GEO.AXIS_Y + it.dy * dist,
+            it.dz * dist
+          );
+          dummy.scale.setScalar((1 - it.t) * (state.glassClosed ? 0.75 : 1.15));
+        }
+        dummy.updateMatrix();
+        S.strayRays.setMatrixAt(i, dummy.matrix);
+      }
+      S.strayRays.instanceMatrix.needsUpdate = true;
+
+      // 6) Luồng đối lưu không khí nóng uốn lượn bay lên từ miệng lò (biến mất hoàn toàn ở Chân không!)
+      const convItems = S.convParticles.userData.items;
+      const excessT = Math.max(0, state.T - state.T0);
+      const convStrength = state.vacuumMode ? 0 : Math.min(1, excessT / 380) * (state.glassClosed ? 0.45 : 1.0);
+      const convActive = Math.floor(convItems.length * convStrength);
+
+      for (let i = 0; i < convItems.length; i++) {
+        if (i >= convActive) {
+          dummy.scale.setScalar(0);
+        } else {
+          const it = convItems[i];
+          it.t = (it.t + dt * it.speed * (0.65 + convStrength * 0.85)) % 1.0;
+          const t = it.t;
+          // Khí nóng thoát ra từ miệng lò, vươn ngang tới ~16cm (2.56 đơn vị 3D) rồi cuộn xoáy bay lên
+          const reachX = it.driftX * (state.glassClosed ? 0.85 : 1.35) * Math.pow(t, 0.72);
+          const x = GEO.MOUTH_X + reachX + Math.sin(elapsed * 4 + it.phase) * 0.14;
+          const y = GEO.AXIS_Y - 0.15 + Math.pow(t, 1.15) * 2.95;
+          const z = it.driftZ * t + Math.cos(elapsed * 3.5 + it.phase) * 0.16;
+          dummy.position.set(x, y, z);
+          dummy.scale.setScalar(Math.sin(t * Math.PI) * (0.8 + convStrength * 0.9));
+        }
+        dummy.updateMatrix();
+        S.convParticles.setMatrixAt(i, dummy.matrix);
+      }
+      S.convParticles.instanceMatrix.needsUpdate = true;
+    }
+
+    function animateMicro(dt, elapsed) {
+      const phys = computePhysics(null, state.autoRun.active ? state.autoRun.phase : 'stable');
+      const pNorm = Math.min(1, Math.max(0, phys.P / 280));
+      const signalNorm = state.shutterClosed ? 0.0 : Math.min(1, Math.max(0, phys.U_out / 55));
+
+      // 1) Tấm hấp thụ đen & Mối nối nóng sáng dần theo bức xạ đi vào
+      const hotGlow = state.shutterClosed ? 0.05 : (0.15 + pNorm * 1.65);
+      Micro.absorberMat.emissiveIntensity = hotGlow * 0.45;
+      Micro.hotJunctionMats.forEach(mat => {
+        mat.emissiveIntensity = hotGlow;
+        mat.color.setHex(state.shutterClosed ? 0x64748b : 0xf97316);
+      });
+
+      // 2) Điểm tham chiếu (Cold Junctions):
+      // Ở Chân không: đồng đều mát lạnh (xanh lam). Ở Thực tế khi T cao: tích tụ nhiệt KHÔNG ĐỒNG ĐỀU!
+      const coolCol = new THREE.Color(0x38bdf8);
+      const warmCol = new THREE.Color(0xf97316);
+      Micro.refJunctionMats.forEach((mat, idx) => {
+        if (state.vacuumMode || phys.refHeatDrift < 0.005) {
+          mat.color.copy(coolCol);
+          mat.emissive.setHex(0x0284c7);
+          mat.emissiveIntensity = 0.45;
+        } else {
+          // Phân bố tích tụ nhiệt không đồng đều (các điểm gần tâm nóng hơn rìa)
+          const unevenWeight = [0.35, 0.72, 1.0, 0.92, 0.58, 0.28][idx % 6];
+          const warmFactor = Math.min(1, phys.refHeatDrift * 11.5 * unevenWeight);
+          mat.color.copy(coolCol).lerp(warmCol, warmFactor);
+          mat.emissive.copy(coolCol).lerp(warmCol, warmFactor);
+          mat.emissiveIntensity = 0.45 + warmFactor * 1.1;
+        }
+      });
+
+      // 3) Hạt photon IR đi qua phễu đập vào tấm hấp thụ đen
+      Micro.irParticles.forEach(p => {
+        if (state.shutterClosed || phys.P <= 0.5) {
+          p.visible = false;
+          return;
+        }
+        p.visible = true;
+        p.userData.t = (p.userData.t + dt * (0.45 + pNorm * 0.95)) % 1.0;
+        const t = p.userData.t;
+        p.position.set(
+          THREE.MathUtils.lerp(-5.6, -1.62, t),
+          THREE.MathUtils.lerp(p.userData.yStart, p.userData.yEnd, t),
+          p.userData.zOff * (1 - 0.35 * t)
+        );
+        p.scale.setScalar(0.65 + pNorm * 0.65);
+      });
+
+      // 4) Dòng hạt điện áp Seebeck chạy dọc chuỗi cặp nhiệt điện với tốc độ tỷ lệ U
+      Micro.electronParticles.forEach(e => {
+        if (signalNorm < 0.015) {
+          e.visible = false;
+          return;
+        }
+        e.visible = true;
+        e.userData.t = (e.userData.t + dt * (0.04 + signalNorm * 0.28)) % 1.0;
+        const pos = Micro.electronPath.getPointAt(e.userData.t);
+        e.position.copy(pos);
+        e.scale.setScalar(0.75 + 0.3 * Math.sin(elapsed * 6 + e.userData.t * 15));
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      updateAutoRun(dt);
+
+      if (state.activeTab === 'macro') {
+        animateMacro(dt, elapsed);
+      } else {
+        animateMicro(dt, elapsed);
+      }
+
+      if (camLerp.active) {
+        camera.position.lerp(camLerp.pos, 0.085);
+        controls.target.lerp(camLerp.target, 0.085);
+        if (camera.position.distanceTo(camLerp.pos) < 0.05 && controls.target.distanceTo(camLerp.target) < 0.05) {
+          camLerp.active = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+      updateProjectedLabels();
+    }
+
+    // =========================================================================
+    // 10. MODAL CÂU HỎI TƯƠNG TÁC TSA (CÂU 72 – 76, MẶC ĐỊNH ẨN ĐÁP ÁN)
+    // =========================================================================
+    const QUIZ_DATA = [
+      {
+        id: 'q72',
+        title: 'Câu 72',
+        question: 'Trong quy trình thí nghiệm khảo sát định luật Stefan-Boltzmann, bước cuối cùng người ta đặt một tấm bìa cứng tối màu chắn ngay trước nhiệt điện trụ nhằm mục đích gì?',
+        options: [
+          'A. Tăng nhiệt độ của khối trụ đồng bên trong lò điện.',
+          'B. Đo và loại trừ tín hiệu nhiễu nền (bức xạ nhiệt từ môi trường và sai số điểm 0 của hệ đo).',
+          'C. Tạo ra dòng đối lưu không khí làm mát phễu gom bức xạ.',
+          'D. Thay đổi hệ số phát xạ ε của nhiệt điện trụ về bằng 1.'
+        ],
+        correctIdx: 1,
+        explanation: 'Khi chắn hoàn toàn tia bức xạ hồng ngoại từ khối trụ đồng bằng tấm bìa cứng tối màu, giá trị điện áp còn lại trên Vôn kế chính là tín hiệu nhiễu nền U_nhiễu (từ bức xạ phòng và offset mạch đo). Trừ đi giá trị này giúp thu được điện áp thực do khối trụ phát ra.'
+      },
+      {
+        id: 'q73',
+        title: 'Câu 73',
+        question: 'Xét một vật phát bức xạ nhiệt trong điều kiện nhiệt độ môi trường T₀ rất nhỏ so với nhiệt độ T của vật (T₀ ≪ T). Nếu tăng nhiệt độ tuyệt đối T của vật lên 2 lần thì công suất bức xạ P và hằng số Stefan-Boltzmann σ thay đổi như thế nào?',
+        options: [
+          'A. P tăng 4 lần, σ không đổi.',
+          'B. P tăng 8 lần, σ tăng 2 lần.',
+          'C. P tăng 16 lần, σ không đổi (không phụ thuộc A, ε hay khoảng cách d).',
+          'D. P tăng 16 lần, σ giảm đi khi tăng khoảng cách đặt nhiệt điện trụ d.'
+        ],
+        correctIdx: 2,
+        explanation: 'Theo định luật Stefan-Boltzmann P = ε·A·σ·T⁴ (khi T₀ ≪ T), khi T tăng 2 lần thì P tăng 2⁴ = 16 lần. Hằng số σ = 5,67 × 10⁻⁸ W·m⁻²·K⁻⁴ là hằng số vật lý phổ dụng, hoàn toàn không phụ thuộc diện tích A, độ phát xạ ε hay khoảng cách d.'
+      },
+      {
+        id: 'q74',
+        title: 'Câu 74',
+        question: 'Phát biểu nào sau đây là ĐÚNG về cân bằng bức xạ nhiệt và các nguồn gây sai số trong thí nghiệm?',
+        options: [
+          'A. Khi T = T₀, khối trụ đồng ngừng hoàn toàn việc phát ra bức xạ điện từ.',
+          'B. Đặt nhiệt điện trụ càng sát miệng lò (d rất nhỏ) và tháo cửa kính bảo vệ thì phép đo càng chính xác.',
+          'C. Khi T = T₀, công suất bức xạ ròng P = 0 do vật phát và hấp thụ bức xạ cân bằng; nếu đưa nhiệt điện trụ quá sát lò trong không khí sẽ gây sai số lớn do dòng đối lưu khí nóng.',
+          'D. Việc tháo cửa kính bảo vệ giúp giảm hoàn toàn tổn thất nhiệt ra môi trường xung quanh.'
+        ],
+        correctIdx: 2,
+        explanation: 'Ở mọi nhiệt độ T > 0 K vật đều phát bức xạ; tại T = T₀ tốc độ phát bằng tốc độ hấp thụ nên P_ròng = 0. Nếu đặt cảm biến quá sát lò (d < 16 cm) hoặc tháo cửa kính, dòng đối lưu không khí nóng bốc từ lò tạt vào phễu làm nóng mối nối và gây sai số lớn.'
+      },
+      {
+        id: 'q75',
+        title: 'Câu 75',
+        question: 'Nếu toàn bộ hệ thí nghiệm được đặt trong môi trường chân không lý tưởng (loại bỏ hoàn toàn đối lưu, giữ ổn định nhiệt độ điểm tham chiếu và hiệu chỉnh nhiễu nền), đồ thị Hình 3 biểu diễn điện áp đầu ra U theo (T⁴ − T₀⁴) có dạng như thế nào?',
+        options: [
+          'A. Một đường thẳng đi qua gốc tọa độ (0, 0) với hệ số góc không đổi (U↑ và U↓ trùng nhau).',
+          'B. Một đường cong parabol hướng lên trên và không đi qua gốc tọa độ.',
+          'C. Một đường nằm ngang song song với trục hoành.',
+          'D. Hai đường cong tách rời nhau hoàn toàn vì không có không khí truyền bức xạ nhiệt.'
+        ],
+        correctIdx: 0,
+        explanation: 'Bức xạ điện từ truyền tốt trong chân không! Khi loại bỏ đối lưu không khí và sự tích tụ nhiệt không đồng đều ở các điểm tham chiếu, U ∝ P = ε·A·σ·(T⁴ − T₀⁴) là hàm bậc nhất thuần nhất theo (T⁴ − T₀⁴) → đường thẳng tắp qua gốc tọa độ (0, 0).'
+      },
+      {
+        id: 'q76',
+        title: 'Câu 76',
+        question: 'Một khối trụ đồng có diện tích bề mặt A = 0,02 m², độ phát xạ ε = 0,9 đang ở nhiệt độ T = 500 K trong môi trường có nhiệt độ T₀ = 300 K. Cho σ = 5,67 × 10⁻⁸ W·m⁻²·K⁻⁴. Công suất bức xạ ròng P của khối trụ gần nhất với giá trị nào?',
+        options: [
+          'A. 27,8 W',
+          'B. 55,5 W',
+          'C. 63,8 W',
+          'D. 111,0 W'
+        ],
+        correctIdx: 1,
+        explanation: 'Áp dụng P = ε · A · σ · (T⁴ − T₀⁴) = 0,9 × 0,02 × 5,67×10⁻⁸ × (500⁴ − 300⁴) = 1,0206×10⁻⁹ × (6,25×10¹⁰ − 0,81×10¹⁰) = 1,0206×10⁻⁹ × 5,44×10¹⁰ ≈ 55,52 W ≈ 55,5 W.'
+      }
+    ];
+
+    function renderQuizModal() {
+      const container = document.getElementById('quiz-questions-container');
+      container.innerHTML = '';
+
+      QUIZ_DATA.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl bg-slate-900/85 border border-slate-700/70 space-y-2.5';
+
+        const header = document.createElement('div');
+        header.className = 'text-xs sm:text-sm font-bold text-amber-200';
+        header.innerHTML = `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 mr-1.5">${item.title}</span><span class="text-slate-100 font-semibold">${item.question}</span>`;
+        card.appendChild(header);
+
+        const optsWrap = document.createElement('div');
+        optsWrap.className = 'grid grid-cols-1 gap-1.5';
+
+        const feedbackEl = document.createElement('div');
+        feedbackEl.className = 'hidden text-xs p-2.5 rounded-lg leading-relaxed';
+
+        item.options.forEach((optText, idx) => {
+          const btn = document.createElement('button');
+          btn.className = 'text-left px-3 py-2 rounded-lg text-xs text-slate-200 bg-slate-800/85 hover:bg-slate-700/90 border border-slate-700 transition';
+          btn.textContent = optText;
+          btn.addEventListener('click', () => {
+            optsWrap.querySelectorAll('button').forEach(b => {
+              b.className = 'text-left px-3 py-2 rounded-lg text-xs text-slate-300 bg-slate-800/70 border border-slate-700/60 transition';
+            });
+            if (idx === item.correctIdx) {
+              btn.className = 'text-left px-3 py-2 rounded-lg text-xs font-bold text-emerald-100 bg-emerald-600/35 border border-emerald-400/70 transition';
+              feedbackEl.className = 'text-xs p-2.5 rounded-lg leading-relaxed bg-emerald-950/70 border border-emerald-500/50 text-emerald-100';
+              feedbackEl.innerHTML = `<b>✓ Chính xác!</b> ${item.explanation}`;
+            } else {
+              btn.className = 'text-left px-3 py-2 rounded-lg text-xs font-bold text-rose-100 bg-rose-600/35 border border-rose-400/70 transition';
+              feedbackEl.className = 'text-xs p-2.5 rounded-lg leading-relaxed bg-rose-950/70 border border-rose-500/50 text-rose-100';
+              feedbackEl.innerHTML = `<b>✗ Chưa chính xác.</b> Hãy thử kiểm chứng bằng nút kịch bản <b>${item.title}</b> trên mô hình 3D hoặc bấm "Hiện gợi ý / Đáp án chi tiết" bên dưới!`;
+            }
+          });
+          optsWrap.appendChild(btn);
+        });
+        card.appendChild(optsWrap);
+
+        // Nút ẩn/hiện đáp án chi tiết (mặc định ẩn để người học tự tư duy)
+        const revealBtn = document.createElement('button');
+        revealBtn.className = 'text-[11px] font-semibold text-sky-300 hover:text-sky-200 underline underline-offset-2';
+        revealBtn.textContent = 'Hiện gợi ý / Đáp án chi tiết';
+        const ansBox = document.createElement('div');
+        ansBox.className = 'hidden text-xs p-2.5 rounded-lg bg-sky-950/60 border border-sky-400/40 text-sky-100 leading-relaxed';
+        ansBox.innerHTML = `<b>Đáp án đúng: ${item.options[item.correctIdx]}</b><br/>${item.explanation}`;
+
+        revealBtn.addEventListener('click', () => {
+          const isHidden = ansBox.classList.contains('hidden');
+          ansBox.classList.toggle('hidden');
+          revealBtn.textContent = isHidden ? 'Ẩn gợi ý / Đáp án' : 'Hiện gợi ý / Đáp án chi tiết';
+        });
+
+        card.appendChild(feedbackEl);
+        card.appendChild(revealBtn);
+        card.appendChild(ansBox);
+        container.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 11. SỰ KIỆN TƯƠNG TÁC NGƯỜI DÙNG (SLIDERS, KỊCH BẢN, RAYCASTING 3D)
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const txt = document.getElementById('toast-text');
+      txt.textContent = msg;
+      box.style.opacity = '1';
+      box.style.transform = 'translate(-50%, 0)';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.style.opacity = '0';
+        box.style.transform = 'translate(-50%, -8px)';
+      }, 3400);
+    }
+
+    function moveCamera(pos, target) {
+      camLerp.pos.copy(pos);
+      camLerp.target.copy(target);
+      camLerp.active = true;
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      macroRoot.visible = (tab === 'macro');
+      microRoot.visible = (tab === 'micro');
+
+      const t1 = document.getElementById('tab-macro');
+      const t2 = document.getElementById('tab-micro');
+      t1.className = tab === 'macro'
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-orange-500/30 text-orange-100 border border-orange-400/55 transition'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent transition';
+      t2.className = tab === 'micro'
+        ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/30 text-emerald-100 border border-emerald-400/55 transition'
+        : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 border border-transparent transition';
+
+      if (tab === 'macro') {
+        moveCamera(new THREE.Vector3(1.2, 6.2, 12.6), new THREE.Vector3(-0.2, 1.85, 0.2));
+      } else {
+        moveCamera(new THREE.Vector3(0.4, 2.0, 9.8), new THREE.Vector3(0.2, 0.0, 0.0));
+        showToast('Chế độ Cắt lớp Nhiệt điện trụ (Seebeck): Quan sát mối nối nóng, điểm tham chiếu & dòng điện!');
+      }
+    }
+
+    function startAutoSweep() {
+      if (state.autoRun.active) {
+        state.autoRun.active = false;
+        state.autoRun.phase = 'idle';
+        document.getElementById('auto-run-text').textContent = '▶ Chạy U↑ → U↓';
+        showToast('Đã tạm dừng chu trình quét tự động.');
+        return;
+      }
+      state.shutterClosed = false;
+      state.furnaceOn = true;
+      state.T = 300;
+      state.plotUp = [];
+      state.plotDown = [];
+      state.autoRun.active = true;
+      state.autoRun.phase = 'heating';
+      state.autoRun.lastPlotT = 270;
+      document.getElementById('auto-run-text').textContent = '⏹ Dừng quét';
+      syncAllUIAndMaterials();
+      showToast('Bắt đầu chu trình Gia nhiệt (300 K → 800 K) rồi Làm nguội (800 K → 300 K)...');
+    }
+
+    function bindEvents() {
+      // Tab 1 / Tab 2
+      document.getElementById('tab-macro').addEventListener('click', () => switchTab('macro'));
+      document.getElementById('tab-micro').addEventListener('click', () => switchTab('micro'));
+
+      // Nút Header
+      document.getElementById('btn-toggle-labels').addEventListener('click', e => {
+        state.showLabels = !state.showLabels;
+        e.currentTarget.textContent = state.showLabels ? 'Nhãn 3D: Bật' : 'Nhãn 3D: Tắt';
+        e.currentTarget.className = state.showLabels
+          ? 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/45 hover:bg-emerald-500/30 transition'
+          : 'px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-400 border border-slate-600/50 hover:bg-slate-700 transition';
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        if (state.activeTab === 'macro') {
+          moveCamera(new THREE.Vector3(1.2, 6.2, 12.6), new THREE.Vector3(-0.2, 1.85, 0.2));
+        } else {
+          moveCamera(new THREE.Vector3(0.4, 2.0, 9.8), new THREE.Vector3(0.2, 0.0, 0.0));
+        }
+      });
+
+      // Modal Đề bài & Câu hỏi 72-76
+      const modal = document.getElementById('quiz-modal');
+      document.getElementById('btn-open-modal').addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      });
+      document.getElementById('btn-close-modal').addEventListener('click', () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      });
+      modal.addEventListener('click', e => {
+        if (e.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+
+      // Công tắc chính
+      document.getElementById('btn-furnace-power').addEventListener('click', () => {
+        state.furnaceOn = !state.furnaceOn;
+        if (!state.furnaceOn && state.autoRun.active) {
+          state.autoRun.active = false;
+          document.getElementById('auto-run-text').textContent = '▶ Chạy U↑ → U↓';
+        }
+        syncAllUIAndMaterials();
+        showToast(state.furnaceOn ? 'Đã BẬT nguồn gia nhiệt lò điện.' : 'Đã TẮT nguồn gia nhiệt lò điện.');
+      });
+
+      document.getElementById('btn-auto-run').addEventListener('click', startAutoSweep);
+
+      document.getElementById('btn-shutter').addEventListener('click', () => {
+        state.shutterClosed = !state.shutterClosed;
+        syncAllUIAndMaterials();
+        showToast(state.shutterClosed
+          ? 'Đã hạ Tấm bìa cứng tối màu chắn kín tia IR — Chỉ còn điện áp nhiễu nền!'
+          : 'Đã mở Tấm bìa cứng tối màu — Tia hồng ngoại chiếu vào nhiệt điện trụ.');
+      });
+
+      document.getElementById('btn-glass').addEventListener('click', () => {
+        state.glassClosed = !state.glassClosed;
+        syncAllUIAndMaterials();
+        showToast(state.glassClosed
+          ? 'Đã đóng Cửa kính bảo vệ lò.'
+          : 'Đã tháo Cửa kính bảo vệ lò — Tăng luồng đối lưu khí nóng & tổn thất bức xạ!');
+      });
+
+      document.getElementById('btn-vacuum').addEventListener('click', () => {
+        state.vacuumMode = !state.vacuumMode;
+        state.plotUp = [];
+        state.plotDown = [];
+        syncAllUIAndMaterials();
+        showToast(state.vacuumMode
+          ? 'Bật Lồng kính Chân không lý tưởng (0 Pa) — Loại bỏ hoàn toàn đối lưu không khí!'
+          : 'Chuyển về chế độ Thực tế trong không khí (có đối lưu, nhiễu nền & tích tụ nhiệt).');
+      });
+
+      document.getElementById('btn-cutaway').addEventListener('click', () => {
+        state.furnaceCutaway = !state.furnaceCutaway;
+        syncAllUIAndMaterials();
+      });
+
+      document.getElementById('btn-clear-graph').addEventListener('click', () => {
+        state.plotUp = [];
+        state.plotDown = [];
+        syncAllUIAndMaterials();
+      });
+
+      // 5 Thanh trượt
+      const stopAuto = () => {
+        if (state.autoRun.active) {
+          state.autoRun.active = false;
+          document.getElementById('auto-run-text').textContent = '▶ Chạy U↑ → U↓';
+        }
+      };
+
+      document.getElementById('slider-T').addEventListener('input', e => {
+        stopAuto();
+        state.T = parseFloat(e.target.value);
+        syncAllUIAndMaterials();
+      });
+
+      document.getElementById('slider-T0').addEventListener('input', e => {
+        stopAuto();
+        state.T0 = parseFloat(e.target.value);
+        syncAllUIAndMaterials();
+      });
+
+      document.getElementById('slider-eps').addEventListener('input', e => {
+        state.eps = parseFloat(e.target.value);
+        syncAllUIAndMaterials();
+      });
+
+      document.getElementById('slider-A').addEventListener('input', e => {
+        state.A = parseFloat(e.target.value);
+        syncAllUIAndMaterials();
+      });
+
+      document.getElementById('slider-d').addEventListener('input', e => {
+        state.d = parseInt(e.target.value, 10);
+        syncAllUIAndMaterials();
+      });
+
+      // --- 5 NÚT KỊCH BẢN GIẢI NHANH NGỮ LIỆU 03 (CÂU 72 – 76) ---
+      document.getElementById('preset-q72').addEventListener('click', () => {
+        stopAuto();
+        document.getElementById('q73-compare-box').classList.add('hidden');
+        if (state.activeTab !== 'macro') switchTab('macro');
+        state.vacuumMode = false;
+        state.glassClosed = true;
+        state.furnaceOn = true;
+        state.T = 600;
+        state.T0 = 300;
+        state.d = 25;
+        state.shutterClosed = true;
+        syncAllUIAndMaterials();
+        moveCamera(new THREE.Vector3(1.8, 3.6, 7.6), new THREE.Vector3(getThermopileX() - 0.6, 2.1, 0));
+        showToast('Câu 72: Đã hạ Tấm bìa cứng tối màu ở T = 600 K → Vôn kế chỉ còn U_nhiễu = 0,12 mV!');
+      });
+
+      document.getElementById('preset-q73').addEventListener('click', () => {
+        stopAuto();
+        state.shutterClosed = false;
+        state.vacuumMode = true;
+        state.furnaceOn = true;
+        state.T = 700;
+        state.T0 = 250;
+        state.d = 25;
+        document.getElementById('q73-compare-box').classList.remove('hidden');
+        syncAllUIAndMaterials();
+        showToast('Câu 73: Khi T tăng 2 lần (với T₀ ≪ T), P tăng 2⁴ = 16 lần; σ không đổi khi đổi d!');
+      });
+
+      document.getElementById('btn-q73-1t').addEventListener('click', () => {
+        state.T = 350;
+        syncAllUIAndMaterials();
+        showToast('Trạng thái T₁ = 350 K — Bấm nút 2T₁ = 700 K để thấy công suất bức xạ tăng vọt 16 lần!');
+      });
+
+      document.getElementById('btn-q73-2t').addEventListener('click', () => {
+        state.T = 700;
+        syncAllUIAndMaterials();
+        showToast('Trạng thái 2T₁ = 700 K: Công suất bức xạ tỷ lệ T⁴ tăng gấp 16 lần so với 350 K!');
+      });
+
+      document.getElementById('preset-q74').addEventListener('click', () => {
+        stopAuto();
+        document.getElementById('q73-compare-box').classList.add('hidden');
+        if (state.activeTab !== 'macro') switchTab('macro');
+        state.shutterClosed = false;
+        state.vacuumMode = false;
+
+        if (state.q74Toggle === 0) {
+          // (a) Cân bằng nhiệt T = T0 = 300 K
+          state.T = 300;
+          state.T0 = 300;
+          state.d = 25;
+          state.glassClosed = true;
+          document.getElementById('q74-sub-badge').textContent = '74a: T=T₀';
+          moveCamera(new THREE.Vector3(0.5, 5.2, 11.2), new THREE.Vector3(-0.5, 2.0, 0));
+          showToast('Câu 74a: Cân bằng nhiệt T = T₀ = 300 K → P = 0,00 W (bấm lần nữa xem 74b Đối lưu!)');
+        } else {
+          // (b) Đẩy nhiệt điện trụ sát lò d = 10 cm, T = 700 K, mở cửa kính
+          state.T = 700;
+          state.T0 = 300;
+          state.d = 10;
+          state.glassClosed = false;
+          state.furnaceOn = true;
+          document.getElementById('q74-sub-badge').textContent = '74b: Đối lưu';
+          moveCamera(new THREE.Vector3(-1.4, 4.1, 7.6), new THREE.Vector3(-2.1, 2.3, 0));
+          showToast('Câu 74b: Đẩy sát lò d = 10 cm & tháo cửa kính ở 700 K → Đối lưu khí nóng tạt vào phễu!');
+        }
+        state.q74Toggle = 1 - state.q74Toggle;
+        syncAllUIAndMaterials();
+      });
+
+      document.getElementById('preset-q75').addEventListener('click', () => {
+        document.getElementById('q73-compare-box').classList.add('hidden');
+        if (state.activeTab !== 'macro') switchTab('macro');
+        state.vacuumMode = true;
+        state.glassClosed = true;
+        state.shutterClosed = false;
+        state.d = 25;
+        state.T0 = 300;
+        moveCamera(new THREE.Vector3(1.5, 6.6, 13.4), new THREE.Vector3(0.0, 1.9, 0));
+        state.autoRun.active = false;
+        startAutoSweep();
+      });
+
+      document.getElementById('preset-q76').addEventListener('click', () => {
+        stopAuto();
+        document.getElementById('q73-compare-box').classList.add('hidden');
+        state.shutterClosed = false;
+        state.glassClosed = true;
+        state.furnaceOn = true;
+        state.A = 0.020;
+        state.eps = 0.90;
+        state.T = 500;
+        state.T0 = 300;
+        state.d = 25;
+        syncAllUIAndMaterials();
+        showToast('Câu 76: A = 0,02 m², ε = 0,9, T = 500 K, T₀ = 300 K ⇒ P = 55,52 W ≈ 55,5 W!');
+      });
+
+      // Thu gọn bảng trái & phải
+      document.getElementById('btn-collapse-left').addEventListener('click', () => {
+        state.leftCollapsed = !state.leftCollapsed;
+        document.getElementById('left-panel').classList.toggle('hidden', state.leftCollapsed);
+        document.getElementById('left-collapse-icon').textContent = state.leftCollapsed ? '❯' : '❮';
+        document.getElementById('left-collapse-text').textContent = state.leftCollapsed ? 'Mở điều khiển' : 'Thu gọn điều khiển';
+      });
+
+      document.getElementById('btn-collapse-right').addEventListener('click', () => {
+        state.rightCollapsed = !state.rightCollapsed;
+        document.getElementById('right-panel').classList.toggle('hidden', state.rightCollapsed);
+        document.getElementById('right-collapse-icon').textContent = state.rightCollapsed ? '❮' : '❯';
+        document.getElementById('right-collapse-text').textContent = state.rightCollapsed ? 'Mở HUD & Đồ thị' : 'Thu gọn HUD & Đồ thị';
+        if (!state.rightCollapsed) syncAllUIAndMaterials();
+      });
+
+      // Click trực tiếp trong không gian 3D (Bộ điều khiển -> Bật/Tắt lò; Tấm bìa cứng -> Đóng/Mở chắn IR)
+      const domEl = renderer.domElement;
+      let downPt = { x: 0, y: 0 };
+      domEl.addEventListener('pointerdown', e => { downPt = { x: e.clientX, y: e.clientY }; });
+
+      domEl.addEventListener('pointerup', e => {
+        if (state.activeTab !== 'macro') return;
+        if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 6) return;
+
+        const rect = domEl.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects([S.controllerGroup, S.shutterHitMesh], true);
+        if (hits.length > 0) {
+          const tag = hits[0].object.userData.interactive;
+          if (tag === 'controller') {
+            document.getElementById('btn-furnace-power').click();
+          } else if (tag === 'shutter') {
+            document.getElementById('btn-shutter').click();
+          }
+        }
+      });
+
+      domEl.addEventListener('pointermove', e => {
+        if (state.activeTab !== 'macro') { domEl.style.cursor = 'grab'; return; }
+        const rect = domEl.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects([S.controllerGroup, S.shutterHitMesh], true);
+        domEl.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      });
+
+      // Co giãn cửa sổ
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        syncAllUIAndMaterials();
+      });
+
+      if (window.innerWidth < 760) {
+        document.getElementById('btn-collapse-left').click();
+        document.getElementById('btn-collapse-right').click();
+      }
+    }
+
+    // Khởi chạy sau khi DOM & tài nguyên sẵn sàng
+    window.addEventListener('load', () => {
+      try {
+        initThree();
+        buildMacroScene();
+        buildMicroThermopileScene();
+        renderQuizModal();
+        bindEvents();
+        syncAllUIAndMaterials();
+        animate();
+      } catch (err) {
+        console.error('Lỗi khởi tạo mô phỏng 3D Stefan-Boltzmann:', err);
+        const errBox = document.getElementById('webgl-error');
+        const errMsg = document.getElementById('webgl-error-msg');
+        if (errBox && errMsg) {
+          errMsg.textContent = 'Chi tiết lỗi: ' + (err.message || err);
+          errBox.classList.remove('hidden');
+          errBox.classList.add('flex');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
