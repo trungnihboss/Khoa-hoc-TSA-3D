@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Bể nước và bóng phao · Phòng mô phỏng TSA</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#eaf4ff;background:#091320;--line:#294053;--panel:#101e2d;--water:#55dded;--light:#ffc875;--muted:#a8bdcf}
+*{box-sizing:border-box} body{margin:0} main{width:min(1360px,100% - 40px);margin:auto;padding:34px 0 50px}
+h1,h2,p{margin:0} h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.06;letter-spacing:-.05em}
+h2{font-size:1.12rem;letter-spacing:-.02em} p{color:var(--muted)} header>p{margin-top:12px;max-width:64ch}
+button,input,select{font:inherit} button,select{color:inherit;border:1px solid var(--line);border-radius:9px;background:#152638;padding:7px 12px;cursor:pointer}
+button:hover, select:hover{border-color:var(--water)} button[aria-pressed=true]{background:#204252;border-color:var(--water)}
+.primary{color:#06202a;background:var(--water);border-color:var(--water);font-weight:750;min-width:106px}
+:focus-visible{outline:2px solid var(--light);outline-offset:3px} input[type=range]{width:100%;accent-color:var(--water);cursor:pointer}
+.workbench{display:grid;grid-template-columns:minmax(0,2fr) minmax(286px,1fr);gap:16px;margin-top:26px;align-items:start}
+.card{border:1px solid var(--line);border-radius:16px;background:var(--panel);min-width:0}.card-body{padding:17px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.toggle,.transport,.legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.scene{position:relative;background:radial-gradient(ellipse at 50% 68%,#132f43,#091420 70%);border-block:1px solid var(--line)}
+svg{display:block;width:100%;height:auto;overflow:hidden} svg text{font:600 15px system-ui,sans-serif;fill:#d8ebf8;paint-order:stroke;stroke:#091420;stroke-width:3px;stroke-linejoin:round}
+svg .small{font-size:13px} .legend{font-size:.85rem;color:var(--muted);gap:15px;margin-top:10px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.form{display:grid;gap:11px;margin-top:14px}.form label,.time label{display:grid;gap:3px}
+.label-line{display:flex;justify-content:space-between;gap:8px}.label-line output{color:var(--water);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.form select{width:100%}.muted,.note{font-size:.88rem}.note{margin-top:9px}
+.compare{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.88rem}.compare input{accent-color:var(--water)}
+.time{display:grid;gap:10px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.metric{background:#0b1826;border:1px solid var(--line);border-radius:11px;padding:9px 10px}
+.metric span{display:block;font-size:.8rem;color:var(--muted)}.metric output{font-size:clamp(.95rem,1.8vw,1.3rem);overflow-wrap:anywhere;font-weight:750;font-variant-numeric:tabular-nums}
+.detail{margin-top:16px;display:grid;gap:16px}.formula{color:#e9f7ff;overflow-wrap:anywhere;font-weight:650;margin:8px 0}
+.chart-head{margin-bottom:4px}.chart-head p{font-size:.88rem}.question{padding-top:11px;color:#cfe2ed}
+details{margin-top:14px;color:var(--muted)} summary{cursor:pointer;color:#eaf4ff;font-weight:650} details p{margin-top:8px}
+.notice{color:#ffd88c}.axis{stroke:#668398;stroke-width:1}.ghost{stroke-dasharray:5 5}
+@media(max-width:850px){.workbench{grid-template-columns:1fr} main{width:calc(100% - 24px);padding-top:24px}}
+@media(max-width:440px){.metrics{grid-template-columns:1fr 1fr}.card-body{padding:12px}button,select{padding:6px 9px}svg text{font-size:18px}svg .small{font-size:16px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a href="../" style="color:#55dded;display:inline-block;margin-bottom:13px">Danh mục mô phỏng</a>
+  <h1>Bể nước và bóng phao</h1>
+  <p>Nguồn sáng đứng yên dưới đáy. Bơm nước để nâng phao, rồi quan sát vùng bóng trên trần thay đổi thế nào.</p>
+</header>
+<div class="workbench">
+  <div>
+    <section class="card" aria-labelledby="scene-title">
+      <div class="card-body bar">
+        <h2 id="scene-title">Bể nước đang vận hành</h2>
+        <div class="toggle" aria-label="Góc nhìn">
+          <button type="button" id="perspective" aria-pressed="true">Phối cảnh 3D</button>
+          <button type="button" id="section" aria-pressed="false">Mặt cắt qua trục</button>
+        </div>
+      </div>
+      <div class="scene"><svg id="scene" viewBox="0 0 760 440" role="img" aria-label="Nguồn sáng dưới đáy, phao trên mặt nước và bóng trên trần"></svg></div>
+      <div class="card-body time">
+        <div class="transport">
+          <button type="button" class="primary" id="play">Chạy bơm</button>
+          <button type="button" id="reset">Đặt lại</button>
+          <label><span class="muted">Tốc độ phát</span><select id="speed"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+          <label class="compare"><input id="compare" type="checkbox"> So với bóng lúc h = 2 m</label>
+        </div>
+        <label><span class="label-line">Thời gian từ mốc h = 2 m <output id="time-value"></output></span><input id="time" type="range" value="0" step=".001" min="0" max="5"></label>
+        <p class="muted">Thời gian âm là trước mốc h = 2 m. Khi phát 1×, mỗi giây tương ứng một phút mô phỏng.</p>
+        <div class="legend">
+          <span><i class="dot" style="background:#55dded"></i>Mặt nước</span>
+          <span><i class="dot" style="background:#ffc875"></i>Tia tới mép phao</span>
+          <span><i class="dot" style="background:#718295"></i>Bóng trên trần</span>
+        </div>
+      </div>
+    </section>
+    <section class="card card-body detail" aria-labelledby="chart-title">
+      <div class="chart-head">
+        <h2 id="chart-title">Diện tích bóng theo thời gian</h2>
+        <p id="chart-help">Đường tiếp tuyến màu vàng biểu diễn tốc độ thay đổi tại thời điểm đang xem.</p>
+      </div>
+      <svg id="chart" viewBox="0 0 760 242" role="img" aria-label="Diện tích bóng theo thời gian và tiếp tuyến tại thời điểm hiện tại"></svg>
+    </section>
+  </div>
+  <aside>
+    <section class="card card-body" aria-labelledby="controls-title">
+      <h2 id="controls-title">Điều kiện thí nghiệm</h2>
+      <div class="form">
+        <label><span class="label-line">Mực nước h <output id="h-out"></output></span><input id="h" type="range" min="1" max="9.9" step=".001" value="2"></label>
+        <label><span class="label-line">Bán kính bể R <output id="R-out"></output></span><input id="R" type="range" min="3" max="9" step=".25" value="6"></label>
+        <label><span class="label-line">Bán kính phao r <output id="r-out"></output></span><input id="r" type="range" min=".5" max="5.95" step=".05" value="2"></label>
+        <label><span class="label-line">Lưu lượng Q/π <output id="q-out"></output></span><input id="q" type="range" min="0" max="36" step=".5" value="18"></label>
+        <label><span class="label-line">Độ cao trần Z <output id="Z-out"></output></span><input id="Z" type="range" min="6" max="14" step=".25" value="10"></label>
+        <label>Đường truyền ánh sáng<select id="mode"><option value="straight">Tia thẳng · mô hình hình học</option><option value="refract">Khúc xạ · nước sang không khí</option></select></label>
+      </div>
+      <p class="note notice" id="status" role="status"></p>
+      <p class="question">Thử dự đoán: tăng gấp đôi lưu lượng và giữ nguyên h. Bóng lúc này có đổi kích thước hay chỉ đổi tốc độ co?</p>
+    </section>
+    <section class="card card-body detail" aria-labelledby="numbers-title">
+      <div>
+        <h2 id="numbers-title">Từ hiện tượng đến công thức</h2>
+        <div class="metrics">
+          <div class="metric"><span>h′ · m/phút</span><output id="rise"></output></div>
+          <div class="metric"><span>Bán kính bóng · m</span><output id="radius"></output></div>
+          <div class="metric"><span>A/π · m²</span><output id="area"></output></div>
+          <div class="metric"><span>Độ co/π · m²/phút</span><output id="loss"></output></div>
+        </div>
+        <div id="formula"></div>
+        <details>
+          <summary>Giải thích kết quả tại mốc h = 2 m</summary>
+          <p>Thể tích tăng Q mỗi phút. Vì tiết diện bể là πR², mực nước tăng h′ = Q/(πR²) = 0,5 m/phút.</p>
+          <p>Tia qua mép phao cho hai tam giác đồng dạng. Với b là bán kính bóng, b/Z = r/h. Khi h = 2 m, b = 10 m và A = 100π m².</p>
+          <p>Đạo hàm A = πr²Z²/h² cho A′ = −50π m²/phút. Dấu âm cho biết bóng co lại; độ co là 50π m²/phút. Giá trị độ co sau khi chia π là <strong>50</strong>.</p>
+        </details>
+        <details>
+          <summary>Nguồn và giới hạn của mô hình</summary>
+          <p>Mô hình minh họa dùng hình học tia và bảo toàn thể tích. Mặt nước phẳng, phao mỏng và luôn đồng trục, nguồn sáng điểm. Bỏ qua độ chìm, sóng, tán xạ, hấp thụ và phần che của thành bể hoặc tường phòng. Trần được coi đủ rộng. Thành bể vẽ xuyên sáng để thấy các tia; độ cao thành bể chỉ để minh họa.</p>
+          <p>Chế độ khúc xạ dùng chiết suất nước tương đối 4/3 và định luật Snell tại mặt phẳng nước–không khí. Nếu tia qua mép không truyền lên trần, không có ranh giới bóng hữu hạn trong mô hình này. Ở mép bể có thể có thêm hiệu ứng mà mô hình không xét. Chế độ này chỉ dùng để so sánh, còn ví dụ mặc định dùng tia thẳng.</p>
+          <p>Tham khảo cho chế độ khúc xạ: OpenStax, <cite>Physics 16.2 — Refraction</cite>.</p>
+        </details>
+      </div>
+    </section>
+  </aside>
+</div>
+</main>
+<script>
+"use strict";
+const H0 = 2;
+const N = 4 / 3;
+const defaults = {h: H0, R: 6, r: 2, q: 18, Z: 10, mode: "straight"};
+function measure({h, R, r, q, Z, mode}) {
+  const rise = q / (R * R);
+  if (mode === "straight") {
+    const radius = r * Z / h;
+    return {rise, radius, area: radius ** 2, loss: 2 * radius ** 2 * rise / h};
+  }
+  const critical = (N ** 2 - 1) * r ** 2;
+  const discriminant = h ** 2 - critical;
+  if (discriminant <= 0) return {rise, radius: null, area: null, loss: null};
+  const slope = N * r / Math.sqrt(discriminant);
+  const radius = r + (Z - h) * slope;
+  const change = -slope - (Z - h) * N * r * h / discriminant ** 1.5;
+  return {rise, radius, area: radius ** 2, loss: -2 * radius * change * rise};
+}
+const $ = id => document.getElementById(id);
+const formats = Array.from({length:4},(_,maximumFractionDigits)=>
+  new Intl.NumberFormat("vi-VN",{maximumFractionDigits}));
+const fmt = (number, digits = 2) => number === null ? "—" :
+  formats[digits].format(Math.abs(number) < 1e-10 ? 0 : number);
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(x, hi));
+const state = {...defaults, view: "perspective", playing: false, compare: false};
+const PHYS_FIELDS = ["h", "R", "r", "q", "Z"];
+const line = (a, b, stroke, extra = "") =>
+  `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${stroke}" ${extra}/>`;
+const label = (point, copy, extra = "") => `<text x="${point[0]}" y="${point[1]}" ${extra}>${copy}</text>`;
+const circle = (point, r, fill, extra = "") =>
+  `<circle cx="${point[0]}" cy="${point[1]}" r="${r}" fill="${fill}" ${extra}/>`;
+const points = list => list.map(p => p.map(n => n.toFixed(2)).join(",")).join(" ");
+const polygon = (vertices, fill, stroke = "none", extra = "") =>
+  `<polygon points="${points(vertices)}" fill="${fill}" stroke="${stroke}" ${extra}/>`;
+const PUMP = "#55dded", RAY = "#ffc875";
+
+function renderScene(s, m, phase) {
+  const is3d = s.view === "perspective";
+  const cap = Math.max(2.8 * s.R, 20);
+  const visibleRadius = Math.min(m.radius ?? s.R * 1.4, cap);
+  const reference = s.compare ? measure({...s,h:H0}).radius : null;
+  const ceiling = Math.max(s.R * 1.18, 1.09 * Math.max(visibleRadius, Math.min(reference ?? 0,cap)));
+  const scale = Math.min(284 / ceiling, 290 / (s.Z + (is3d ? .44 * ceiling : 0)));
+  const centerX = 366, floorY = 378;
+  const project = (x, y, z) => [centerX + x * scale, floorY - z * scale + (is3d ? y * scale * .25 : 0)];
+  const ring = (radius,z,from=0,to=2*Math.PI) => Array.from({length:65},(_,i)=>{
+    const a = from+(to-from)*i/64;
+    return project(radius*Math.cos(a),radius*Math.sin(a),z);
+  });
+  const tankTop = Math.min(s.Z, Math.max(.75*s.Z, s.h + .22));
+  const ellipse = (r,z,fill,stroke,attributes="") => {
+    const [x,y] = project(0,0,z);
+    return `<ellipse cx="${x}" cy="${y}" rx="${r*scale}" ry="${r*scale*.25}" fill="${fill}" stroke="${stroke}" ${attributes}/>`;
+  };
+  let drawing = `<defs>
+    <linearGradient id="water-fill" x2="0%" y2="100%"><stop stop-color="#42d7ed" stop-opacity=".27"/><stop offset="1" stop-color="#267bb8" stop-opacity=".32"/></linearGradient>
+    <radialGradient id="shadow-fill"><stop stop-color="#091322"/><stop offset="1" stop-color="#263748"/></radialGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="4"/></filter>
+  </defs>`;
+  const top = project(0,0,s.Z), foot = project(0,0,0), surface = project(0,0,s.h);
+  const xL = project(-s.R,0,0)[0], xR = project(s.R,0,0)[0];
+  drawing += line(project(0,0,tankTop),foot,"#6a8397",'class="ghost" opacity=".5"');
+  if (is3d) {
+    drawing += ellipse(s.R,0,"#203345","#526d81");
+    drawing += polygon([...ring(s.R,s.h,0,Math.PI),...ring(s.R,0,Math.PI,0)],"url(#water-fill)");
+    drawing += ellipse(s.R,s.h,"#36bddc2c","#54d9eb");
+    drawing += ellipse(s.R,tankTop,"none","#7f9bb0",'opacity=".7"');
+    drawing += polygon([project(-ceiling,-ceiling,s.Z),project(ceiling,-ceiling,s.Z),project(ceiling,ceiling,s.Z),project(-ceiling,ceiling,s.Z)],m.radius===null?"#101b25":"#2c4656","#587789");
+    if (m.radius !== null) drawing += ellipse(visibleRadius,s.Z,"url(#shadow-fill)","#9faebd",'stroke-width="1.2"');
+    drawing += ellipse(s.r,s.h,"#ffd380","#fff0cb");
+  } else {
+    drawing += polygon([project(-s.R,0,s.h),project(s.R,0,s.h),project(s.R,0,0),project(-s.R,0,0)],"url(#water-fill)");
+    drawing += line(project(-s.R,0,s.h),project(s.R,0,s.h),PUMP,'stroke-width="2"');
+    drawing += line(project(-ceiling,0,s.Z),project(ceiling,0,s.Z),"#9eb0bd",'stroke-width="3"');
+    if (m.radius !== null) drawing += line(project(-visibleRadius,0,s.Z),project(visibleRadius,0,s.Z),"#283641",'stroke-width="10"');
+    drawing += line(project(-s.r,0,s.h),project(s.r,0,s.h),RAY,'stroke-width="7" stroke-linecap="round"');
+    drawing += line(top,foot,"#9cb2c3",'class="ghost"');
+    const ruler = (x,z,end,copy) => {
+      const a=project(x,0,z), b=project(x,0,end);
+      const cut=p=>line([p[0]-4,p[1]],[p[0]+4,p[1]],"#a0b5c3");
+      return line(a,b,"#a0b5c3")+cut(a)+cut(b)+label([a[0]+9,(a[1]+b[1])/2],copy,'class="small"');
+    };
+    drawing += ruler(-s.R*.64,0,s.h,"h");
+    drawing += ruler(ceiling*1.04,0,s.Z,"Z");
+  }
+  if (m.radius !== null && visibleRadius === m.radius) {
+    drawing += polygon([
+      project(-s.r,0,s.h), project(s.r,0,s.h),
+      project(visibleRadius,0,s.Z), project(-visibleRadius,0,s.Z),
+    ],"#182335","none",'opacity=".37"');
+  }
+  if(reference!==null){
+    const extent = Math.min(reference,cap);
+    if(is3d) drawing += ellipse(extent,s.Z,"none","#cee5ee",'stroke-dasharray="6 5" stroke-width="1.5"');
+    else for(const sign of [-1,1]){
+      const x = sign*extent;
+      drawing += line(project(x,0,s.Z+.2),project(x,0,s.Z-.45),"#cee5ee",'stroke-dasharray="4 3" stroke-width="2"');
+    }
+    drawing += label([top[0],top[1]-17],`Mốc h = 2 m · b = ${fmt(reference)} m`,'text-anchor="middle" class="small"');
+  }
+  for (const x of [xL,xR]) drawing += line([x,project(0,0,tankTop)[1]],[x,floorY],"#86a4bb",'opacity=".8"');
+  for (const direction of [-1,1]) {
+    const edge = project(direction*s.r,0,s.h);
+    drawing += line(foot,edge,RAY,'stroke-width="2"');
+    if (m.radius !== null) {
+      const endpoint = project(direction*visibleRadius,0,s.Z);
+      // When the full shadow is off-screen, truncate the upward ray at the frame edge.
+      const fraction = visibleRadius < m.radius ? (visibleRadius-s.r)/(m.radius-s.r) : 1;
+      const rayEnd = project(direction*visibleRadius,0,s.h+(s.Z-s.h)*fraction);
+      drawing += line(edge,rayEnd,RAY,'stroke-width="2" stroke-dasharray="6 4"');
+      if (fraction === 1) drawing += circle(endpoint,3,RAY);
+      if (s.playing) {
+        const k = ((phase + (direction < 0 ? .35 : 0)) % 1);
+        const start = k < .5 ? foot : edge, end = k < .5 ? edge : rayEnd, ratio = (k*2)%1;
+        drawing += circle([start[0]+(end[0]-start[0])*ratio,start[1]+(end[1]-start[1])*ratio],3.5,"#fff0ba");
+      }
+    } else {
+      const drop = Math.min(s.h*.35, (s.R-s.r)*s.h/s.r);
+      drawing += line(edge,project(direction*s.r*(1+drop/s.h),0,s.h-drop),RAY,'stroke-width="2" stroke-dasharray="5 4"');
+    }
+  }
+  drawing += circle(foot,12,"#ffcf78",'filter="url(#glow)" opacity=".72"')+circle(foot,5,"#fff0b0");
+  drawing += label([foot[0]+14,foot[1]+22],"Nguồn S");
+  drawing += label([top[0],top[1]-35],m.radius === null ? "Không có biên bóng hữu hạn" : `Trần · b = ${fmt(m.radius)} m`,'text-anchor="middle"');
+  drawing += label([surface[0]+s.r*scale+10,surface[1]+19],`Phao · r = ${fmt(s.r)} m`,'class="small"');
+  if (m.radius !== null && m.radius > visibleRadius) drawing += label([16,26],"Hình chiếu bóng được thu gọn ở mép khung",'class="small"');
+  const intake = [xL-25,surface[1]+(floorY-surface[1])*.7];
+  drawing += `<path d="M ${intake[0]-26} ${intake[1]-22} V ${intake[1]} H ${xL+12}" stroke="${PUMP}" stroke-width="4" fill="none" stroke-linecap="round" opacity="${s.q ? .9 : .3}"/>`;
+  drawing += label([Math.max(8,intake[0]-48),intake[1]-32],"Bơm",'class="small"');
+  if (s.playing && s.q) drawing += circle([intake[0]+(xL+12-intake[0])*(phase%1),intake[1]],4,"#e3fbff");
+  $("scene").innerHTML = drawing;
+}
+
+function timeBounds(s, rise) {
+  return rise > 0 ? [(1-H0)/rise,(s.Z-.1-H0)/rise] : [0,0];
+}
+function renderChart(s, m) {
+  const left=68, right=730, top=24, bottom=190;
+  const end = Math.min(s.Z-.1,Math.max(H0+2,s.h+1.2));
+  const criticalDepth = s.mode === "refract" ? s.r*Math.sqrt(N*N-1) : 0;
+  const plotFloor = Math.max(1, criticalDepth + .04);
+  const start = m.area === null ? Math.max(H0,plotFloor) : Math.min(s.h,Math.max(H0,plotFloor));
+  if (end <= start) {
+    $("chart").innerHTML = label([380,100],"Không có miền bóng hữu hạn trong khoảng đang xem.",'text-anchor="middle"');
+    return;
+  }
+  const samples=Array.from({length:121},(_,i)=>{
+    const h=start+(end-start)*i/120;
+    return [h,measure({...s,h}).area];
+  });
+  const maxArea=Math.max(1,samples[0][1],m.area ?? 0)*1.1;
+  const x=h=>left+(h-start)/(end-start)*(right-left);
+  const y=a=>bottom-a/maxArea*(bottom-top);
+  let drawing=`<defs><clipPath id="chart-box"><rect x="${left}" y="${top}" width="${right-left}" height="${bottom-top}"/></clipPath></defs>`;
+  for(let i=0;i<=4;i++){
+    const h=start+(end-start)*i/4, a=maxArea*i/4;
+    drawing += line([left,y(a)],[right,y(a)],"#2e4558")+label([left-8,y(a)+4],fmt(a,0),'text-anchor="end" class="small"');
+    drawing += label([x(h),bottom+21],fmt(m.rise ? (h-H0)/m.rise : h,1),'text-anchor="middle" class="small"');
+  }
+  drawing += label([left,16],"A/π (m²)",'class="small"');
+  drawing += label([right,236],m.rise ? "Phút từ mốc h = 2 m" : "h (m) · bơm đang tắt",'text-anchor="end" class="small"');
+  drawing += `<g clip-path="url(#chart-box)"><polyline points="${points(samples.map(([h,a])=>[x(h),y(a)]))}" fill="none" stroke="${PUMP}" stroke-width="3"/>`;
+  if (m.area !== null && s.h >= start) {
+    const daDh = m.rise ? -m.loss/m.rise : (measure({...s,h:s.h+1e-5}).area-measure({...s,h:s.h-1e-5}).area)/2e-5;
+    const span=(end-start)*.16;
+    drawing += line([x(s.h-span),y(m.area-daDh*span)],[x(s.h+span),y(m.area+daDh*span)],RAY,'stroke-width="2"');
+    drawing += circle([x(s.h),y(m.area)],5,RAY);
+  }
+  $("chart").innerHTML=drawing+"</g>";
+}
+
+function render(phase=0) {
+  const m=measure(state);
+  for(const id of PHYS_FIELDS) {
+    $(id).value=state[id];
+    $(id+"-out").textContent=fmt(state[id],3)+(id==="q"?" m³/phút":" m");
+  }
+  const t = m.rise ? (state.h-H0)/m.rise : null;
+  [$("time").min,$("time").max]=timeBounds(state,m.rise);
+  $("time").disabled=!m.rise;
+  $("time").value=t ?? 0;
+  $("time-value").textContent=t===null ? "Bơm tắt" : fmt(t,2)+" phút";
+  $("rise").textContent=fmt(m.rise,3);
+  $("radius").textContent=fmt(m.radius,2);
+  $("area").textContent=fmt(m.area,2);
+  $("loss").textContent=fmt(m.loss,2);
+  $("status").textContent=m.radius===null
+    ? "Tia qua mép ở góc tới hạn hoặc bị phản xạ toàn phần."
+    : state.h >= state.Z-.100001 ? "Đã tới giới hạn mực nước của mô phỏng."
+    : !state.q ? "Lưu lượng bằng 0. Phao đứng yên khi chạy thời gian." : "";
+  $("formula").innerHTML=state.mode==="straight"
+    ? '<p class="formula">h′ = Q/(πR²) <br>b = rZ/h · A = πb²</p><p class="muted">A′ = −2Ah′/h. Độ co là −A′.</p>'
+    : '<p class="formula">sin θ<sub>không khí</sub> = (4/3) sin θ<sub>nước</sub><br>b = r + (Z − h) tan θ<sub>không khí</sub></p><p class="muted">Đo góc từ pháp tuyến mặt nước. Tia gãy khúc ở mặt nước.</p>';
+  $("chart-title").textContent=m.rise?"Diện tích bóng theo thời gian":"Diện tích bóng theo mực nước";
+  $("chart-help").textContent=m.rise
+    ?"Đường tiếp tuyến màu vàng biểu diễn tốc độ thay đổi tại thời điểm đang xem."
+    :"Bơm tắt: bóng đứng yên theo thời gian. Đường này cho biết bóng sẽ đổi thế nào nếu bạn chỉnh h.";
+  $("play").textContent=state.playing?"Tạm dừng":"Chạy bơm";
+  $("play").disabled=!m.rise || state.h >= state.Z-.100001;
+  $("section").setAttribute("aria-pressed",state.view==="section");
+  $("perspective").setAttribute("aria-pressed",state.view==="perspective");
+  renderScene(state,m,phase);
+  renderChart(state,m);
+}
+
+function constrain() {
+  $("h").max=(state.Z-.1).toFixed(3);
+  $("r").max=(state.R-.05).toFixed(2);
+  state.h=clamp(state.h,1,state.Z-.1);
+  state.r=clamp(state.r,.5,state.R-.05);
+}
+function setup(){
+  let previous=null, requested=false;
+  const reducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(ms){
+    requested=false;
+    if(!state.playing){previous=null;return;}
+    const elapsed=previous===null?0:Math.min(.08,(ms-previous)/1000);
+    state.h=Math.min(state.Z-.1,state.h+elapsed*measure(state).rise*Number($("speed").value));
+    previous=ms;
+    if(state.h>=state.Z-.100001)state.playing=false;
+    render(reducedMotion?0:ms/1000);
+    if(state.playing){requested=true;requestAnimationFrame(frame);}
+    else previous=null;
+  }
+  for(const id of PHYS_FIELDS) $(id).addEventListener("input",()=>{
+    state.playing=false;
+    state[id]=Number($(id).value);
+    constrain();
+    render();
+  });
+  $("mode").addEventListener("change",()=>{state.mode=$("mode").value;render();});
+  $("compare").addEventListener("change",()=>{state.compare=$("compare").checked;render();});
+  $("time").addEventListener("input",()=>{
+    state.playing=false;
+    state.h=H0+Number($("time").value)*measure(state).rise;
+    constrain();render();
+  });
+  $("play").addEventListener("click",()=>{
+    state.playing=!state.playing;
+    previous=null;
+    render();
+    if(state.playing&&!requested){requested=true;requestAnimationFrame(frame);}
+  });
+  $("reset").addEventListener("click",()=>{
+    Object.assign(state,defaults,{playing:false});$("mode").value=defaults.mode;constrain();render();
+  });
+  for(const view of ["section","perspective"]) $(view).addEventListener("click",()=>{state.view=view;render();});
+  constrain();
+  render();
+}
+if (typeof document !== "undefined") setup();
+</script>
+</body>
+</html>

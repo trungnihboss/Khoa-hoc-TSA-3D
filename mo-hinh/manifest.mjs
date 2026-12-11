@@ -85,6 +85,67 @@ export const models = [
     "url": "./xem.html?id=SIM-PHYS-001"
   },
   {
+    "id": "SIM-PHYS-002",
+    "title": "Bể nước và bóng phao",
+    "subject": "Vật lý",
+    "topic": "Quang hình học, tam giác đồng dạng, tốc độ biến thiên",
+    "method": "Mặt cắt qua trục, tham số hóa, đạo hàm theo thời gian",
+    "kind": "standalone",
+    "page": "trai-nghiem/be-nuoc-bong-phao.html",
+    "status": "verified",
+    "added": "2026-12-11",
+    "source": "Hình học tia qua mép phao, bảo toàn thể tích và định luật Snell.",
+    "focus": "Mực nước tăng đều làm giảm góc chắn của phao. Bóng co theo tỉ lệ nghịch với độ sâu.",
+    "guide": "Chạy bơm, chuyển sang mặt cắt rồi so với mốc h = 2 m. Giữ h và đổi lưu lượng để tách kích thước bóng khỏi tốc độ co.",
+    "limits": "Nguồn sáng điểm, bể trụ, mặt nước phẳng, phao đồng trục và trần đủ rộng. Khúc xạ là chế độ riêng.",
+    "parameters": [
+      {
+        "key": "h",
+        "label": "Mực nước h (m)",
+        "min": 1,
+        "max": 9.9,
+        "step": 0.001,
+        "initial": 2
+      },
+      {
+        "key": "R",
+        "label": "Bán kính bể R (m)",
+        "min": 3,
+        "max": 9,
+        "step": 0.25,
+        "initial": 6
+      },
+      {
+        "key": "r",
+        "label": "Bán kính phao r (m)",
+        "min": 0.5,
+        "max": 5.95,
+        "step": 0.05,
+        "initial": 2
+      },
+      {
+        "key": "q",
+        "label": "Lưu lượng Q/π (m³/phút)",
+        "min": 0,
+        "max": 36,
+        "step": 0.5,
+        "initial": 18
+      },
+      {
+        "key": "Z",
+        "label": "Độ cao trần Z (m)",
+        "min": 6,
+        "max": 14,
+        "step": 0.25,
+        "initial": 10
+      }
+    ],
+    "subjects": [
+      "Vật lý"
+    ],
+    "url": "./trai-nghiem/be-nuoc-bong-phao.html"
+  },
+  {
     "id": "SIM-LEGACY-001",
     "title": "Phòng Thí Nghiệm Hóa Học Ảo — ChemLab Studio",
     "subjects": [
