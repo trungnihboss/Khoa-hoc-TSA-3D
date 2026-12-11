@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mô phỏng TSA</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="viewer.mjs"></script>
+</head>
+<body>
+  <header><a href="./">Danh mục mô phỏng</a><h1 id="title">Mô phỏng TSA</h1></header>
+  <main hidden>
+    <p id="guide"></p>
+    <div class="layout">
+      <div class="panel"><svg role="img"></svg><output id="points" aria-live="polite"></output></div>
+      <form class="panel"></form>
+    </div>
+    <details><summary>Kiến thức, nguồn và giới hạn</summary>
+      <p id="focus"></p><p id="source"></p><p id="limits"></p>
+    </details>
+  </main>
+  <p id="error" role="alert"></p>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "id": "SIM-PHYS-001",
+  "title": "Đường đặc trưng của điện trở Ohm",
+  "subject": "Vật lý",
+  "topic": "Điện học, định luật Ohm",
+  "method": "Tỉ lệ thuận, đọc hệ số góc, kiểm soát biến",
+  "kind": "ohm",
+  "source": "Định luật Ohm cho điện trở lý tưởng, U = RI.",
+  "status": "verified",
+  "added": "2026-12-11",
+  "focus": "Đồ thị I theo U là đường thẳng qua gốc với hệ số góc 1/R khi R cố định.",
+  "guide": "Giữ R, dự đoán dòng điện khi tăng gấp đôi U rồi thử. Sau đó giữ U và đổi R.",
+  "limits": "Mạch lý tưởng, R dương và không đổi. Mô hình không dùng để suy ra đặc tính linh kiện phi ohmic hay hiệu ứng nhiệt.",
+  "parameters": [
+    {"key":"r","label":"Điện trở R (Ω)","min":2,"max":12,"step":1,"initial":4},
+    {"key":"u","label":"Hiệu điện thế U (V)","min":0,"max":12,"step":1,"initial":8}
+  ]
+}

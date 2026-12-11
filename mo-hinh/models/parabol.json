@@ -1,0 +1,19 @@
+{
+  "id": "SIM-MATH-001",
+  "title": "Đỉnh và trục đối xứng của parabol",
+  "subject": "Toán",
+  "topic": "Hàm bậc hai, dạng đỉnh",
+  "method": "Đổi biến, đối xứng, hoàn thành bình phương",
+  "kind": "parabola",
+  "source": "Hàm bậc hai dạng đỉnh, suy ra trực tiếp từ bình phương.",
+  "status": "verified",
+  "added": "2026-12-11",
+  "focus": "Với y = a(x − h)² + k, điểm (h, k) là đỉnh. Hai điểm cách đều h theo phương ngang có cùng tung độ.",
+  "guide": "Dự đoán đồ thị dịch theo hướng nào khi tăng h, rồi thử. Đổi dấu a và so sánh hai điểm đánh dấu.",
+  "limits": "Yêu cầu a khác 0. Khung hình chỉ hiển thị một phần đồ thị.",
+  "parameters": [
+    {"key":"a","label":"Hệ số a","values":[-2,-1,-0.5,0.5,1,2],"initial":1},
+    {"key":"h","label":"Hoành độ đỉnh h","min":-3,"max":3,"step":0.5,"initial":0},
+    {"key":"k","label":"Tung độ đỉnh k","min":-3,"max":3,"step":0.5,"initial":0}
+  ]
+}

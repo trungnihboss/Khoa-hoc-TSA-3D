@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Mô phỏng TSA</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="catalog.mjs"></script>
+</head>
+<body>
+  <header><a href="../">Kho mô hình gốc</a><h1>Mô phỏng TSA</h1></header>
+  <label>Tìm mô hình <input type="search" placeholder="Tên, chuyên đề hoặc phương pháp"></label>
+  <label>Môn học <select>
+    <option value="">Tất cả</option><option>Toán</option><option>Vật lý</option>
+    <option>Hóa học</option><option>Sinh học</option>
+  </select></label>
+  <section id="recent"><h2>Mô hình mới</h2><ul class="cards"></ul></section>
+  <section><h2>Danh mục</h2><p id="status" role="status"></p><ul id="results" class="cards"></ul></section>
+</body>
+</html>

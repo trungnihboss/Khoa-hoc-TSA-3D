@@ -1,0 +1,162 @@
+export const models = [
+  {
+    "id": "SIM-MATH-001",
+    "title": "Đỉnh và trục đối xứng của parabol",
+    "subject": "Toán",
+    "topic": "Hàm bậc hai, dạng đỉnh",
+    "method": "Đổi biến, đối xứng, hoàn thành bình phương",
+    "kind": "parabola",
+    "source": "Hàm bậc hai dạng đỉnh, suy ra trực tiếp từ bình phương.",
+    "status": "verified",
+    "added": "2026-12-11",
+    "focus": "Với y = a(x − h)² + k, điểm (h, k) là đỉnh. Hai điểm cách đều h theo phương ngang có cùng tung độ.",
+    "guide": "Dự đoán đồ thị dịch theo hướng nào khi tăng h, rồi thử. Đổi dấu a và so sánh hai điểm đánh dấu.",
+    "limits": "Yêu cầu a khác 0. Khung hình chỉ hiển thị một phần đồ thị.",
+    "parameters": [
+      {
+        "key": "a",
+        "label": "Hệ số a",
+        "values": [
+          -2,
+          -1,
+          -0.5,
+          0.5,
+          1,
+          2
+        ],
+        "initial": 1
+      },
+      {
+        "key": "h",
+        "label": "Hoành độ đỉnh h",
+        "min": -3,
+        "max": 3,
+        "step": 0.5,
+        "initial": 0
+      },
+      {
+        "key": "k",
+        "label": "Tung độ đỉnh k",
+        "min": -3,
+        "max": 3,
+        "step": 0.5,
+        "initial": 0
+      }
+    ],
+    "subjects": [
+      "Toán"
+    ],
+    "url": "./xem.html?id=SIM-MATH-001"
+  },
+  {
+    "id": "SIM-PHYS-001",
+    "title": "Đường đặc trưng của điện trở Ohm",
+    "subject": "Vật lý",
+    "topic": "Điện học, định luật Ohm",
+    "method": "Tỉ lệ thuận, đọc hệ số góc, kiểm soát biến",
+    "kind": "ohm",
+    "source": "Định luật Ohm cho điện trở lý tưởng, U = RI.",
+    "status": "verified",
+    "added": "2026-12-11",
+    "focus": "Đồ thị I theo U là đường thẳng qua gốc với hệ số góc 1/R khi R cố định.",
+    "guide": "Giữ R, dự đoán dòng điện khi tăng gấp đôi U rồi thử. Sau đó giữ U và đổi R.",
+    "limits": "Mạch lý tưởng, R dương và không đổi. Mô hình không dùng để suy ra đặc tính linh kiện phi ohmic hay hiệu ứng nhiệt.",
+    "parameters": [
+      {
+        "key": "r",
+        "label": "Điện trở R (Ω)",
+        "min": 2,
+        "max": 12,
+        "step": 1,
+        "initial": 4
+      },
+      {
+        "key": "u",
+        "label": "Hiệu điện thế U (V)",
+        "min": 0,
+        "max": 12,
+        "step": 1,
+        "initial": 8
+      }
+    ],
+    "subjects": [
+      "Vật lý"
+    ],
+    "url": "./xem.html?id=SIM-PHYS-001"
+  },
+  {
+    "id": "SIM-LEGACY-001",
+    "title": "Phòng Thí Nghiệm Hóa Học Ảo — ChemLab Studio",
+    "subjects": [
+      "Hóa học"
+    ],
+    "topic": "Thí nghiệm ảo",
+    "method": "Quan sát, theo dõi đường đi của khí",
+    "source": "Trang ChemLab Studio trong kho gốc.",
+    "status": "legacy_unreviewed",
+    "focus": "Bố trí dụng cụ và theo dõi đường dẫn khí giữa các bình.",
+    "parameters": [
+      "Bình nguồn",
+      "Bình đích"
+    ],
+    "guide": "Trong chế độ nối ống, lần lượt chọn bình nguồn và bình đích.",
+    "limits": "Dùng để quan sát bố trí ảo. Kết quả phản ứng của trang gốc chưa được kiểm chứng lại trong V1.1.",
+    "url": "../phong-thi-nghiem-hoa-hoc-ao.html"
+  },
+  {
+    "id": "SIM-LEGACY-002",
+    "title": "Định luật bức xạ Stefan-Boltzmann",
+    "subjects": [
+      "Vật lý"
+    ],
+    "topic": "Bức xạ nhiệt",
+    "method": "Kiểm soát biến, so sánh theo lũy thừa",
+    "source": "Trang Stefan-Boltzmann trong kho gốc.",
+    "status": "legacy_unreviewed",
+    "focus": "Quan hệ giữa nhiệt độ và bức xạ nhiệt.",
+    "parameters": [
+      "Nhiệt độ khối đồng T"
+    ],
+    "guide": "Đổi thanh nhiệt độ T và quan sát kết quả khi giữ nguyên các thanh khác.",
+    "limits": "Các giả thiết và số liệu của trang gốc chưa được kiểm chứng lại trong V1.1.",
+    "url": "../dinh-luat-buc-xa-stefan-boltzmann.html"
+  },
+  {
+    "id": "SIM-LEGACY-003",
+    "title": "Dạ dày – Trào ngược GERD & Thoát vị hoành",
+    "subjects": [
+      "Sinh học",
+      "Hóa học"
+    ],
+    "topic": "Hệ tiêu hóa",
+    "method": "Mô hình hóa cơ chế, kiểm soát biến",
+    "source": "Trang dạ dày và trào ngược trong kho gốc.",
+    "status": "legacy_unreviewed",
+    "focus": "Minh họa vị trí dạ dày và cơ chế trào ngược.",
+    "parameters": [
+      "pH dịch vị",
+      "Áp lực cơ thắt LES"
+    ],
+    "guide": "Thay đổi từng thanh pH hoặc áp lực cơ thắt và quan sát minh họa.",
+    "limits": "Mô hình minh họa. Các tham số và kết quả lâm sàng chưa được kiểm chứng lại trong V1.1.",
+    "url": "../da-day-trao-nguoc-gerd-thoat-vi-hoanh.html"
+  },
+  {
+    "id": "SIM-LEGACY-004",
+    "title": "Thí nghiệm giao thoa sóng Young",
+    "subjects": [
+      "Vật lý"
+    ],
+    "topic": "Giao thoa sóng",
+    "method": "Kiểm soát biến, so sánh khoảng vân",
+    "source": "Trang thí nghiệm Young trong kho gốc.",
+    "status": "legacy_unreviewed",
+    "focus": "Mối liên hệ giữa bước sóng ánh sáng và hình vân giao thoa.",
+    "parameters": [
+      "Bước sóng λ"
+    ],
+    "guide": "Điều chỉnh bước sóng và quan sát hình vân trên màn.",
+    "limits": "Giả thiết quang học và kết quả định lượng của trang gốc chưa được kiểm chứng lại trong V1.1.",
+    "url": "../giao%20thoa%20s%C3%B3ng%20young.html"
+  }
+];
