@@ -1,46 +1,143 @@
+import {casioCards} from "./casio-data.mjs";
 import {models} from "./manifest.mjs";
+import {mountHeader,bookmark,read} from "./lab.mjs";
+import {drawTank} from "./optics.mjs";
+import {icon} from "./lab.mjs";
 
-export const fold = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+const art = {
+  "SIM-LEGACY-004": ["0% 0%","Giao thoa ánh sáng","Hai khe Young và khoảng vân"],
+  "SIM-LEGACY-001": ["100% 0%","Phòng thí nghiệm hóa học","Lắp dụng cụ, quan sát phản ứng"],
+  "SIM-MATH-001": ["0% 100%","Đỉnh và trục của parabol","Đối xứng và phép tịnh tiến"],
+  "SIM-LEGACY-003": ["0% 50%","Dạ dày và trào ngược","Cơ thắt thực quản và dịch vị"],
+  "SIM-PHYS-001": ["100% 50%","Định luật Ohm","Đọc hệ số góc của đồ thị I–U"],
+  "SIM-LEGACY-002": ["100% 100%","Bức xạ nhiệt","Định luật Stefan–Boltzmann"],
+  "SIM-PHYS-002": [null,"Bể nước và bóng phao","Tam giác đồng dạng và tốc độ biến thiên"]
+};
+export const fold = value => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").replaceAll("đ","d");
 export function filterModels(entries, query, subject) {
-  const terms = fold(query).trim().split(/\s+/).filter(Boolean);
-  return entries.filter(model => (!subject || model.subjects.includes(subject)) &&
-    terms.every(term => fold([model.title, model.topic, model.method].join(" ")).includes(term)));
+  const terms = fold(query).split(/[^a-z0-9]+/).filter(Boolean);
+  return entries.filter(model => {
+    const text=fold([model.title, model.topic, model.method,model.focus,model.key,...model.subjects,...(art[model.id]?.slice(1)??[])].join(" "));
+    return (!subject || model.subjects.includes(subject)) && terms.every(term=>text.includes(term));
+  });
 }
-
-if (typeof document !== "undefined") {
-  const search = document.querySelector("input"), subject = document.querySelector("select");
-  const recent = document.querySelector("#recent"), results = document.querySelector("#results");
-  function cards(container, entries) {
-    container.replaceChildren(...entries.map(model => {
-      const item = document.createElement("li"), link = document.createElement("a");
-      link.href = model.url;
-      link.textContent = model.title;
-      const detail = document.createElement("div");
-      detail.textContent = `${model.subjects.join(" · ")} — ${model.topic}`;
-      item.append(link, detail);
-      if (model.status === "legacy_unreviewed") {
-        const notes = document.createElement("details");
-        const summary = document.createElement("summary");
-        summary.textContent = "Hướng dẫn, nguồn và giới hạn";
-        notes.append(summary);
-        for (const field of ["focus", "guide", "source", "limits"]) {
-          const note = document.createElement("p");
-          note.textContent = model[field];
-          notes.append(note);
-        }
-        item.append(notes);
+function start() {
+  const home=document.body.hasAttribute("data-home");
+  const params=new URLSearchParams(location.search);
+  const saved=params.has("saved");
+  mountHeader(saved?"saved":home?"explore":"library");
+  const $=id=>document.getElementById(id);
+  const search=document.querySelector('input[type=search]');
+  const subjects=["Tất cả","Toán","Vật lý","Hóa học","Sinh học","Casio"];
+  const cards=$("results");
+  $("glass").innerHTML=icon("search");
+  if(saved)$("libtitle").textContent="Bài đã lưu";
+  const order=Object.keys(art);
+  const entries=[...models].sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id)).concat(casioCards);
+  search.value=params.get("q")??"";
+  let current=subjects.includes(params.get("mon"))?params.get("mon"):subjects[0];
+  for(const label of subjects){
+    const button=document.createElement("button");
+    button.textContent=label;
+    button.onclick=()=>{current=label;render()};
+    $("subjects").append(button);
+  }
+  const resize=new ResizeObserver(items=>{
+    for(const {target} of items)drawTank(target,3,true);
+  });
+  function card(model){
+    const item=document.createElement("li");
+    item.className="lesson";
+    item.dataset.subject=model.subjects[0];
+    const [position,title,desc]=art[model.id]??[null,model.title,model.topic];
+    item.innerHTML=`<a><div class="art"></div><div class="category"></div><h3></h3><p></p></a><button class="pin"></button>`;
+    item.querySelector("a").href=new URL(model.url,import.meta.url);
+    item.querySelector(".category").textContent=model.subjects.join(" · ");
+    item.querySelector("h3").textContent=title;
+    item.querySelector("p").textContent=desc;
+    const pic=item.querySelector(".art");
+    if(model.id==="SIM-PHYS-001"){
+      pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
+        <g fill="none" stroke="#31516a" opacity=".65"><path d="M20 35H280M20 70H280M20 105H280M20 140H280M50 10V160M100 10V160M150 10V160M200 10V160M250 10V160"/></g>
+        <g stroke-linejoin="round" stroke-linecap="round" fill="none">
+          <path d="M139 130H55V55H105M195 55H245V130H161" stroke="#7ecff0" stroke-width="3"/>
+          <path d="M105 55l9 -15 18 30 18 -30 18 30 18 -30 9 15" stroke="#ffc473" stroke-width="4"/>
+          <path d="M139 106V154M161 117V143" stroke="#eee" stroke-width="4"/>
+          <path d="M55 92V77m-7 8 7 -8 7 8" stroke="#8cf4db" stroke-width="3"/>
+        </g>
+        <g fill="#eef4ff" font-family="Segoe UI,sans-serif" text-anchor="middle" font-size="15" font-weight="600">
+          <text x="150" y="26">4 Ω</text><text x="150" y="98">8 V</text><text x="125" y="120">+</text>
+          <text x="175" y="120">−</text><text x="87" y="91" fill="#8cf4db">2 A</text>
+        </g></svg>`;
+    }else if(position){
+      const atlas=document.createElement("div");
+      atlas.style.backgroundPosition=position;
+      pic.append(atlas);
+    }else if(model.id==="SIM-PHYS-002"){
+      const demo=document.createElement("canvas");
+      pic.append(demo);
+      resize.observe(demo);
+    }else{
+      const glyph=document.createElement("strong");
+      glyph.className="keyart";
+      const label=document.createElement("kbd");label.textContent=model.key;
+      const outcome={"LAB-ANS":"x²","LAB-CALC":"x = ?","LAB-RECUR":"uₙ","LAB-TILE":"Sₙ"};
+      glyph.append(label," → "+outcome[model.id]);
+      pic.append(glyph);
+    }
+    bookmark(item.querySelector(".pin"),model.id,title);
+    const progress=read("progress",{})[model.id];
+    if(progress){
+      const meter=document.createElement("span");
+      meter.className="progress";
+      meter.style.width=progress+"%";
+      pic.append(meter);
+      item.querySelector(".category").append(progress===100?" · Đã xong":" · Đang học");
+    }
+    if(model.status==="legacy_unreviewed"){
+      const info=document.createElement("details");
+      info.innerHTML="<summary>Hướng dẫn và giới hạn</summary>";
+      for(const key of ["focus","guide","source","limits"]){
+        const p=document.createElement("p");
+        p.textContent=model[key];info.append(p);
       }
-      return item;
-    }));
+      item.append(info);
+    }
+    return item;
   }
-  function render() {
-    recent.hidden = Boolean(search.value.trim() || subject.value);
-    const matches = filterModels(models, search.value, subject.value);
-    cards(results, matches);
-    document.querySelector("#status").textContent = `${matches.length} mô hình`;
+  function render(){
+    const all=current===subjects[0];
+    for(const button of $("subjects").children)button.setAttribute("aria-pressed",button.textContent===current);
+    const list=filterModels(entries,search.value,all?"":current).filter(m=>!saved||read("saved",[]).includes(m.id));
+    resize.disconnect();
+    cards.replaceChildren(...list.map(card));
+    $("status").textContent=list.length+" bài";
+    $("empty").hidden=!!list.length;
+    $("empty").querySelector("p").textContent=saved&&!read("saved",[]).length?"Nhấn biểu tượng đánh dấu trên một bài để lưu vào đây.":"Chưa tìm thấy bài phù hợp. Thử bớt một từ hoặc đổi môn.";
+    for(const [key,value] of [["q",search.value],["mon",all?"":current]]){
+      if(value)params.set(key,value);
+      else params.delete(key);
+    }
+    history.replaceState(null,"",location.pathname+(params.size?"?"+params:"")+location.hash);
   }
-  cards(recent.querySelector("ul"), models.filter(model => model.added).slice(0, 4));
-  search.addEventListener("input", render);
-  subject.addEventListener("change", render);
+  $("empty").querySelector("button").onclick=()=>{
+    if(saved){location.href=new URL("./",import.meta.url);return}
+    current=subjects[0];search.value="";render();
+  };
+  if(home){
+    const update=()=>{
+      const depth=Number($("depth").value);
+      $("readDepth").textContent=depth.toLocaleString("vi-VN",{minimumFractionDigits:1})+" m";
+      drawTank($("demo"),depth);
+      document.querySelector(".intro a").search="?h="+depth;
+    };
+    new ResizeObserver(update).observe($("demo"));
+    $("depth").oninput=update;
+    update();
+  }
+  search.oninput=render;
+  if(saved)document.addEventListener("saved-change",render);
+  window.addEventListener("pageshow",render);
   render();
 }
+if(typeof document!=="undefined")start();

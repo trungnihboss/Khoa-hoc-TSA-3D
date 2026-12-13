@@ -1,0 +1,125 @@
+.shelf,.topline,.modebar,.counter,.intro-lab,#tracks,#compareScreen{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.shelf{padding:24px 0 14px}
+.shelf h1{margin-top:5px;font-size:clamp(30px,3vw,38px)}
+#tracks{justify-content:start;gap:clamp(18px,3vw,44px);flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#tracks button{display:flex;align-items:baseline;gap:8px;padding:11px 0 12px;color:var(--hint);border-bottom:2px solid transparent}
+#tracks b{color:var(--orange);font:650 17px/1.25 Consolas,monospace}
+#tracks [aria-pressed=true]{color:var(--fg);border-color:var(--aqua)}
+#exercise,#nothing{margin:19px 0 40px}
+.intro-lab small{color:var(--sky)}
+.intro-lab h2{margin:4px 0 6px}
+#keep{position:static;flex:none}
+#problem{max-width:90ch;font-size:17px;color:var(--hint);margin-bottom:20px;text-wrap:pretty}
+.studio{display:grid;grid-template-columns:minmax(320px,43%) minmax(0,1fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"device controls" "device guide" "device actions" "device warning";column-gap:clamp(26px,4vw,68px);align-items:start}
+.controls{grid-area:controls}
+.guide-step{grid-area:guide;min-width:0}
+.apparatus-lab{grid-area:device;padding:19px clamp(16px,3vw,40px);border-radius:12px;border:1px solid #34465a}
+.topline,.fine{font-size:13px;color:#bdccdb}
+#lcd{position:relative;margin:12px 0 17px;background:#d1dfcd;border-radius:6px;color:#172c2b;padding:10px 16px;font:600 clamp(20px,2vw,25px)/1.45 Consolas,monospace}
+#lcd:has(#expression:empty):before{content:"";position:absolute;width:2px;height:1.25em;background:#172c2b;top:14px;left:15px}
+#expression,#result{display:block;min-height:1.45em}
+#expression{overflow-wrap:anywhere}
+#result{text-align:right}
+#result.confirmed{color:#d1dfcd;background:#172c2b;text-align:left}
+#alpha{position:absolute;bottom:9px;right:12px;font:700 13px/1.2 Consolas,monospace;letter-spacing:.07em}
+#board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#board button{font:600 19px/1.2 Consolas,monospace;border:1px solid #485a70;color:#f3f6fc;background:#22364c;border-radius:6px;box-shadow:0 2px 0 #040d18;min-height:46px}
+#board button:nth-child(-n+4){font-size:16px;color:#ffce8d;background:#142334}
+#board button:last-child{grid-column:span 4}
+#board button:not(:disabled):hover{border-color:var(--aqua);color:var(--aqua)}
+#board button.wanted,#board button.wanted:hover{color:#0a1d22;background:#73e6d1;border-color:#affce6}
+#board .pre:before{content:"PreAns";display:block;font-size:12px;color:#ffa39a}
+#board .wanted.pre:before{color:#7f1d16}
+#board button:disabled{opacity:.63}
+.fine{margin-top:14px}
+.modebar{gap:4px;background:var(--panel);padding:5px;border-radius:8px}
+.modebar button{flex:1;border-radius:5px;padding:9px 2px;font-weight:600;font-size:15px;color:var(--hint)}
+.modebar [aria-pressed=true],.modebar [aria-pressed=true]:not(:disabled):hover{background:var(--aqua);color:var(--bg)}
+.counter{margin:14px 0 6px;color:var(--hint);font-size:14px}
+#resetAll{min-height:32px}
+#keysJump{display:none}
+#check .choices button:disabled:not([data-grade=correct]){opacity:.8}
+#meter{display:block;width:100%;height:6px;accent-color:var(--aqua)}
+#instruction{scroll-margin:16px}
+#action{font-size:clamp(22px,2vw,27px);color:var(--aqua);margin:20px 0 8px}
+#why{font-size:18px;line-height:1.5;max-width:60ch}
+#reason{color:var(--hint);font-size:15px;margin-top:12px}
+#reason summary{color:var(--sky);font-weight:600}
+#reason p{margin-top:6px}
+#tilePicture{color:var(--aqua);max-width:395px;margin-block:15px}
+#tilePicture svg{width:100%;display:block}
+#compareScreen{margin:12px 0 5px;justify-content:flex-start;flex-wrap:wrap}
+#tip{color:var(--orange);margin-top:8px}
+#tip:empty{display:none}
+#tempo{background:var(--bg);border:1px solid var(--line);padding:7px 3px;border-radius:5px}
+.studio .actions{grid-area:actions;gap:12px;margin-top:18px}
+.studio .actions .secondary{margin-right:auto}
+#pauseLab{font-size:15px;color:var(--hint);padding:10px 5px}
+#pauseLab:hover{color:var(--aqua)}
+.warning{grid-area:warning;margin-top:23px;padding-top:15px;border-top:1px solid var(--line);font-size:15px;color:var(--hint)}
+.warning strong{display:block;color:var(--orange);margin-bottom:5px}
+#practice,#sequence{border-top:1px solid var(--line);margin-top:30px;padding-top:24px;scroll-margin:12px}
+#practice h2,#check,#sequence h2{margin-bottom:14px}
+#check,#sequenceRule{max-width:78ch}
+#connect{color:var(--aqua);font-weight:600}
+#connect:hover{text-decoration:underline;text-underline-offset:4px}
+#sequence label{display:block;margin-top:18px}
+#nRead{font-weight:650;color:var(--aqua)}
+#nValue{width:min(100%,440px);margin:10px 0 18px}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.comparison>div{padding:15px;background:var(--panel);border-radius:8px;border:1px solid var(--line)}
+.comparison b{color:var(--sky);font-size:14px}
+.comparison p{margin-top:5px;font-size:18px;font-variant-numeric:tabular-nums}
+@media(max-width:860px){
+  #tracks{gap:16px;font-size:15px}
+  #tracks button{gap:6px}
+  .actions :is(.secondary,.cta),#compareScreen :is(.secondary,.cta){padding:10px 13px}
+  .studio .actions{gap:8px}
+}
+@media(max-width:780px){
+  #keysJump{display:inline-flex;align-items:center;min-height:36px;font-weight:600;color:var(--aqua)}
+  .studio .counter{gap:6px}
+  #instruction:focus-visible{outline-offset:1px}
+  .shelf{padding:14px 0 6px}
+  .shelf h1{font-size:25px;margin:0}
+  .shelf .kicker{display:none}
+  .shelf .search{width:47%;padding:8px 10px;gap:7px}
+  .shelf .glyph{width:17px;height:17px}
+  #tracks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  #tracks button{display:grid;justify-items:center;gap:2px;padding:7px 0 6px;min-height:48px}
+  #tracks b{font-size:15px}
+  #tracks span{font-size:13px}
+  #exercise{margin-top:12px}
+  .intro-lab small{display:none}
+  .intro-lab h2{font-size:22px;line-height:1.16}
+  #problem{font-size:15px;margin:3px 0 12px;line-height:1.45}
+  .studio{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"controls" "guide" "device" "actions" "warning"}
+  .modebar{padding:4px}
+  .modebar button{font-size:14px;min-height:38px}
+  .counter{margin:3px 0 1px;font-size:13px}
+  #action{margin:10px 0 4px;font-size:20px}
+  #why{font-size:15px;line-height:1.4}
+  #reason{font-size:14px;margin-top:4px}
+  #reason summary{padding:3px 0}
+  .apparatus-lab{margin-top:10px;padding:11px 14px}
+  .topline,.fine{font-size:12px}
+  #lcd{font-size:20px;margin:7px 0 12px;padding:6px 10px}
+  #lcd:has(#expression:empty):before{left:10px;top:8px}
+  #board{gap:7px}
+  #board button{min-height:43px}
+  #board button:nth-child(-n+4){font-size:15px}
+  .fine{margin-top:10px}
+  #compareScreen{gap:9px}
+  .studio .actions{margin-top:12px}
+  #speedLab{font-size:14px}
+  .warning{margin-top:16px}
+  .comparison{grid-template-columns:1fr}
+}
+@media(max-width:355px){
+  #tracks span{font-size:12px}
+  #tracks b{font-size:14px}
+  #board button:nth-child(-n+4){font-size:14px}
+  #pauseLab,.actions .secondary,.actions .cta,#speedLab{font-size:13px}
+  .actions .secondary,.actions .cta{padding:10px}
+  #expression{font-size:17px}
+}

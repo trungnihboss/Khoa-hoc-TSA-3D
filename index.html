@@ -1,40 +1,45 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kho Mô Hình 3D - Tư Duy Khoa Học TSA</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; max-width: 900px; margin: 40px auto; padding: 0 20px; }
-    h1 { text-align: center; color: #38bdf8; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 30px; }
-    .card { display: block; background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 20px; text-decoration: none; color: inherit; transition: 0.2s; }
-    .card:hover { border-color: #38bdf8; transform: translateY(-3px); }
-    .tag { display: inline-block; font-size: 12px; padding: 3px 8px; border-radius: 4px; background: #0284c7; margin-bottom: 10px; }
-    .title { font-size: 18px; font-weight: bold; }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TSA Interactive Lab</title>
+  <link rel="stylesheet" href="mo-hinh/lab.css">
+  <script type="module" src="mo-hinh/catalog.mjs"></script>
 </head>
-<body>
-  <h1>Kho Mô Hình 3D - Tư Duy Khoa Học TSA</h1>
-  <p><a href="mo-hinh/" style="color:#7dd3fc">Tìm mô hình theo môn, chủ đề hoặc phương pháp</a></p>
-  <div class="grid">
-    <!-- Dán các thẻ mô hình mới vào dưới dòng này -->
-    <a class="card" href="phong-thi-nghiem-hoa-hoc-ao.html">
-      <span class="tag">Hóa học</span>
-      <div class="title">Phòng Thí Nghiệm Hóa Học Ảo — ChemLab Studio</div>
-    </a>
-    <a class="card" href="dinh-luat-buc-xa-stefan-boltzmann.html">
-      <span class="tag">Vật lý</span>
-      <div class="title">Định luật bức xạ Stefan-Boltzmann</div>
-    </a>
-    <a class="card" href="da-day-trao-nguoc-gerd-thoat-vi-hoanh.html">
-      <span class="tag">Sinh - Hóa</span>
-      <div class="title">Dạ dày – Trào ngược GERD &amp; Thoát vị hoành</div>
-    </a>
-    <a class="card" href="giao thoa sóng young.html">
-      <span class="tag">Vật lý</span>
-      <div class="title">Thí nghiệm giao thoa sóng Young</div>
-    </a>
-  </div>
-</body>
-</html>
+<body data-home>
+  <header id="mast"></header>
+  <main>
+    <section class="feature" aria-labelledby="featured">
+      <div class="wrap stage">
+        <div class="intro">
+          <div class="kicker"><span class="signal"></span> Thí nghiệm nổi bật</div>
+          <h1 id="featured">Bể nước và <em>bóng phao</em></h1>
+          <p>Khi mực nước dâng đều, bóng phao trên trần có thu nhỏ đều theo thời gian?</p>
+          <a class="cta" href="mo-hinh/trai-nghiem/be-nuoc-bong-phao.html">Vào thí nghiệm <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="apparatus">
+          <canvas id="demo" role="img" aria-label="Tia sáng từ đáy đi qua mép phao, tạo bóng tròn trên trần"></canvas>
+          <label class="probe">Mực nước <i>h</i> <input id="depth" type="range" min="2" max="6" value="3" step=".1"><output id="readDepth"></output></label>
+        </div>
+      </div>
+    </section>
+    <section class="wrap library" id="thu-vien" aria-labelledby="libtitle">
+      <div class="tools">
+        <h2 id="libtitle">Thư viện tương tác</h2>
+        <label class="search"><span id="glass"></span><input type="search" aria-label="Tìm trong thư viện" placeholder="Tìm chủ đề, mô hình, phương pháp…"></label>
+      </div>
+      <div class="filters"><div id="subjects" role="group" aria-label="Môn học"></div><span id="status" role="status"></span></div>
+      <ul id="results"></ul>
+      <div id="empty" hidden><p></p><button class="secondary">Xem tất cả</button></div>
+    </section>
+    <noscript>
+      <a href="mo-hinh/">Thư viện</a>
+      <a href="phong-thi-nghiem-hoa-hoc-ao.html">Hóa học</a>
+      <a href="dinh-luat-buc-xa-stefan-boltzmann.html">Bức xạ nhiệt</a>
+      <a href="da-day-trao-nguoc-gerd-thoat-vi-hoanh.html">Hệ tiêu hóa</a>
+      <a href="giao thoa sóng young.html">Giao thoa sóng</a>
+    </noscript>
+  </main>
+  <footer class="wrap">TSA Interactive Lab <a href="#mast">Lên đầu trang ↑</a></footer>
+</body></html>

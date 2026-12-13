@@ -3,22 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Mô phỏng TSA</title>
+  <title>Bài học tương tác · TSA Interactive Lab</title>
+  <link rel="stylesheet" href="lab.css">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="viewer.mjs"></script>
 </head>
 <body>
-  <header><a href="./">Danh mục mô phỏng</a><h1 id="title">Mô phỏng TSA</h1></header>
-  <main hidden>
-    <p id="guide"></p>
-    <div class="layout">
-      <div class="panel"><svg role="img"></svg><output id="points" aria-live="polite"></output></div>
-      <form class="panel"></form>
+<header id="mast"></header>
+<main class="wrap" id="lesson" hidden>
+  <div class="opening">
+    <div>
+      <div class="kicker"><span class="signal"></span><span id="subject"></span></div>
+      <div class="headline"><h1 id="title"></h1><button class="pin" id="keep" type="button"></button></div>
+      <p id="guide"></p>
     </div>
-    <details><summary>Kiến thức, nguồn và giới hạn</summary>
-      <p id="focus"></p><p id="source"></p><p id="limits"></p>
-    </details>
-  </main>
-  <p id="error" role="alert"></p>
+    <div class="modes" role="group" aria-label="Cách học">
+      <button id="guided">Học từng bước</button>
+      <button id="free">Khám phá</button>
+    </div>
+  </div>
+  <div id="workspace" tabindex="-1">
+    <section class="scene" id="scene" aria-label="Mô hình trực quan" tabindex="-1">
+      <div class="scene-top">
+        <h2 id="expression"></h2>
+        <button id="motion" class="quiet" hidden></button>
+      </div>
+      <svg id="circuit" role="img" aria-describedby="points" hidden></svg>
+      <svg id="plot" role="img" aria-describedby="points caption"></svg>
+      <div id="points" role="group" aria-label="Số liệu hiện tại"></div>
+      <p id="caption"></p>
+      <div id="compare" hidden>
+        <span id="baseline"></span><button id="clear" class="quiet" type="button">Bỏ mốc</button>
+      </div>
+    </section>
+    <section class="mission" id="mission" aria-labelledby="task">
+      <div class="mission-top">
+        <span id="counter"></span>
+        <button class="quiet" id="reset">↺ Từ đầu</button>
+      </div>
+      <div id="rail" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <h2 id="task" tabindex="-1"></h2>
+      <div id="predictions" role="group" aria-labelledby="task"></div>
+      <p id="choose"></p>
+      <details id="cue">
+        <summary>Gợi ý một bước</summary>
+        <p id="hint"></p>
+      </details>
+    </section>
+    <section id="experiment" aria-label="Điều khiển và kiểm tra">
+      <p id="instruction"></p>
+      <form id="variables" aria-label="Tham số mô hình"></form>
+      <div class="options">
+        <button class="secondary" id="axis" hidden>Đổi trục</button>
+        <button class="secondary" id="remember" hidden>Ghi mốc so sánh</button>
+        <button class="secondary" id="samples" hidden>Cặp đối xứng</button>
+      </div>
+      <div id="feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div class="actions">
+        <button id="back" class="quiet">← Quay lại</button>
+        <button id="redo" class="quiet">Thử lại</button>
+        <button id="next" class="cta" hidden>Tiếp tục →</button>
+      </div>
+    </section>
+  </div>
+  <details id="theory">
+    <summary>Bản chất, nguồn và giới hạn</summary>
+    <div class="reading">
+      <section><h2>Vì sao?</h2><p id="focus"></p><p id="application"></p></section>
+      <section><h2>Điều kiện áp dụng</h2><p id="limits"></p><p id="source"></p></section>
+    </div>
+  </details>
+</main>
+<div id="missing" class="wrap" hidden><p id="error" role="alert">Không tìm thấy mô hình.</p><a class="secondary" href="./">Danh mục mô phỏng</a></div>
+<noscript>Hãy bật JavaScript để dùng các điều khiển của bài học.</noscript>
+<footer class="wrap">TSA Interactive Lab<a href="#mast">Lên đầu trang ↑</a></footer>
 </body>
 </html>

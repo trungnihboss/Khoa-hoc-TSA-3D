@@ -1,16 +1,182 @@
-:root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #0f172a; color: #f8fafc; }
-body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
-a { color: #7dd3fc; }
-h1, h2 { line-height: 1.2; }
-header { margin-bottom: 1.5rem; }
-label { display: block; margin-block: .6rem; }
-input, select { font: inherit; }
-input[type=search], select { padding: .45rem; max-width: 100%; }
-input[type=range] { width: 100%; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: .8rem; padding: 0; list-style: none; }
-.cards li, .panel { background: #1e293b; border: 1px solid #475569; border-radius: .55rem; padding: 1rem; }
-.layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-svg { display: block; width: 100%; height: auto; }
-output { font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 3px solid #fbbf24; outline-offset: 3px; }
-@media (max-width: 620px) { .layout { grid-template-columns: 1fr; } }
+/* Two instruments inside the V2 lab. All drawings use the current theme. */
+#lesson{--paper:#0e1a29;--mesh:#273849;--axis:#577189;--rose:#d5afff;--spot:#172a3e;--back:#101f2e}
+:root[data-theme=light] #lesson{--paper:#fff;--mesh:#dfe9f0;--axis:#8498aa;--rose:#783fa3;--spot:#eaf2f7;--back:#f2f7fa}
+#lesson,#missing{padding-block:25px 38px}
+.opening,.headline,.modes,.scene-top,.mission-top,.actions,.options,#compare{display:flex;align-items:center;gap:12px}
+.opening,.scene-top,.mission-top,#compare{justify-content:space-between}
+.opening{margin-bottom:24px;gap:24px}
+.headline{margin:5px 0 6px}
+.headline h1{font-size:clamp(29px,2.8vw,38px);line-height:1.18;letter-spacing:-.035em}
+#keep{position:static;flex:none}
+#guide{max-width:78ch;color:var(--hint);text-wrap:pretty;line-height:1.48}
+.modes{background:var(--panel);border:1px solid var(--line);padding:4px;gap:3px;border-radius:10px;flex:none}
+.modes button{border-radius:6px;color:var(--hint);padding:10px 17px;font-size:15px;font-weight:650}
+.modes button[aria-pressed=true]{background:var(--aqua);color:var(--bg)}
+#workspace{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(350px,1fr);grid-template-areas:"scene mission" "scene experiment";grid-template-rows:auto 1fr;column-gap:clamp(24px,3.6vw,58px);align-items:start;scroll-margin-top:14px}
+#workspace:focus,#scene:focus,#task:focus{outline:none}
+.scene{grid-area:scene;background:var(--paper);min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px clamp(13px,1.7vw,24px) 18px;scroll-margin-top:12px}
+.scene-top{min-height:36px}
+#expression{font:650 clamp(18px,1.7vw,23px)/1.35 'Segoe UI',system-ui,sans-serif;letter-spacing:0}
+.quiet{color:var(--hint);font-size:14px;min-height:38px;padding-inline:3px;border-radius:4px}
+#motion{font-weight:600;color:var(--aqua);flex:none}
+#plot,#circuit{display:block;width:100%;overflow:visible}
+#plot{margin:10px 0;user-select:none}
+#circuit{margin-top:7px;border-bottom:1px solid var(--line)}
+#plot[data-drag=true]{cursor:crosshair;touch-action:pan-y}
+#plot[data-drag=true] .marker{cursor:grab}
+#plot:active[data-drag=true]{cursor:grabbing}
+.scene svg{font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;font-variant-numeric:tabular-nums}
+.scene path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.mesh{stroke:var(--mesh);stroke-width:1}
+.axis{stroke:var(--axis);stroke-width:1.4}
+.tick{fill:var(--hint)}
+.axis-name,.voltage,.pole{fill:var(--fg);font-weight:650}
+.symmetry,.rise{stroke:var(--orange);stroke-width:1.8;stroke-dasharray:5 5}
+.axis-tag{fill:var(--spot)}
+.axis-label,.annotation,.resistor{fill:var(--orange);font-weight:700}
+.glow{stroke:var(--aqua);opacity:.09;stroke-width:9}
+.live{stroke:var(--aqua);stroke-width:3}
+.reference,.projection{stroke:var(--hint);stroke-width:1.9;stroke-dasharray:6 6}
+.projection{stroke-width:1.25;stroke-dasharray:3 5;opacity:.74}
+.prior{fill:var(--paper);stroke:var(--hint);stroke-width:2}
+.marker{stroke:var(--paper);stroke-width:2.2}
+.vertex{fill:var(--orange)}
+.side-a,.sample,.distance{fill:var(--sky)}
+.side-b{fill:var(--rose)}
+.chord{stroke:var(--sky);stroke-width:1.65;stroke-dasharray:4 3}
+.letter,.distance,.annotation,.axis-name{stroke:var(--paper);paint-order:stroke;stroke-width:3.5px;stroke-linejoin:round}
+.letter{font-size:14px;font-weight:750}
+.distance{font-weight:650;font-style:italic}
+.scene .domain{fill:var(--orange);fill-opacity:.1}
+.bounds{stroke:var(--orange);stroke-width:1.45;stroke-dasharray:3 4}
+.wire{stroke:var(--sky);opacity:.8;stroke-width:2.7}
+.coil{stroke:var(--orange);stroke-width:3.6}
+.cell{stroke:var(--fg);stroke-width:3.1}
+.charge{stroke:var(--aqua);stroke-width:5.6;stroke-dasharray:1 25}
+.sense{stroke:var(--aqua);stroke-width:3.5}
+.meter-body{fill:var(--spot);stroke:var(--aqua);stroke-width:2.4}
+.ammeter,.amp-read{fill:var(--aqua);font-weight:700}
+.ammeter,.pole{font-size:18px}
+.amp-read,.resistor,.voltage{font-size:15px}
+#points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);padding-block:13px;gap:1px}
+#points div{text-align:center;padding-inline:5px;min-width:0}
+#points div+div{border-left:1px solid var(--line)}
+#points span{display:block;color:var(--hint);font-size:14px}
+#points b{display:block;font-size:clamp(15px,1.48vw,19px);font-variant-numeric:tabular-nums;line-height:1.4}
+#points .left b,#points .sample b{color:var(--sky)}
+#points .center b{color:var(--orange)}
+#points .right b{color:var(--rose)}
+#points .amps b{color:var(--aqua)}
+#caption,#compare{font-size:14px;color:var(--hint);line-height:1.48}
+#caption{padding-top:11px;border-top:1px solid var(--line);text-wrap:pretty}
+#compare{margin-top:7px}
+#baseline:before{content:"";display:inline-block;width:21px;border-top:2px dashed var(--hint);margin:0 8px 4px 0}
+#clear{flex:none;color:var(--aqua)}
+.mission{grid-area:mission;min-width:0}
+.mission-top{margin:0 0 4px}
+#counter{color:var(--aqua);font-size:15px;font-weight:650}
+#rail{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-block:3px 19px}
+#rail i{height:4px;background:var(--line);border-radius:5px}
+#rail .done{background:var(--aqua)}
+#rail .active{background:var(--sky)}
+#task{font-size:clamp(20px,1.66vw,24px);line-height:1.38;letter-spacing:-.012em;text-wrap:pretty;scroll-margin-top:15px}
+#predictions{display:grid;gap:9px;margin-top:18px}
+#predictions button{display:flex;gap:14px;align-items:center;min-height:48px;text-align:left;padding:10px 14px;border:1px solid var(--line);border-radius:8px;font-weight:540}
+#predictions button b{font-weight:650;color:var(--aqua)}
+#predictions button:not(:disabled):hover,#predictions button[aria-pressed=true]{border-color:var(--aqua);background:var(--spot);color:var(--fg)}
+#predictions button[data-grade=retry]{border-color:var(--orange);color:var(--orange)}
+#predictions button:disabled{opacity:.68}
+#predictions button[aria-pressed=true]:disabled{opacity:1}
+#choose,#instruction{color:var(--hint);margin-top:13px;line-height:1.55}
+#choose{font-size:15px}
+#cue{margin-top:11px;font-size:15px}
+#cue summary{color:var(--sky);font-weight:600;padding-block:5px}
+#hint{margin-top:4px}
+#experiment{grid-area:experiment;min-width:0}
+#instruction{color:var(--fg);font-weight:500}
+#variables{margin-top:16px}
+#variables label{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 16px;color:var(--hint);margin-bottom:11px;cursor:pointer}
+#variables label span{font-size:15px}
+#variables output{font-size:18px;font-variant-numeric:tabular-nums;color:var(--aqua);font-weight:650;text-align:right;white-space:nowrap}
+#variables input{width:100%;height:32px;margin:0;grid-column:1/3}
+#variables select{padding:7px 10px;background:var(--panel);color:var(--fg);border:1px solid var(--axis);border-radius:6px;min-height:42px;font-weight:620;font-size:17px}
+#variables label:has(select){grid-template-columns:1fr minmax(90px,37%);margin-bottom:18px}
+#variables label:has(select) output{display:none}
+.options,.actions{align-items:center;flex-wrap:wrap;gap:8px 13px}
+.options:not(:has(button:not([hidden]))),.actions:not(:has(button:not([hidden]))),#variables:empty,#predictions:empty,#instruction:empty,#choose:empty{display:none}
+.options{margin-top:13px}
+#lesson .secondary,#lesson .cta{padding:10px 15px;min-height:44px}
+.actions{margin-top:16px}
+#next{margin-left:auto}
+#feedback:not(:empty){margin-top:17px;padding-top:14px;border-top:1px solid var(--line);text-wrap:pretty}
+#feedback strong{display:block;color:var(--aqua);font-size:18px;margin-bottom:5px}
+#feedback[data-state=retry] strong{color:var(--orange)}
+#feedback p+p{color:var(--hint);margin-top:7px;font-size:15px}
+#lesson[data-mode=free] #task{font-size:19px}
+#lesson[data-mode=free] #instruction{font-size:15px;color:var(--hint)}
+#theory{border-block:1px solid var(--line);margin-top:28px}
+#theory summary{font-weight:600;padding-block:18px;color:var(--sky)}
+.reading{display:grid;grid-template-columns:1fr 1fr;gap:32px;padding:0 0 24px}
+.reading h2{font-size:19px;margin-bottom:7px}
+.reading p+p{margin-top:10px;color:var(--hint)}
+#missing p{margin-bottom:18px}
+@media(max-width:980px){
+  #workspace{grid-template-columns:minmax(0,1.35fr) minmax(315px,1fr)}
+  .opening{align-items:start}
+  .modes button{padding:9px 12px}
+  #points span{font-size:13px}
+}
+@media(max-width:790px){
+  #lesson{padding-top:17px}
+  .opening{display:grid;gap:14px;margin-bottom:12px}
+  .headline{justify-content:space-between}
+  .headline h1{font-size:26px}
+  #guide{font-size:15px}
+  .modes{width:100%}
+  .modes button{flex:1;min-height:39px;padding-inline:4px}
+  #workspace{grid-template-columns:100%;grid-template-areas:"mission" "scene" "experiment";grid-template-rows:auto;row-gap:13px}
+  #lesson[data-mode=free] #workspace{grid-template-areas:"scene" "experiment" "mission";row-gap:5px}
+  #lesson[data-mode=free] #variables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px}
+  #lesson[data-mode=free] #variables label{gap:2px 4px}
+  #lesson[data-mode=free] #variables label:has(select){grid-template-columns:1fr;gap:4px;margin-bottom:7px}
+  #lesson[data-mode=free] #variables output{font-size:16px}
+  #lesson[data-mode=free] #variables span{font-size:14px}
+  #lesson[data-mode=free] .mission{border-top:1px solid var(--line);margin-top:14px;padding-top:6px}
+  #lesson[data-mode=free] #task{font-size:16px;font-weight:560}
+  #rail{margin-bottom:12px}
+  #predictions{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+  #predictions button{padding:9px 4px;justify-content:center;min-height:46px;font-size:14px;text-align:center;line-height:1.3}
+  #predictions b{display:none}
+  #task{font-size:18px}
+  #cue,#choose,#instruction{margin-top:6px;font-size:14px}
+  .scene{padding:10px 12px 12px}
+  #points{padding-block:10px}
+  #points b{font-size:15px}
+  #caption,#compare{font-size:13px}
+  #expression{font-size:18px}
+  #plot{margin:5px 0}
+  #variables{margin-top:11px}
+  #variables label{margin-bottom:6px}
+  #variables input{height:37px}
+  #theory{margin-top:20px}
+  .reading{grid-template-columns:1fr;gap:18px}
+}
+@media(max-width:480px){
+  .headline h1{font-size:23px}
+  #points div{padding-inline:2px}
+  #scene{margin-inline:-5px}
+  #counter,.quiet{font-size:14px}
+  #expression{font-size:17px}
+  .scene-top{gap:4px;flex-wrap:wrap}
+  #points b{font-size:14px}
+  #points span{font-size:12px}
+  .actions,.options{gap:7px}
+  #lesson .secondary,#lesson .cta{padding-inline:11px}
+}
+@media(max-width:355px){
+  #scene{padding-inline:9px}
+  #expression{font-size:16px}
+  #points b,#points span{font-size:12px}
+  #lesson .secondary,#lesson .cta{font-size:14px}
+  #predictions button{font-size:13px}
+}

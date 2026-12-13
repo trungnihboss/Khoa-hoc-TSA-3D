@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Bể nước và bóng phao · Phòng mô phỏng TSA</title>
+<link rel="stylesheet" href="../lab.css">
 <style>
 :root{font:16px/1.55 system-ui,sans-serif;color:#eaf4ff;background:#091320;--line:#294053;--panel:#101e2d;--water:#55dded;--light:#ffc875;--muted:#a8bdcf}
 *{box-sizing:border-box} body{margin:0} main{width:min(1360px,100% - 40px);margin:auto;padding:34px 0 50px}
@@ -35,21 +36,24 @@ details{margin-top:14px;color:var(--muted)} summary{cursor:pointer;color:#eaf4ff
 @media(max-width:850px){.workbench{grid-template-columns:1fr} main{width:calc(100% - 24px);padding-top:24px}}
 @media(max-width:440px){.metrics{grid-template-columns:1fr 1fr}.card-body{padding:12px}button,select{padding:6px 9px}svg text{font-size:18px}svg .small{font-size:16px}}
 </style>
+<link rel="stylesheet" href="../lesson.css">
 </head>
-<body>
+<body class="tank-page">
+<header id="mast"></header>
 <main>
-<header>
-  <a href="../" style="color:#55dded;display:inline-block;margin-bottom:13px">Danh mục mô phỏng</a>
-  <h1>Bể nước và bóng phao</h1>
-  <p>Nguồn sáng đứng yên dưới đáy. Bơm nước để nâng phao, rồi quan sát vùng bóng trên trần thay đổi thế nào.</p>
+<header class="station">
+  <div><div class="kicker"><span class="signal"></span> Quang học · Tốc độ biến thiên</div>
+  <h1>Bể nước và bóng phao</h1></div>
+  <div class="switch"><button id="explore" aria-pressed="true">Khám phá</button><button id="guide" aria-pressed="false">Học từng bước</button></div>
 </header>
+<p class="goal">Khi nước dâng đều, bóng có thu nhỏ đều? Thử dự đoán rồi bật bơm để kiểm tra.</p>
 <div class="workbench">
   <div>
     <section class="card" aria-labelledby="scene-title">
       <div class="card-body bar">
-        <h2 id="scene-title">Bể nước đang vận hành</h2>
+        <h2 id="scene-title">Quan sát bể</h2>
         <div class="toggle" aria-label="Góc nhìn">
-          <button type="button" id="perspective" aria-pressed="true">Phối cảnh 3D</button>
+          <button type="button" id="perspective" aria-pressed="true">Hình không gian</button>
           <button type="button" id="section" aria-pressed="false">Mặt cắt qua trục</button>
         </div>
       </div>
@@ -75,10 +79,22 @@ details{margin-top:14px;color:var(--muted)} summary{cursor:pointer;color:#eaf4ff
         <h2 id="chart-title">Diện tích bóng theo thời gian</h2>
         <p id="chart-help">Đường tiếp tuyến màu vàng biểu diễn tốc độ thay đổi tại thời điểm đang xem.</p>
       </div>
+      <div id="pair" hidden>
+        <label for="pair-clock" class="label-line">Cùng thời điểm <output id="pair-t" for="pair-clock"></output></label>
+        <input id="pair-clock" type="range" min="0" max="2" value="0" step="0.05" aria-label="So hai bể ở cùng thời điểm">
+        <table class="readings">
+          <thead><tr><th scope="col">Thí nghiệm</th><th scope="col">h (m)</th><th scope="col">A/π (m²)</th><th scope="col">Độ co/π<br>(m²/phút)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><i class="trace original"></i>Ban đầu</th><td id="old-h"></td><td id="old-area"></td><td id="old-loss"></td></tr>
+            <tr><th scope="row"><i class="trace changed"></i><span id="pair-name"></span></th><td id="new-h"></td><td id="new-area"></td><td id="new-loss"></td></tr>
+          </tbody>
+        </table>
+      </div>
       <svg id="chart" viewBox="0 0 760 242" role="img" aria-label="Diện tích bóng theo thời gian và tiếp tuyến tại thời điểm hiện tại"></svg>
     </section>
   </div>
   <aside>
+    <section class="card card-body" hidden id="coach" aria-label="Học từng bước"></section>
     <section class="card card-body" aria-labelledby="controls-title">
       <h2 id="controls-title">Điều kiện thí nghiệm</h2>
       <div class="form">
@@ -103,14 +119,14 @@ details{margin-top:14px;color:var(--muted)} summary{cursor:pointer;color:#eaf4ff
         </div>
         <div id="formula"></div>
         <details>
-          <summary>Giải thích kết quả tại mốc h = 2 m</summary>
+          <summary>Ví dụ với tham số mặc định, tia thẳng</summary>
           <p>Thể tích tăng Q mỗi phút. Vì tiết diện bể là πR², mực nước tăng h′ = Q/(πR²) = 0,5 m/phút.</p>
           <p>Tia qua mép phao cho hai tam giác đồng dạng. Với b là bán kính bóng, b/Z = r/h. Khi h = 2 m, b = 10 m và A = 100π m².</p>
-          <p>Đạo hàm A = πr²Z²/h² cho A′ = −50π m²/phút. Dấu âm cho biết bóng co lại; độ co là 50π m²/phút. Giá trị độ co sau khi chia π là <strong>50</strong>.</p>
+          <p>Đạo hàm A = πr²Z²/h² cho A′ = −50π m²/phút. Dấu âm cho biết bóng co lại. Độ co là 50π m²/phút. Giá trị độ co sau khi chia π là <strong>50</strong>.</p>
         </details>
         <details>
           <summary>Nguồn và giới hạn của mô hình</summary>
-          <p>Mô hình minh họa dùng hình học tia và bảo toàn thể tích. Mặt nước phẳng, phao mỏng và luôn đồng trục, nguồn sáng điểm. Bỏ qua độ chìm, sóng, tán xạ, hấp thụ và phần che của thành bể hoặc tường phòng. Trần được coi đủ rộng. Thành bể vẽ xuyên sáng để thấy các tia; độ cao thành bể chỉ để minh họa.</p>
+          <p>Mô hình minh họa dùng hình học tia và bảo toàn thể tích. Mặt nước phẳng, phao mỏng và luôn đồng trục, nguồn sáng điểm. Bỏ qua độ chìm, sóng, tán xạ, hấp thụ và phần che của thành bể hoặc tường phòng. Trần được coi đủ rộng. Thành bể vẽ xuyên sáng để thấy các tia. Độ cao thành bể chỉ để minh họa.</p>
           <p>Chế độ khúc xạ dùng chiết suất nước tương đối 4/3 và định luật Snell tại mặt phẳng nước–không khí. Nếu tia qua mép không truyền lên trần, không có ranh giới bóng hữu hạn trong mô hình này. Ở mép bể có thể có thêm hiệu ứng mà mô hình không xét. Chế độ này chỉ dùng để so sánh, còn ví dụ mặc định dùng tia thẳng.</p>
           <p>Tham khảo cho chế độ khúc xạ: OpenStax, <cite>Physics 16.2 — Refraction</cite>.</p>
         </details>
@@ -365,7 +381,8 @@ function setup(){
     if(state.playing&&!requested){requested=true;requestAnimationFrame(frame);}
   });
   $("reset").addEventListener("click",()=>{
-    Object.assign(state,defaults,{playing:false});$("mode").value=defaults.mode;constrain();render();
+    Object.assign(state,defaults,{playing:false,view:"perspective",compare:false});
+    $("compare").checked=false;$("speed").value="1";$("mode").value=defaults.mode;constrain();render();
   });
   for(const view of ["section","perspective"]) $(view).addEventListener("click",()=>{state.view=view;render();});
   constrain();
@@ -373,5 +390,6 @@ function setup(){
 }
 if (typeof document !== "undefined") setup();
 </script>
+<script type="module" src="../tank-lesson.mjs"></script>
 </body>
 </html>

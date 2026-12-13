@@ -3,18 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Mô phỏng TSA</title>
-  <link rel="stylesheet" href="style.css">
+  <title>Thư viện · TSA Interactive Lab</title>
+  <link rel="stylesheet" href="lab.css">
   <script type="module" src="catalog.mjs"></script>
 </head>
-<body>
-  <header><a href="../">Kho mô hình gốc</a><h1>Mô phỏng TSA</h1></header>
-  <label>Tìm mô hình <input type="search" placeholder="Tên, chuyên đề hoặc phương pháp"></label>
-  <label>Môn học <select>
-    <option value="">Tất cả</option><option>Toán</option><option>Vật lý</option>
-    <option>Hóa học</option><option>Sinh học</option>
-  </select></label>
-  <section id="recent"><h2>Mô hình mới</h2><ul class="cards"></ul></section>
-  <section><h2>Danh mục</h2><p id="status" role="status"></p><ul id="results" class="cards"></ul></section>
-</body>
-</html>
+<body >
+  <header id="mast"></header>
+  <main>
+    
+    <section class="wrap library" id="thu-vien" aria-labelledby="libtitle">
+      <div class="tools">
+        <h2 id="libtitle">Thư viện tương tác</h2>
+        <label class="search"><span id="glass"></span><input type="search" aria-label="Tìm trong thư viện" placeholder="Tìm chủ đề, mô hình, phương pháp…"></label>
+      </div>
+      <div class="filters"><div id="subjects" role="group" aria-label="Môn học"></div><span id="status" role="status"></span></div>
+      <ul id="results"></ul>
+      <div id="empty" hidden><p></p><button class="secondary">Xem tất cả</button></div>
+    </section>
+    <noscript>
+      <a href="./">Thư viện</a>
+      <a href="../phong-thi-nghiem-hoa-hoc-ao.html">Hóa học</a>
+      <a href="../dinh-luat-buc-xa-stefan-boltzmann.html">Bức xạ nhiệt</a>
+      <a href="../da-day-trao-nguoc-gerd-thoat-vi-hoanh.html">Hệ tiêu hóa</a>
+      <a href="../giao thoa sóng young.html">Giao thoa sóng</a>
+    </noscript>
+  </main>
+  <footer class="wrap">TSA Interactive Lab <a href="#mast">Lên đầu trang ↑</a></footer>
+</body></html>

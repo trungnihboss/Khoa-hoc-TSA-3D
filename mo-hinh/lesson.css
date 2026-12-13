@@ -1,0 +1,83 @@
+.tank-page{--muted:var(--hint);--water:var(--aqua);background:var(--bg);color:var(--fg);min-height:100vh}
+.tank-page #mast .brand svg{height:auto}
+.tank-page main{width:min(1232px,92%);padding-top:28px}
+.tank-page #mast button{padding:0 0 0 20px;border:0;border-radius:0;border-left:1px solid var(--line);background:none}
+.tank-page #mast svg.glyph{width:21px}
+.station,.switch,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.station h1{margin-top:10px;font-size:clamp(27px,3vw,40px)}
+.goal{margin-top:10px}
+.tank-page .card,.tank-page .metric{border-radius:9px}
+.tank-page .workbench{margin-top:21px;grid-template-columns:minmax(0,1.85fr) minmax(330px,1fr);gap:20px}
+.tank-page .card-body{padding:18px 20px}
+.tank-page .metrics{grid-template-columns:1fr 1fr}
+.tank-page svg#chart{background:#0b1826;border-radius:6px}
+.tank-page button,.tank-page select,.tank-page .metric{background:var(--bg);font-size:14px}
+.tank-page :is(.formula,.question,summary){color:var(--fg)}
+.tank-page .notice{color:var(--orange)}
+.tank-page button[aria-pressed=true]{background:var(--bg);color:var(--water)}
+.tank-page :is(button.primary,button.cta){background:#6ee8d6;color:#081320;border:0;padding:9px 14px;font-weight:700}
+.switch{border:1px solid var(--line);padding:4px;border-radius:9px;gap:2px;background:var(--panel)}
+.tank-page .switch button{border:0;border-radius:5px;font-weight:600;color:var(--muted);background:none}
+.tank-page .switch [aria-pressed=true]{color:var(--bg);background:var(--aqua)}
+.tank-page .transport{gap:10px 14px}
+#coach{border-top:3px solid var(--aqua);scroll-margin:20px}
+#coach h2{font-size:23px;margin:12px 0}
+#coach .prompt{font-weight:600;color:var(--fg);margin-top:16px}
+#coach .rail{display:flex;gap:5px;margin:14px 0}
+#coach .rail span{height:3px;background:var(--line);flex:1}
+#coach .rail .active{background:var(--aqua)}
+.choices{padding:14px 0;display:grid;gap:8px}
+.choices button{text-align:left;display:flex;align-items:center;gap:13px;border-radius:6px;padding:11px 12px;border:1px solid var(--line)}
+.choices b{color:var(--aqua)}
+.choices button:not(:disabled):hover{border-color:var(--aqua)}
+.choices button[data-grade=retry]{border-color:var(--orange);color:var(--orange)}
+.choices button[data-grade=correct]{border-color:var(--aqua);color:var(--aqua);opacity:1}
+.response{line-height:1.55;font-size:15px}
+.response.good{color:var(--aqua)}
+.response.retry{color:var(--orange)}
+.actions{margin-top:18px}
+.to-scene{display:none;color:var(--aqua)}
+#coach a{color:var(--aqua);text-decoration:underline;text-underline-offset:4px}
+.guided :is(aside section:not(#coach),.time,.toggle){display:none}
+.guided #scene-title{font-size:16px}
+.guided .detail{padding-block:13px;margin-top:12px}
+.guided .scene svg{max-height:42vh}
+.guided #chart{max-height:25vh}
+@media(max-width:900px){
+ .tank-page .workbench{grid-template-columns:1fr}
+ .guided aside{grid-row:1}
+ .guided .to-scene{display:inline}
+ .tank-page .card-body{padding:15px}
+ .guided .scene svg,.guided #chart{max-height:none}
+}
+@media(max-width:560px){
+ .tank-page main{padding-top:20px}
+ .tank-page .card-body{padding:13px}
+ .tank-page .kicker{font-size:11px;letter-spacing:1px}
+ .tank-page button{font-size:14px}
+ .tank-page .transport label{font-size:14px}
+ .tank-page #mast button{padding-left:12px}
+}
+
+.tank-page #mast .saved svg{height:21px}
+.tank-page #mast #storage-note{margin:4px 5%}
+.tank-page .card-body .bar{min-width:0}
+.tank-page .switch button:not([aria-pressed=true]):hover{color:var(--aqua)}
+.tank-page .metric{overflow-wrap:anywhere}
+.tank-page .workbench>div,.tank-page aside{min-width:0}
+
+.readings{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.readings th,.readings td{border-bottom:1px solid var(--line);text-align:right;padding:5px 4px}
+.readings thead th{font-size:13px;line-height:1.25;color:var(--hint);font-weight:550}
+.readings th:first-child{text-align:left}
+.trace{display:inline-block;width:20px;vertical-align:middle;margin-right:7px;border-top:3px solid}
+.trace.original{color:#c7aaff;border-top-style:dashed}
+.trace.changed{color:#55dded}
+[data-theme=light] .original{color:#7143bd}
+[data-theme=light] .changed{color:#007e8a}
+#pair-clock{margin:6px 0 10px}
+@media(max-width:500px){
+  .readings,.readings thead th{font-size:12px}
+  .readings th,.readings td{padding:6px 2px}
+  .trace{width:12px;margin-right:4px}
+}
