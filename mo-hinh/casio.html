@@ -1,99 +1,63 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="dark">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Casio Lab · TSA Interactive Lab</title>
-  <link rel="stylesheet" href="lab.css">
-  <link rel="stylesheet" href="lesson.css">
-  <link rel="stylesheet" href="casio.css">
-  <script type="module" src="casio.mjs"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>TSA Casio Engine · Máy tính khoa học</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23122633'/%3E%3Cpath d='M6 17h4l4 7 6-16h7' fill='none' stroke='%235de5c8' stroke-width='3'/%3E%3C/svg%3E">
+  <link href="engine/style.css" rel="stylesheet">
 </head>
 <body>
-<header id="mast"></header>
-<main class="wrap">
-  <div class="shelf">
-    <div><div class="kicker"><span class="signal"></span> fx-580VN X</div><h1>Casio Lab</h1></div>
-    <label class="search"><span id="glass"></span><input id="find" type="search" placeholder="Tìm bài Casio…" aria-label="Tìm bài Casio"></label>
-  </div>
-  <div id="tracks" role="group" aria-label="Chọn bài"></div>
-  <p id="nothing" role="status" hidden>Chưa có bài phù hợp. Thử “truy hồi” hoặc “thay số”.</p>
-  <section id="exercise" aria-labelledby="heading">
-    <div class="intro-lab"><div><small id="field"></small><h2 id="heading"></h2></div><button id="keep" class="pin"></button></div>
-    <p id="problem"></p>
-    <div class="studio">
-      <div class="controls">
-        <div class="modebar" role="group" aria-label="Cách học">
-          <button id="learn">Từng phím</button><button id="try">Tự bấm</button><button id="demoMode">Trình diễn</button>
-        </div>
-        <div class="counter"><span id="count"></span><a id="keysJump" href="#instruction">Bàn phím ↓</a><button id="resetAll">↺ Từ đầu</button></div>
-        <progress id="meter" aria-label="Tiến độ chuỗi phím"></progress>
-      </div>
-      <div class="guide-step">
-        <div id="instruction" aria-live="polite" aria-atomic="true" tabindex="-1">
-          <h3 id="action"></h3>
-          <p id="why"></p>
-        </div>
-        <details id="reason">
-          <summary id="concept"></summary>
-          <div id="tilePicture" hidden>
-            <svg viewBox="0 0 330 86" role="img" aria-label="Ba cách xếp ở mép phải, gồm một viên đứng, hai viên nằm hoặc một viên vuông. Phần mờ bên trái là phần còn phải lát.">
-              <g stroke="currentColor" stroke-dasharray="3 3" fill="none" opacity=".6">
-                <path d="M65 7H9v52h56M152 7h-32v52h32M263 7h-32v52h32"/>
-              </g>
-              <g stroke-width="1.5">
-                <rect x="66" y="7" width="26" height="52" rx="3" fill="currentColor" fill-opacity=".2" stroke="currentColor"/>
-                <g fill="var(--sky)" fill-opacity=".2" stroke="var(--sky)">
-                  <rect x="153" y="7" width="52" height="25" rx="3"/><rect x="153" y="34" width="52" height="25" rx="3"/>
-                </g>
-                <rect x="264" y="7" width="52" height="52" rx="3" fill="var(--orange)" fill-opacity=".2" stroke="var(--orange)"/>
-              </g>
-              <g fill="var(--fg)" font-size="13" text-anchor="middle"><text x="51" y="79">Viên đứng</text><text x="162" y="79">Cặp ngang</text><text x="273" y="79">Viên vuông</text></g>
-            </svg>
-          </div>
-          <p id="reasonText"></p>
-        </details>
-        <div id="compareScreen" hidden>
-          <button id="different" class="secondary">Chưa khớp</button>
-          <button id="confirm" class="cta">Đã khớp →</button>
-        </div>
-        <p id="tip" role="status"></p>
-      </div>
-      <section class="apparatus-lab screen" aria-label="Bàn phím luyện tập">
-        <div class="topline"><span>Minh họa fx-580VN X</span><span>P.tính thường</span></div>
-        <div id="lcd" aria-live="polite" aria-atomic="true">
-          <div id="expression"></div><output id="result"></output><span id="alpha" hidden>ALPHA</span>
-        </div>
-        <div id="board" role="group" aria-label="Các phím dùng trong bài"></div>
-        <p class="fine">Bàn phím rút gọn. Chỉ mô phỏng chuỗi phím của bài này.</p>
-      </section>
-      <div class="actions">
-        <button class="secondary" id="back">← Lùi</button>
-        <button id="pauseLab">Tạm dừng</button>
-        <label hidden id="speedLab">Tốc độ <select id="tempo"><option value="3000">0,5×</option><option value="1500" selected>1×</option><option value="750">2×</option></select></label>
-        <button class="cta" hidden id="playLab">Phát</button>
-        <button class="cta" id="next">Tiếp →</button>
-        <a class="cta" id="practiceJump" href="#practice" hidden>Vận dụng ↓</a>
-      </div>
-      <div class="warning"><strong>Điểm dễ nhầm</strong><p id="limit"></p></div>
+  <header><div class="bar">
+    <a class="brand" href="../index.html" aria-label="Về TSA Interactive Lab"><svg aria-hidden="true" viewBox="0 0 42 40"><path d="M3 33 20 4l6 10-11 19Z" fill="currentColor"/><path d="M19 33 28 17l10 16Z" fill="#47c6fa"/><circle cx="34" cy="7" r="4" fill="#ffb865"/></svg>TSA <span>Interactive Lab</span></a>
+    <div class="product">Casio Engine <small>1.0</small></div>
+    <div class="topactions">
+      <a id="lib" href="index.html" title="Thư viện V3"></a>
+      <button id="help" aria-label="Hướng dẫn" title="Hướng dẫn"></button>
+      <button id="theme" aria-label="Đổi giao diện"></button>
     </div>
-    <section id="practice" aria-labelledby="practiceTitle" hidden>
-      <h2 id="practiceTitle">Thử với bài mới</h2>
-      <div id="check"></div>
-      <a id="connect"></a>
-    </section>
-    <section id="sequence" aria-labelledby="sequenceTitle" hidden>
-      <h2 id="sequenceTitle">Đối chiếu hai cách tính</h2>
-      <p id="sequenceRule"></p>
-      <label for="nValue">Chỉ số <output id="nRead" for="nValue"></output></label>
-      <input type="range" min="1" max="5" step="1" id="nValue">
-      <div class="comparison" aria-live="polite">
-        <div><b>Lặp từ đầu</b><p id="byStep"></p></div>
-        <div><b id="altTitle">Chuẩn hóa</b><p id="byRule"></p></div>
+  </div></header>
+  <nav id="flows" aria-label="Chế độ học và sử dụng"></nav>
+  <main>
+    <section id="machine" aria-label="Máy tính khoa học">
+      <div class="case">
+        <div class="nameplate"><strong>TSA <i>SCIENTIFIC</i></strong><small>fx-580VN X</small></div>
+        <div class="glass">
+          <div class="lcd" id="lcd" role="group" aria-label="Màn hình máy tính">
+            <div id="status"></div>
+            <div id="expression"></div>
+            <div id="answer"></div>
+          </div>
+        </div>
+        <div id="keypad"></div>
       </div>
+      <div class="under"><span id="keyState" aria-live="polite"></span><button id="jump" type="button">Mở bảng bên dưới ↓</button></div>
+      <div id="mobileGuide"></div>
     </section>
-  </section>
-</main>
-<footer class="wrap">TSA Interactive Lab<a href="#mast">Lên đầu trang ↑</a></footer>
-</body>
-</html>
+    <section id="desk" aria-label="Công cụ và bài học">
+      <div id="intro"></div>
+      <div id="coach"></div>
+      <div id="workspace"></div>
+      <div id="drawer"></div>
+      <div id="notice" role="status"></div>
+    </section>
+  </main>
+  <footer><span>TSA Casio Engine 1.0 · Mô phỏng độc lập phục vụ luyện thi TSA</span><a href="casio-v3.html" id="legacy">Casio Lab V3 ↗</a></footer>
+  <dialog id="dialog"><div id="dialogBody"></div><form method="dialog"><button aria-label="Đóng" class="close">×</button></form></dialog>
+  <div class="sr" aria-live="polite" id="live"></div>
+  <noscript>Hãy bật JavaScript trong trình duyệt để dùng bộ tính cục bộ.</noscript>
+  <script src="engine/math.js"></script>
+  <script src="engine/modes.js"></script>
+  <script src="engine/keys.js"></script>
+  <script src="engine/editor.js"></script>
+  <script src="engine/memory.js"></script>
+  <script src="engine/forms.js"></script>
+  <script src="engine/menu.js"></script>
+  <script src="engine/machine.js"></script>
+  <script src="engine/v3.js"></script>
+  <script src="engine/tutorial.js"></script>
+  <script src="engine/display.js"></script>
+  
+  <script src="engine/ui.js"></script>
+</body></html>
