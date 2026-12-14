@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quay và gập bảng 5 × 5 · Toán TSA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#091320;color:#edf5ff;font:16px/1.55 system-ui,sans-serif}
+main{width:min(950px,92%);margin:26px auto 60px}
+a,strong,summary{color:#70e5d5}
+h1,h2{line-height:1.2;letter-spacing:-.03em;margin:.6em 0}
+h1{font-size:clamp(28px,5vw,44px)}
+p{margin:.6em 0}
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;margin:24px 0}
+.frame{position:relative;margin:0 auto;width:min(100%,398px);isolation:isolate}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:#587087;aspect-ratio:1;padding:3px}
+button,select{font:inherit;cursor:pointer;border:1px solid #587087;color:inherit;background:#162b40;border-radius:9px;padding:10px 13px;min-height:44px}
+button:hover,select:hover{border-color:#70e5d5}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #f7b546;outline-offset:2px;z-index:4}
+#grid button{border:0;border-radius:2px;padding:0;background:#faf9ef;color:#142335;font-weight:700;font-size:20px}
+#grid .black{background:#0a1018;color:white}
+#grid .miss{box-shadow:inset 0 0 0 4px #ef693d}
+#axis{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#turn{background:#70e5d5;color:#0a2429;font-weight:650}
+#result{padding:12px 0;min-height:80px;border-top:1px solid #40556a}
+.note{color:#bdcedf;font-size:15px}
+details{border-top:1px solid #40556a;padding:16px 0}
+summary{font-weight:650;cursor:pointer;font-size:19px}
+li{margin:12px 0}
+@media(max-width:740px){.lab{grid-template-columns:1fr;gap:12px}main{margin-top:16px}#result{min-height:0}}
+</style>
+<main>
+<a href="../index.html">← Thư viện TSA</a>
+<h1>Quay và gập bảng 5 × 5</h1>
+<p>Hai nhóm X và Y đang khác màu. Nếu xoay cả bảng một phần tư vòng, hình có đổi không? Nếu gập đôi thì sao?</p>
+<div class="lab">
+<div>
+<div class="frame">
+<div id="grid" aria-label="Bảng màu 5 hàng, 5 cột"></div>
+<svg id="axis" viewBox="0 0 100 100" aria-hidden="true">
+<line id="mirror" stroke="#e94675" opacity=".65" stroke-width=".7" stroke-dasharray="2 1"/>
+<circle id="dot" cx="70" cy="10" r="3" fill="#00bba1" stroke="#083735" stroke-width=".5"/>
+</svg>
+</div>
+<p class="note">Chạm một ô để đổi màu cả nhóm. Các chữ chỉ dùng để theo dõi vị trí. Chấm xanh đánh dấu một ô X.</p>
+</div>
+<section>
+<h2>1. Theo dõi chấm xanh</h2>
+<p>Quay cả bảng đã tô. So màu ở từng vị trí trước và sau khi quay.</p>
+<div class="buttons"><button id="turn">Quay 90° ↻</button><button id="reset">Làm lại</button></div>
+<p id="rotation" aria-live="polite"></p>
+<h2>2. Thử gập theo đường hồng</h2>
+<div class="buttons">
+<select id="direction" aria-label="Trục gập"><option>Trục dọc</option><option>Trục ngang</option><option>Đường chéo ↘</option><option>Đường chéo ↗</option></select>
+<button id="fold">Gập thử</button>
+</div>
+<div id="result" aria-live="polite"></div>
+<button id="match">Tô Y cùng màu X</button>
+</section>
+</div>
+<details open><summary>Lời giải · Vì sao hai nhóm nghiêng phải cùng màu?</summary>
+<ol>
+<li><b>Đếm theo phép quay.</b> T đứng yên. Mỗi ô khác đi qua bốn vị trí phân biệt trước khi trở về chỗ cũ. Hai nhóm có chung một ô thì trùng nhau hoàn toàn. Vậy có 24 ÷ 4 = 6 nhóm bốn ô và một nhóm tâm. Riêng phép quay cho 2⁷ = 128 cách.</li>
+<li><b>Thử một nếp gập.</b> Nhìn hàng đầu. Gập dọc đưa X ở cột 4 đến Y ở cột 2. Bốn nhóm A, B, C, D và tâm T đều giữ nguyên từng nhóm. Chỉ X và Y đổi chỗ cho nhau, nên hai nhóm này phải cùng màu.</li>
+<li><b>Vì sao xét trục dọc là đủ?</b> Hình vuông có bốn trục có thể dùng. Gập dọc rồi quay ảnh lần lượt 0°, 90°, 180°, 270° cho đúng bốn phép phản xạ ấy. Vì mọi phép quay này đều giữ nguyên hình tô, nếu một phép phản xạ giữ nguyên hình thì cả bốn đều giữ nguyên. Hãy đổi trục trên bảng để tự kiểm.</li>
+<li><b>Đếm lại.</b> Có sáu lựa chọn màu độc lập cho T, A, B, C, D và nhóm ghép X–Y. Mỗi lựa chọn có hai màu. Vậy có <strong>2⁶ = 64 cách tô</strong>.</li>
+</ol>
+<p>Điểm dễ nhầm là đòi trục đánh dấu phải đứng yên khi quay. Đề chỉ so màu của 25 ô. Trục dọc quay thành trục ngang vẫn là một trục đối xứng của hình ban đầu nếu gập dọc đã khớp.</p>
+</details>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const groups = ['AYBXA','XCDCY','BDTDB','YCDCX','AXBYA'].join('');
+const axes = [[50,0,50,100],[0,50,100,50],[0,0,100,100],[0,100,100,0]];
+const reflect = [(r,c)=>[r,4-c],(r,c)=>[4-r,c],(r,c)=>[c,r],(r,c)=>[4-c,4-r]];
+const grid = get('grid');
+let black, turns, tested;
+const cells = Array.from(groups,(name,i)=>{
+  const cell = document.createElement('button');
+  cell.textContent = name;
+  cell.onclick = ()=>{
+    if(black.has(name)) black.delete(name);
+    else black.add(name);
+    draw();
+  };
+  grid.append(cell);
+  return cell;
+});
+function draw(){
+  const axis = get('direction').selectedIndex;
+  ['x1','y1','x2','y2'].forEach((key,i)=>get('mirror').setAttribute(key,axes[axis][i]));
+  const [x,y] = [[75,5],[95,75],[25,95],[5,25]][turns];
+  get('dot').setAttribute('cx',x);
+  get('dot').setAttribute('cy',y);
+  let misses = 0;
+  cells.forEach((cell,i)=>{
+    const r=Math.floor(i/5), c=i%5;
+    const [a,b]=reflect[axis](r,c);
+    const dark=black.has(groups[i]);
+    const mismatch=dark!==black.has(groups[5*a+b]);
+    if(mismatch) misses++;
+    cell.classList.toggle('black',dark);
+    cell.classList.toggle('miss',tested && mismatch);
+    cell.setAttribute('aria-label','Hàng '+(r+1)+', cột '+(c+1)+', nhóm '+groups[i]+(dark?', đen':', trắng'));
+  });
+  get('rotation').textContent='Góc quay '+turns*90+'° · Màu khớp ở cả 25 ô.';
+  get('result').textContent=!tested?'Dự đoán xem ô X sẽ chồng lên chữ nào.':
+    misses?'Có '+misses/2+' cặp lệch màu (viền cam). Mỗi ô X chồng lên một ô Y.':'Khớp tất cả các cặp. Thử chọn một trục khác để kiểm tra.';
+}
+function reset(){
+  turns=0;
+  tested=false;
+  black=new Set(['A','D','X']);
+  get('direction').selectedIndex=0;
+  draw();
+}
+get('turn').onclick=()=>{
+  turns=(turns+1)%4;
+  draw();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    for(const element of [grid,get('dot')]){
+      element.animate([{transform:'rotate(-90deg)'},{transform:'rotate(0deg)'}],{duration:550,easing:'ease-in-out'});
+    }
+  }
+};
+get('dot').style.transformOrigin='50% 50%';
+get('fold').onclick=()=>{
+  tested=true;
+  draw();
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const angle=[0,90,-45,45][get('direction').selectedIndex];
+    const flip=scale=>'rotate('+angle+'deg) scaleX('+scale+') rotate('+(-angle)+'deg)';
+    grid.animate([{transform:flip(1)},{transform:flip(-1)},{transform:flip(-1)},{transform:flip(1)}],{duration:1300,easing:'ease-in-out'});
+  }
+};
+get('direction').onchange=draw;
+get('match').onclick=()=>{
+  if(black.has('X')) black.add('Y');
+  else black.delete('Y');
+  tested=true;
+  draw();
+};
+get('reset').onclick=reset;
+reset();
+</script>
+</html>

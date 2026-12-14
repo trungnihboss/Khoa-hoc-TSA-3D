@@ -1,5 +1,25 @@
 export const models = [
   {
+    "id": "SIM-MATH-002",
+    "title": "Quay và gập bảng 5 × 5",
+    "subject": "Toán",
+    "topic": "Đếm cách tô màu",
+    "method": "Quỹ đạo qua phép quay, đối xứng trục",
+    "kind": "standalone",
+    "page": "trai-nghiem/bang-xoay.html",
+    "source": "Minh họa tự dựng từ phép quay và phản xạ trên lưới vuông.",
+    "status": "verified",
+    "added": "2026-12-14",
+    "focus": "So sánh hai nhóm ô tạo thành hai hình vuông nghiêng.",
+    "guide": "Tô từng nhóm, quay bảng rồi gập thử theo một trục.",
+    "limits": "Bảng vuông 5 × 5, hai màu, các ô cùng nhóm quay luôn cùng màu. Có lời giải.",
+    "parameters": [],
+    "subjects": [
+      "Toán"
+    ],
+    "url": "./trai-nghiem/bang-xoay.html"
+  },
+  {
     "id": "SIM-MATH-001",
     "title": "Đỉnh và trục đối xứng của parabol",
     "subject": "Toán",
