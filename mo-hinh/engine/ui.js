@@ -74,7 +74,8 @@ function flowTo(nextFlow,t=lesson){
     $('legacy').href='casio-v3.html?bai='+t.slug;
   }
   const url=new URL(location.href);
-  if(tutor&&library.indexOf(t)<4)url.searchParams.set('bai',t.slug);else url.searchParams.delete('bai');
+  if(tutor&&library.indexOf(t)<5)url.searchParams.set('bai',t.slug);else url.searchParams.delete('bai');
+  if(url.hash.startsWith('#tsa1=')&&t!==linked)url.hash='';
   if(url.href!==location.href)try{history.replaceState(null,'',url.href)}catch{/* Some file: contexts cannot rewrite the query. */}
   for(const b of $('flows').children)b.setAttribute('aria-pressed',b.dataset.arg===flow);
   $('flows').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
@@ -435,8 +436,25 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer!=null){stop();render()}});
+let linked;
+function openSkill(){
+  const hash=location.hash;
+  if(!hash.startsWith('#tsa1='))return;
+  try{
+    if(hash.length>12000)throw Error();
+    const bytes=Uint8Array.from(atob(hash.slice(6).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+    const spec=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    linked=g.TSATutorial.importSkill(spec);
+    flowTo('learn',linked);
+  }catch{
+    flowTo('free',library[0]);
+    showDialog('Không mở được bài','<p>Liên kết bị lỗi, mã bài đã có hoặc kết quả kiểm tra không khớp. Hãy xin lại liên kết từ Codex.</p>');
+  }
+}
 const query=new URLSearchParams(location.search),lessonFromURL=library.find(t=>t.slug===query.get('bai'));
-flowTo(lessonFromURL?'learn':'free',lessonFromURL||library[0]);
+if(location.hash.startsWith('#tsa1='))openSkill();
+else flowTo(lessonFromURL?'learn':'free',lessonFromURL||library[0]);
+addEventListener('hashchange',openSkill);
 const api={
   version:'1.0-preview',getState:()=>m.save(),saveState:()=>m.save(),display:()=>m.display(),press,
   sendKeys:keys=>{if(!Array.isArray(keys)||keys.length>500)throw Error('Chuỗi tối đa 500 phím');for(const k of keys){press(k);if(m.s.error||tutor?.repair||tutor?.stop)break}return m.save()},

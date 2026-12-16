@@ -79,7 +79,8 @@ function keyHTML(k){
   const name=k.id,kind=['SHIFT','ALPHA','MENU','ON'].includes(name)?'round':/^(LEFT|RIGHT|UP|DOWN)$/.test(name)?'arrow':name==='AC'||name==='DEL'?'clear':name==='='?'equal':'';
   const label=name==='frac'?'<span class="fracIcon">▭<b></b>▭</span>':name==='x^□'?'x<sup>□</sup>':name==='∫'?'∫<small>ₐᵇ</small>':name==='log'?'log<sub>□</sub>':escape(k.label);
   const desc=[k.label,k.shift?'SHIFT '+k.shift:'',k.alpha?'ALPHA '+k.alpha:'',k.base].filter(Boolean).join(' · ');
-  return '<button type="button" data-key="'+escape(name)+'" class="key '+kind+'" aria-label="'+escape(k.label)+'" title="'+escape(desc)+'"><span class="legends"><span>'+escape(k.shift)+'</span><em>'+escape(k.alpha)+'</em><i>'+escape(k.base)+'</i></span><span class="cap">'+label+'</span></button>';
+    const top=kind==='round'?'<strong>'+escape(name)+'</strong><span>'+escape(k.shift)+'</span>':'<span>'+escape(k.shift)+'</span><em>'+escape(k.alpha)+'</em><i>'+escape(k.base)+'</i>';
+    return '<button type="button" data-key="'+escape(name)+'" class="key '+kind+'" aria-label="'+escape(k.label)+'" title="'+escape(desc)+'"><span class="legends">'+top+'</span><span class="cap">'+(kind==='round'?'':label)+'</span></button>';
 }
 function buildKeys(){
   const keys=g.TSAKeys.keys,slice=(a,b)=>keys.slice(a,b).map(keyHTML).join('');

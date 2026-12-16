@@ -106,5 +106,19 @@ class Tutor {
     if(c.done)this.playing=false;
   }
 }
-g.TSATutorial={library,Tutor,createLesson,preflight,matchExpected,close,fingerprint};
+// Accept only lesson data. Replay from the standard reset state.
+function importSkill(spec){
+  const {id,title,problem,sequence,expected,why,limit='',finish=''}=spec;
+  if(!/^tsa-[a-z0-9-]{1,38}$/.test(id)||typeof id!=='string'||!Array.isArray(sequence)||
+    !Array.isArray(why)||why.length!==sequence.length||sequence.some(k=>typeof k!=='string')||
+    [title,problem,limit,finish,...why].some(v=>typeof v!=='string'||v.length>500||/[<>\x00-\x08]/.test(v))||
+    why.some(v=>!v.trim())||!Number.isFinite(expected))throw Error('Dữ liệu bài không hợp lệ');
+  return createLesson({id,title,problem,sequence,expected,why,limit,finish});
+}
+g.TSATutorial={library,Tutor,createLesson,importSkill,preflight,matchExpected,close,fingerprint};
+importSkill({id:'tsa-chon-nhom',title:'Tổ hợp · Chọn nhóm',problem:'Có bao nhiêu cách chọn 3 bạn từ 12 bạn để lập nhóm không phân vai?',sequence:['1','2','SHIFT','÷','3','='],expected:220,why:['Nhập hàng chục của tổng số bạn.','Hoàn tất số 12.','Bật chức năng màu vàng.','Chọn nCr vì đổi thứ tự không tạo nhóm mới.','Mỗi nhóm gồm 3 bạn.','Tính số nhóm khác nhau.'],limit:'Nếu phân biệt vai trò, cần xét thứ tự.',finish:'Mỗi nhóm bị đếm 3! lần khi xếp theo thứ tự. Lấy 12 × 11 × 10 chia cho 6 được 220.'});
+Object.assign(library.find(t=>t.slug==='tsa-chon-nhom'),{
+  question:{text:'Nếu ba bạn lần lượt giữ ba vai trò khác nhau, dùng phím nào?',answers:[['nCr','Đổi vai trò tạo ra một cách phân công mới.'],['nPr','Đúng. Ba vị trí phân biệt cho 12 × 11 × 10 cách.']],correct:1},
+  link:'casio.html?bai=tsa-chon-nhom',linkLabel:'Luyện lại cách chọn nhóm'
+});
 })(globalThis);
