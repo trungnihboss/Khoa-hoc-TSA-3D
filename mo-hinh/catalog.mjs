@@ -56,7 +56,12 @@ function start() {
     item.querySelector("h3").textContent=title;
     item.querySelector("p").textContent=desc;
     const pic=item.querySelector(".art");
-    if(model.id==="SIM-PHYS-001"){
+    if(model.id==="SIM-MATH-003"){
+      pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
+        <defs><pattern id="gridL" width="17" height="17" patternUnits="userSpaceOnUse"><path d="M17 0H0V17" fill="none" stroke="#233c54" stroke-width="2"/></pattern></defs>
+        <g transform="translate(82 17)"><path fill="#71e3c1" d="M0 0H68V68H0Z"/><path fill="#b7dafa" d="M0 68H136V136H0Z"/>
+        <path fill="url(#gridL)" d="M0 0H68V68H136V136H0Z"/><rect x="17" y="34" width="34" height="68" stroke="#f75b39" stroke-width="5" fill="none"/></g></svg>`;
+    }else if(model.id==="SIM-PHYS-001"){
       pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
         <g fill="none" stroke="#31516a" opacity=".65"><path d="M20 35H280M20 70H280M20 105H280M20 140H280M50 10V160M100 10V160M150 10V160M200 10V160M250 10V160"/></g>
         <g stroke-linejoin="round" stroke-linecap="round" fill="none">

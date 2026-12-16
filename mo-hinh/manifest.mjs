@@ -1,5 +1,25 @@
 export const models = [
   {
+    "id": "SIM-MATH-003",
+    "title": "Chia để trị trên lưới chữ L",
+    "subject": "Toán",
+    "topic": "Đếm hình chữ nhật và hình vuông",
+    "method": "Chia trường hợp, đếm bù và nguyên lý bao hàm – loại trừ",
+    "kind": "standalone",
+    "page": "trai-nghiem/luoi-l.html",
+    "source": "Minh họa tự dựng từ lưới ô vuông đơn vị, kiểm bằng cách duyệt các cặp góc.",
+    "status": "verified",
+    "added": "2026-12-16",
+    "focus": "Khi chia lưới, hình nào bị bỏ sót hoặc đếm hai lần?",
+    "guide": "Chọn hai góc, đổi cách chia rồi tự kiểm tra dự đoán.",
+    "limits": "Chỉ đếm hình có cạnh theo đường lưới. Hình chữ nhật gồm cả hình vuông. Có lời giải mở theo yêu cầu.",
+    "parameters": [],
+    "subjects": [
+      "Toán"
+    ],
+    "url": "./trai-nghiem/luoi-l.html"
+  },
+  {
     "id": "SIM-MATH-002",
     "title": "Quay và gập bảng 5 × 5",
     "subject": "Toán",

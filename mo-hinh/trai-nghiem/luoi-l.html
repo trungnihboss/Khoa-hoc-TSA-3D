@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chia để trị trên lưới chữ L · TSA</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:#132e45;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1060px,94%);margin:auto;padding:24px 0 48px}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between}
+a,b{color:#066959}a{text-decoration:none;font-weight:700}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;margin:16px 0 2px}h2{font-size:21px;line-height:1.3}
+button,select,input{font:inherit;font-size:15px;background:white;color:inherit;border:1px solid #bccdd5;border-radius:10px;padding:10px 13px;cursor:pointer;font-weight:600}
+button:hover,summary:hover{background:#e5f4f0}button[aria-pressed=true],.primary{background:#104b49;color:white;border-color:#104b49}.primary:hover{background:#11605d}
+section{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;margin-top:14px;align-items:start}
+article,figure,details{background:white;margin:0;border-radius:18px;padding:22px;border:1px solid #dbe4ec}
+figure{text-align:center;padding:14px}svg{width:min(100%,450px);display:block;margin:auto;touch-action:manipulation}
+small,figcaption{font-size:14px;color:#456076}nav{margin:14px 0}nav button{flex:1}
+#feedback{background:#fff2e8;padding:13px;border-radius:10px;color:#803311;margin:14px 0;min-height:80px}
+.row{margin:10px 0}.step{font-size:13px;letter-spacing:.09em;font-weight:750;color:#066959;margin-bottom:8px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700}details p{margin:10px 0}
+input{width:100px}table{width:100%;border-collapse:collapse;text-align:center}td,th{padding:5px;border-bottom:1px solid #dde7ec}
+circle{cursor:pointer}circle:hover,circle:focus{fill:#ff724a;outline:none;stroke:#702811;stroke-width:2}
+@media(max-width:760px){section{grid-template-columns:1fr;gap:10px}main{padding-top:12px}article,details{padding:15px}svg{max-width:345px}button,select{padding:9px;font-size:14px}figure{padding:8px}nav{margin:8px 0}h1{margin-top:8px}}
+</style>
+<main>
+<header><a href="../index.html?mon=Toán">← Thư viện TSA</a><select id="size" aria-label="Kích thước mỗi khối"><option value="4">Bài gốc · 4 × 4</option><option value="2">Thử nhỏ · 2 × 2</option><option value="3">Luyện thêm · 3 × 3</option></select></header>
+<h1>Chia để trị trên lưới chữ L</h1>
+<p>Chia bảng thì dễ. Làm thế nào để mỗi hình được đếm đúng một lần?</p>
+<nav><button id="cut">1 · Cắt ngang</button><button id="cover">2 · Chồng hai khối</button><button id="count">3 · Tự đếm</button></nav>
+<section>
+<figure><svg id="grid" viewBox="-28 -28 456 456" aria-label="Chọn hai nút lưới đối diện"></svg>
+<figcaption id="legend"></figcaption>
+<div class="row" style="justify-content:center"><button id="rect">Chữ nhật vắt qua</button><button id="square">Vuông vắt qua</button><button id="corner">Góc dưới trái</button></div>
+</figure>
+<article>
+<div class="step" id="label"></div><h2 id="question"></h2><p id="hint"></p>
+<div id="feedback" aria-live="polite"></div>
+<div id="explore"><p id="idea"></p><button class="primary" id="next"></button></div>
+<div id="quiz" hidden>
+<div class="row"><button id="all">Chữ nhật</button><button id="sq">Hình vuông</button></div>
+<small id="rule"></small>
+<form class="row"><input type="number" min="0" required aria-label="Dự đoán số hình" placeholder="Số hình"><button class="primary">Kiểm tra</button></form>
+<p id="result" role="status"></p>
+<details id="answer"><summary>Xem cách tính và đối chiếu</summary><div id="math"></div></details>
+</div>
+</article></section>
+<details><summary>Vì sao hai cách chia đều dùng được?</summary>
+<p><b>Cắt ngang.</b> Mỗi hình hoặc nằm trọn phía trên, hoặc nằm trọn phía dưới, hoặc có ô ở cả hai phía. Chỉ chạm đường chia thì vẫn thuộc một phía. Ba nhóm này tách biệt nên cộng được.</p>
+<p><b>Chồng hai khối.</b> Một hình vươn lên trên chỉ có thể nằm trong dải dọc bên trái vì góc trên phải bị khuyết. Mọi hình còn lại đều nằm trong dải ngang bên dưới. Chỉ những hình nằm trọn trong góc dưới trái mới thuộc cả hai dải. Trừ một bản của chúng.</p>
+<p><b>Thử lại.</b> Đổi sang bảng nhỏ ở đầu trang. Trước khi đếm, hãy tìm một hình mà cách cắt ngang bỏ sót và một hình được cả hai dải tính đến.</p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id), input=document.querySelector('input');
+let n=4, step=0, squareOnly=false, box, first=null;
+const C=x=>x*(x-1)/2;
+function example(kind){
+ first=null;
+ box=kind===0?[0,n-1,n,n+1+(n===2?1:0)]:kind===1?[0,n-1,2,n+1]:[0,n,n,2*n];
+ draw()
+}
+function choose(x,y){
+ if(!first){first=[x,y];box=null;draw();return}
+ let [a,b]=first;first=null;
+ if(a===x||b===y||Math.max(x,a)>n&&Math.min(y,b)<n){
+ draw();$('feedback').textContent=a===x||b===y?'Hai điểm cùng hàng hoặc cùng cột. Chọn lại hai góc đối diện.':'Khung đi vào phần khuyết ở trên phải. Thử chọn hai góc khác.';return
+ }
+ box=[Math.min(x,a),Math.min(y,b),Math.max(x,a),Math.max(y,b)];draw()
+}
+function draw(){
+ const u=200/n, overlap=step===1;
+ let s='<path fill="#a1e8d0" d="M0 0H200V200H0Z"/><path fill="#c7e3ff" d="M0 200H400V400H0Z"/>';
+ if(overlap)s+='<path fill="#d4c3f9" d="M0 200H200V400H0Z"/>';
+ for(let i=0;i<=2*n;i++){
+ const v=i*u;
+ s+='<path stroke="#587181" fill="none" stroke-width="1.35" d="M'+v+' '+(i<=n?0:200)+'V400M0 '+v+'H'+(i<n?200:400)+'"/>';
+ }
+ s+=overlap?'<rect width="200" height="400" stroke="#008368" stroke-width="5" fill="none"/><rect y="200" width="400" height="200" stroke="#216cca" stroke-width="5" fill="none" stroke-dasharray="10 4"/>':'<path d="M-12 200H210" stroke="#152e43" stroke-width="4" stroke-dasharray="8 4"/>';
+ let msg='Chọn một nút lưới rồi chọn góc đối diện.';
+ if(box){
+ const [x,y,r,b]=box,w=r-x,h=b-y, cross=y<n&&b>n, twice=y>=n&&r<=n;
+ s+='<rect x="'+x*u+'" y="'+y*u+'" width="'+w*u+'" height="'+h*u+'" stroke="#ce4216" fill="#ff863a" fill-opacity=".2" stroke-width="7"/>';
+ msg=(w===h?'Hình vuông ':'Chữ nhật ')+w+' × '+h+'. ';
+ msg+=overlap?(twice?'Cả hai khối đều chứa trọn hình này. Cộng hai kết quả sẽ tính nó hai lần.':r<=n?'Chỉ khối dọc chứa trọn hình này.':'Chỉ khối ngang chứa trọn hình này.'):
+ cross?'Hình có ô ở cả trên và dưới. Đếm riêng hai phần sẽ bỏ sót nó.':b<=n?'Hình nằm trọn trong phần trên.':'Hình nằm trọn trong phần dưới.';
+ if(step===2&&squareOnly&&w!==h)msg+=' Hai cạnh khác nhau nên loại khi đếm hình vuông.'
+ }else if(first)msg='Đã chọn góc thứ nhất. Chọn góc đối diện để khép hình.';
+ for(let y=0;y<=2*n;y++)for(let x=0;x<=2*n;x++)if(y>=n||x<=n){
+ let active=first&&x===first[0]&&y===first[1];
+ s+='<circle role="button" tabindex="0" aria-label="Cột '+x+', hàng '+y+'" cx="'+x*u+'" cy="'+y*u+'" r="'+(active?9:4.5)+'" fill="'+(active?'#ce4216':'#183f52')+'" stroke="transparent" stroke-width="32" data-x="'+x+'" data-y="'+y+'"/>'
+ }
+ s+='<g text-anchor="middle" fill="#28465b" font-size="17" font-weight="600"><text x="300" y="85">Phần khuyết</text><text x="300" y="111">'+n+' × '+n+'</text></g>';
+ $('grid').innerHTML=s;$('feedback').textContent=msg;
+ $('legend').textContent=overlap?'Viền xanh lá · khối dọc / Viền xanh lam · khối ngang / Tím · phần chung':'Xanh lá · '+n+' × '+n+'   /   Xanh lam · '+2*n+' × '+n+'   /   Nét đứt · đường chia'
+}
+function quiz(){
+ $('answer').open=false;input.value='';$('result').textContent='';
+ $('all').setAttribute('aria-pressed',!squareOnly);$('sq').setAttribute('aria-pressed',squareOnly);
+ $('rule').textContent=squareOnly?'Chỉ đếm hình vuông có cạnh theo đường lưới.':'Tính cả hình vuông. Chỉ dùng cạnh theo đường lưới.';
+ let a=0,b=0,c=0,rows='';
+ if(squareOnly){
+ for(let k=1;k<=n;k++){
+ const t=n-k+1,l=2*n-k+1;
+ a+=t*t;b+=t*l;c+=t*(k-1);
+ rows+='<tr><td>'+k+'</td><td>'+t*t+'</td><td>'+t*l+'</td><td>'+t*(k-1)+'</td></tr>'
+ }
+ }else{a=C(n+1)**2;b=C(n+1)*C(2*n+1);c=C(n+1)*n*n}
+ const total=a+b+c;
+ $('math').innerHTML=(squareOnly?
+ '<p>Với cạnh k, đếm các vị trí của góc trên trái. Khối rộng W, cao H cho (W − k + 1)(H − k + 1) vị trí.</p><p>Hình qua đường chia có từ 1 đến k − 1 hàng phía trên và '+(n+1)+' − k vị trí ngang. Cạnh dài hơn '+n+' không vừa.</p><table><tr><th>Cạnh</th><th>Trên</th><th>Dưới</th><th>Vắt qua</th></tr>'+rows+'</table>':
+ '<p>Chọn hai đường dọc và hai đường ngang. Gọi C(t, 2) = t(t − 1)/2.</p><p>Trên có C('+(n+1)+', 2)² = '+a+' hình. Dưới có C('+(2*n+1)+', 2) × C('+(n+1)+', 2) = '+b+' hình.</p><p>Để vắt qua, chọn 2 trong '+(n+1)+' đường dọc bên trái, 1 trong '+n+' đường ngang phía trên và 1 trong '+n+' đường ngang phía dưới. Loại đường chia. Có '+C(n+1)+' × '+n+' × '+n+' = '+c+' hình.</p>')+
+ '<p><b>Cắt ngang</b><br>'+a+' + '+b+' + '+c+' = <b>'+total+'</b></p><p><b>Chồng hai khối</b><br>Hai khối bằng nhau khi xoay. Trừ phần chung một lần.<br>'+b+' + '+b+' − '+a+' = <b>'+total+'</b></p>';
+ document.querySelector('form').onsubmit=e=>{e.preventDefault();let v=input.valueAsNumber;
+ $('result').textContent=v===total?'Đúng rồi! Hãy đổi kích thước để thử lại.':v===a+b?'Bạn vừa đếm riêng hai phần. Hãy thử nút “Vuông vắt qua”.':v===2*b?'Thử chọn một hình trong góc dưới trái. Bạn đã tính nó mấy lần?':v<total?'Còn thiếu hình. Thử xét từng nhóm.':'Kết quả hơi lớn. Kiểm tra xem nhóm nào bị tính hai lần.'}
+}
+function show(i){
+ step=i;['cut','cover','count'].forEach((id,j)=>$(id).setAttribute('aria-pressed',j===i));
+ $('label').textContent=['01   /   TÌM HÌNH BỊ SÓT','02   /   TÌM HÌNH BỊ TRÙNG','03   /   KIỂM TRA'][i];
+ $('question').textContent=['Hai phần đã đủ chưa?','Hình nào được tính hai lần?','Có tất cả bao nhiêu hình?'][i];
+ $('hint').textContent=['Chạm hai nút lưới để chọn hai góc đối diện. Thử đặt một góc ở phần xanh lá, góc kia ở phần xanh lam.','Giữ nguyên hình khi đổi cách chia. Thử nút “Góc dưới trái” rồi xem khối nào chứa trọn khung cam.','Chọn loại hình rồi nhập dự đoán. Bạn có thể quay lại hai cách chia để đối chiếu.'][i];
+ $('idea').textContent=i===0?'Hãy chia các hình thành ba nhóm theo vị trí của chúng so với nét đứt. Nhóm thứ ba có hai cạnh ngang nằm ở hai phía khác nhau.':'Đếm khối dọc và khối ngang rồi trừ một lần các hình nằm trọn trong vùng tím. Chỉ có một phần hình chạm vùng tím thì chưa đủ để bị đếm trùng.';
+ $('next').textContent=i===0?'Thử chồng hai khối →':'Tự đếm →';
+ $('quiz').hidden=i!==2;$('explore').hidden=i===2;draw()
+}
+$('grid').onclick=e=>{if(e.target.dataset.x!==undefined)choose(+e.target.dataset.x,+e.target.dataset.y)};
+$('grid').onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();let t=e.target;t.dispatchEvent(new MouseEvent('click',{bubbles:true}));$('grid').querySelector('[data-x="'+t.dataset.x+'"][data-y="'+t.dataset.y+'"]')?.focus()}};
+['rect','square','corner'].forEach((id,i)=>$(id).onclick=()=>example(i));
+['cut','cover','count'].forEach((id,i)=>$(id).onclick=()=>show(i));
+$('next').onclick=()=>show(step+1);
+$('all').onclick=()=>{squareOnly=false;quiz();draw()};$('sq').onclick=()=>{squareOnly=true;quiz();draw()};
+$('size').onchange=()=>{n=+$('size').value;example(0);quiz();show(step)};
+example(0);quiz();show(0)
+</script></html>
