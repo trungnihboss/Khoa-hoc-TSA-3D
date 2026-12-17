@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b111b">
+<title>Phòng Hóa học 3D · TSA Interactive Lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2365e4d4' d='M8 2h8v2h-1v5l6 11q0 2-2 2H5q-2 0-2-2L9 9V4H8zm3 2v6l-2 4h6l-2-4V4z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../lab.css">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"../../vendor/r187/build/three.module.js","three/addons/":"../../vendor/r187/addons/"}}</script>
+</head>
+<body>
+<header id="mast"></header>
+<main class="wrap" id="lab">
+ <div class="lab-heading">
+  <div class="title"><div class="over"><span data-icon="flask"></span> Phòng Hóa học 3D <i></i><span id="family">Axit – bazơ</span></div>
+   <h1 id="title">Axit, bazơ và màu chỉ thị</h1>
+  </div>
+  <div class="heading-actions">
+   <a class="linky" href="../../phong-thi-nghiem-hoa-hoc-ao.html">Phòng 2D <span data-icon="arrow"></span></a>
+   <button id="pin" class="sq" aria-label="Lưu mô hình"></button>
+   <button id="choose" class="line-btn"><span data-icon="grid"></span><span>Đổi thí nghiệm</span><span data-icon="down"></span></button>
+  </div>
+ </div>
+ <div id="workspace">
+  <section class="desk" aria-label="Thao tác thí nghiệm">
+   <div id="viewport">
+    <canvas id="canvas" aria-label="Bàn thí nghiệm 3D. Kéo dụng cụ hoặc dùng các nút dưới bàn." tabindex="0"></canvas>
+    <div class="float top-left">
+     <div class="lens" aria-label="Chế độ quan sát">
+      <button id="macro" aria-pressed="true"><span data-icon="cube"></span>3D</button>
+      <button id="micro" aria-pressed="false"><span data-icon="atom"></span>Vi mô</button>
+     </div>
+    </div>
+    <div class="float top-right">
+     <button class="glass-btn" id="zoom" title="Xem cận cảnh" aria-label="Xem cận cảnh" aria-pressed="false" data-icon="zoom"></button>
+     <button class="glass-btn" id="wide" title="Mở rộng bàn" aria-label="Mở rộng bàn" aria-pressed="false" data-icon="wide"></button>
+    </div>
+    <div class="vlabel" id="label-a"><b>A</b><strong>NaOH</strong><span>100 mL</span></div>
+    <div class="vlabel" id="label-b"><b>B</b><strong>HCl</strong><span>100 mL</span></div>
+    <div id="microview" hidden><canvas id="particles" aria-label="Chuyển động hạt trong bình B, minh họa không theo tỉ lệ"></canvas>
+     <div id="species"></div><div id="micronote"></div></div>
+    <div id="paused" hidden>Tạm dừng</div>
+    <div id="boot" role="status"><span class="spin"></span><b>Đang chuẩn bị bàn thí nghiệm…</b>
+     <a href="../../phong-thi-nghiem-hoa-hoc-ao.html">Mở phòng 2D</a></div>
+   </div>
+   <div class="console">
+    <div class="control">
+     <button class="action" id="pour"><span data-icon="pour"></span><span id="pourtext">Rót dung dịch</span></button>
+     <button class="line-btn" id="stir"><span data-icon="stir"></span><span>Khuấy</span></button>
+     <div class="spacer"></div>
+     <button id="speed" title="Đổi tốc độ" aria-label="Đổi tốc độ">1×</button>
+     <button class="sq" id="pause" data-icon="pause" title="Tạm dừng" aria-label="Tạm dừng"></button>
+     <button class="sq" id="reset" data-icon="reset" title="Đặt lại" aria-label="Đặt lại"></button>
+    </div>
+    <div class="tiltbar" id="tiltbar">
+     <label for="tilt" id="tiltlabel">Góc nghiêng A</label>
+     <input id="tilt" type="range" min="0" max="105" step="1" value="0"><output for="tilt" id="angle">0°</output>
+    </div>
+    <div id="extras"></div>
+   </div>
+   <div class="instruction"><span data-icon="hand"></span><span id="note">Kéo cốc A tới miệng bình B và giữ để rót.</span></div>
+  </section>
+  <aside class="panel">
+    <div class="instrument">
+     <div class="panelhead"><h2 id="reading-title">Số đo bình B</h2><span class="sensor" id="status">Trực tiếp</span></div>
+     <div class="metrics">
+       <div><div id="primary-label">pH</div><strong id="primary">—</strong><small id="unit"></small></div>
+       <div><div id="volume-label">Thể tích</div><strong id="volume">—</strong><small id="volunit">mL</small></div>
+       <div><div id="temp-label">Nhiệt độ</div><strong id="temperature">—</strong><small id="tempunit">°C</small></div>
+     </div>
+     <div class="chart-row">
+      <h3 id="chart-title">Đường cong pH</h3>
+      <button id="table" title="Mở bảng số liệu"><span data-icon="table"></span>Số liệu</button>
+     </div>
+     <svg id="plot" viewBox="0 0 342 162" role="img" aria-label="Đồ thị kết quả thí nghiệm"></svg>
+     <div id="xlegend"></div>
+     <div class="live-info" id="caption"></div>
+    </div>
+    <div class="prediction">
+     <div class="over"><span data-icon="idea"></span>Dự đoán</div>
+     <p id="question"></p>
+     <div id="choices"></div>
+     <p class="feedback" id="feedback" role="status" hidden></p>
+    </div>
+    <div class="explain">
+      <div class="equation" id="formula"></div>
+      <details id="detail">
+       <summary>Giải thích hiện tượng<span data-icon="down"></span></summary>
+       <p id="mechanism"></p><p id="amounts"></p>
+       <h3>Giới hạn mô hình</h3><p id="limits"></p>
+       <div class="sources" id="sources"></div>
+      </details>
+    </div>
+  </aside>
+ </div>
+ <div class="footrow"><span>Mô phỏng học tập · Không dùng làm hướng dẫn thực hành.</span><span id="connection" aria-live="polite"></span><button id="help"><span data-icon="help"></span>Cách sử dụng</button></div>
+</main>
+<dialog id="dialog"><div class="dialog-head"><h2 id="dtitle"></h2><button class="sq" id="close" aria-label="Đóng" data-icon="close"></button></div><div id="dialog-body"></div></dialog>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

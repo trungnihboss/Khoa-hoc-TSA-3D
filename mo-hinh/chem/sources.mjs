@@ -1,0 +1,21 @@
+export const references=Object.freeze({
+  "acid": "https://openstax.org/books/chemistry-2e/pages/14-7-acid-base-titrations",
+  "precip": "https://openstax.org/books/chemistry-2e/pages/15-1-precipitation-and-dissolution",
+  "cal": "https://openstax.org/books/chemistry-2e/pages/5-2-calorimetry",
+  "carbonate": "https://chem.libretexts.org/Courses/Skyline_College/Chemistry_410%3A_Chemistry_for_Health_Sciences_Laboratory_Manual/06%3A_Mole_Ratios_and_Reaction_Stoichiometry/6.01%3A_Mole_Ratios_and_Reaction_Stoichiometry_Lab_Procedure",
+  "pb": "https://chem.libretexts.org/Bookshelves/Inorganic_Chemistry/Supplemental_Modules_and_Websites_%28Inorganic_Chemistry%29/Descriptive_Chemistry/Elements_Organized_by_Block/2_p-Block_Elements/Group_14%3A_The_Carbon_Family/1Group_14%3A_General_Chemistry/Chemistry_of_Aqueous_Lead%28II%29_Ions",
+  "cu": "https://chem.libretexts.org/Bookshelves/Analytical_Chemistry/Qualitative_Analysis_of_Common_Cations_in_Water_%28Malik%29/1%3A_Chemical_Principles/1.1%3A_Solubility",
+  "ksp": "https://chem.libretexts.org/Bookshelves/Introductory_Chemistry/Introductory_Chemistry_%28CK-12%29/19%3A_Equilibrium/19.11%3A_Solubility_Product_Constant_%28left%28_K_textsp_right%29%29",
+  "cell": "https://chem.libretexts.org/Courses/Howard_University/General_Chemistry%3A_An_Atoms_First_Approach/Unit_7%3A_Thermodynamics_and_Electrochemistry/Chapter_19%3A_Electrochemistry/Chapter_19.4%3A_Electrochemical_Cells_and_Thermodynamics",
+  "nernst": "https://openstax.org/books/chemistry/pages/17-4-the-nernst-equation",
+  "kinetics": "https://openstax.org/books/chemistry-2e/pages/12-4-integrated-rate-laws",
+  "arrhenius": "https://openstax.org/books/chemistry-2e/pages/12-5-collision-theory",
+  "heat": "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/Supplemental_Modules_%28Physical_and_Theoretical_Chemistry%29/Thermodynamics/Energies_and_Potentials/Enthalpy/Enthalpy_Change_of_Neutralization",
+  "indicator": "https://chem.libretexts.org/Courses/Duke_University/CHEM_210D%3A_Modern_Applications_of_Chemistry/3%3A_Textbook-_Modern_Applications_of_Chemistry/08%3A_Acids_and_Bases/8.02%3A_Additional_Aspects_of_Acid-Base_Equilibria/8.2.08%3A_pH_Calculations_for_AcidBase_Titrations",
+  "types": "https://openstax.org/books/chemistry-2e/pages/4-2-classifying-chemical-reactions",
+  "nacl": "https://chem.libretexts.org/Courses/Anoka-Ramsey_Community_College/Introduction_to_Chemistry/14%3A_Solutions/14.02%3A_Solution_Terminology",
+  "bicarb": "https://chem.libretexts.org/Courses/De_Anza_College/Foundations_of_General%2C_Organic%2C_and_Biological_Chemistry%3A_An_Integrated_Approach/11%3A_Acids_and_Bases/11.06%3A_Acid_Base_Reactions",
+  "btb": "https://chem.libretexts.org/Bookshelves/General_Chemistry/ChemPRIME_%28Moore_et_al.%29/14%253A_Ionic_Equilibria_in_Aqueous_Solutions/14.09%253A_Indicators",
+  "beer": "https://chem.libretexts.org/Bookshelves/Physical_and_Theoretical_Chemistry_Textbook_Maps/Supplemental_Modules_%28Physical_and_Theoretical_Chemistry%29/Spectroscopy/Electronic_Spectroscopy/Electronic_Spectroscopy_Basics/The_Beer-Lambert_Law",
+  "cuKsp": "https://chem.libretexts.org/Courses/Nassau_Community_College/General_Chemistry_II/07%3A_Appendices/7.07%3A_Solubility_Products"
+});

@@ -1,0 +1,35 @@
+{
+  "id": "SIM-CHEM-001",
+  "title": "Phòng Hóa học 3D",
+  "subject": "Hóa học",
+  "topic": "Rót, chuẩn độ và quan sát 8 thí nghiệm trên bàn 3D.",
+  "method": "Dự đoán, thay một biến và đối chiếu phương trình với đồ thị",
+  "kind": "standalone",
+  "page": "lab3d/index.html",
+  "source": "Mô hình TSA tự dựng bằng Blender và Three.js. Thông số và điều kiện tham chiếu OpenStax Chemistry 2e cùng Chemistry LibreTexts, dẫn theo bài.",
+  "status": "verified",
+  "added": "2026-12-17",
+  "focus": "Trung hòa, pH, chất chỉ thị, tốc độ phản ứng, AgCl, kết tủa, độ tan, nhiệt hóa học, khuếch tán, pin Daniell và cấu tạo dụng cụ.",
+  "guide": "Chọn thí nghiệm, dự đoán, thay đổi điều kiện và đọc đồ thị. Kéo cốc A sang B để rót hoặc dùng nút và thanh điều khiển.",
+  "limits": "Tính theo các mô hình lý tưởng có ghi giới hạn. Hình ảnh dòng chảy và các hạt mang tính minh họa. Cần WebGL 2, có phòng 2D dự phòng.",
+  "parameters": [
+    {
+      "key": "tilt",
+      "label": "Góc nghiêng yêu cầu (°)",
+      "min": 0,
+      "max": 105,
+      "initial": 0,
+      "step": 1
+    },
+    {
+      "key": "speed",
+      "label": "Tốc độ phát",
+      "values": [
+        0.25,
+        0.5,
+        1
+      ],
+      "initial": 1
+    }
+  ]
+}

@@ -71,16 +71,11 @@ function start() {
           <line x1="60" y1="-8" x2="60" y2="128" stroke="#f472b6" stroke-width="2.5" stroke-dasharray="5 3"/>
         </g></svg>`;
     }else if(model.id==="SIM-CHEM-001"){
-      pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
-        <defs><linearGradient id="gChem3d" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f2842"/><stop offset="100%" stop-color="#091525"/></linearGradient></defs>
-        <rect width="300" height="170" fill="url(#gChem3d)"/>
-        <g stroke="#7dd3fc" stroke-width="2" fill="none">
-          <path d="M106 38v26l-24 68q-2 8 7 8h62q9 0 7-8l-24-68V38"/><ellipse cx="120" cy="38" rx="14" ry="3.5"/>
-          <path d="M192 58v74q0 8 8 8h34q8 0 8-8V58"/><ellipse cx="217" cy="58" rx="25" ry="4.5"/>
-        </g>
-        <path d="M95 110q25 5 50 0l7 21q2 6-5 6H93q-7 0-5-6Z" fill="#ec4899" fill-opacity=".68"/>
-        <path d="M194 94q23 4 46 0v37q0 6-6 6h-34q-6 0-6-6Z" fill="#38bdf8" fill-opacity=".62"/>
-        <circle cx="120" cy="24" r="3.5" fill="#fbcfe8"/><text x="24" y="30" fill="#70e5d5" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700">3D PBR · GLB</text></svg>`;
+      const thumbnail=document.createElement("img");
+      thumbnail.src=new URL("../assets/3d/chemistry.jpg",import.meta.url).href;
+      thumbnail.alt="";thumbnail.width=640;thumbnail.height=384;
+      thumbnail.style.cssText="display:block;width:100%;height:100%;object-fit:cover";
+      pic.append(thumbnail);
     }else if(model.id==="SIM-PHYS-001"){
       pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
         <g fill="none" stroke="#31516a" opacity=".65"><path d="M20 35H280M20 70H280M20 105H280M20 140H280M50 10V160M100 10V160M150 10V160M200 10V160M250 10V160"/></g>
