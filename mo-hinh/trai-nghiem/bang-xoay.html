@@ -56,10 +56,10 @@ li{margin:12px 0}
 <button id="fold">Gập thử</button>
 </div>
 <div id="result" aria-live="polite"></div>
-<button id="match">Tô Y cùng màu X</button>
+<button id="match" hidden>Tô Y cùng màu X</button>
 </section>
 </div>
-<details open><summary>Lời giải · Vì sao hai nhóm nghiêng phải cùng màu?</summary>
+<details id="solution" hidden><summary>Lời giải sau khi gập thử</summary>
 <ol>
 <li><b>Đếm theo phép quay.</b> T đứng yên. Mỗi ô khác đi qua bốn vị trí phân biệt trước khi trở về chỗ cũ. Hai nhóm có chung một ô thì trùng nhau hoàn toàn. Vậy có 24 ÷ 4 = 6 nhóm bốn ô và một nhóm tâm. Riêng phép quay cho 2⁷ = 128 cách.</li>
 <li><b>Thử một nếp gập.</b> Nhìn hàng đầu. Gập dọc đưa X ở cột 4 đến Y ở cột 2. Bốn nhóm A, B, C, D và tâm T đều giữ nguyên từng nhóm. Chỉ X và Y đổi chỗ cho nhau, nên hai nhóm này phải cùng màu.</li>
@@ -111,6 +111,8 @@ function draw(){
 function reset(){
   turns=0;
   tested=false;
+  get('solution').open=false;
+  get('solution').hidden=get('match').hidden=true;
   black=new Set(['A','D','X']);
   get('direction').selectedIndex=0;
   draw();
@@ -127,6 +129,7 @@ get('turn').onclick=()=>{
 get('dot').style.transformOrigin='50% 50%';
 get('fold').onclick=()=>{
   tested=true;
+  get('solution').hidden=get('match').hidden=false;
   draw();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const angle=[0,90,-45,45][get('direction').selectedIndex];

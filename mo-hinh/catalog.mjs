@@ -61,6 +61,26 @@ function start() {
         <defs><pattern id="gridL" width="17" height="17" patternUnits="userSpaceOnUse"><path d="M17 0H0V17" fill="none" stroke="#233c54" stroke-width="2"/></pattern></defs>
         <g transform="translate(82 17)"><path fill="#71e3c1" d="M0 0H68V68H0Z"/><path fill="#b7dafa" d="M0 68H136V136H0Z"/>
         <path fill="url(#gridL)" d="M0 0H68V68H136V136H0Z"/><rect x="17" y="34" width="34" height="68" stroke="#f75b39" stroke-width="5" fill="none"/></g></svg>`;
+    }else if(model.id==="SIM-MATH-002"){
+      pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
+        <g transform="translate(90 25)">
+          <rect width="120" height="120" rx="6" fill="#162b40" stroke="#4c6b88" stroke-width="2"/>
+          <g fill="#faf9ef"><rect x="6" y="6" width="20" height="20"/><rect x="94" y="6" width="20" height="20"/><rect x="6" y="94" width="20" height="20"/><rect x="94" y="94" width="20" height="20"/><rect x="50" y="50" width="20" height="20" fill="#70e5d5"/></g>
+          <g fill="#e94675"><rect x="72" y="6" width="20" height="20"/><rect x="94" y="72" width="20" height="20"/><rect x="28" y="94" width="20" height="20"/><rect x="6" y="28" width="20" height="20"/></g>
+          <g fill="#38bdf8" opacity=".85"><rect x="28" y="6" width="20" height="20"/><rect x="94" y="28" width="20" height="20"/><rect x="72" y="94" width="20" height="20"/><rect x="6" y="72" width="20" height="20"/></g>
+          <line x1="60" y1="-8" x2="60" y2="128" stroke="#f472b6" stroke-width="2.5" stroke-dasharray="5 3"/>
+        </g></svg>`;
+    }else if(model.id==="SIM-CHEM-001"){
+      pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
+        <defs><linearGradient id="gChem3d" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f2842"/><stop offset="100%" stop-color="#091525"/></linearGradient></defs>
+        <rect width="300" height="170" fill="url(#gChem3d)"/>
+        <g stroke="#7dd3fc" stroke-width="2" fill="none">
+          <path d="M106 38v26l-24 68q-2 8 7 8h62q9 0 7-8l-24-68V38"/><ellipse cx="120" cy="38" rx="14" ry="3.5"/>
+          <path d="M192 58v74q0 8 8 8h34q8 0 8-8V58"/><ellipse cx="217" cy="58" rx="25" ry="4.5"/>
+        </g>
+        <path d="M95 110q25 5 50 0l7 21q2 6-5 6H93q-7 0-5-6Z" fill="#ec4899" fill-opacity=".68"/>
+        <path d="M194 94q23 4 46 0v37q0 6-6 6h-34q-6 0-6-6Z" fill="#38bdf8" fill-opacity=".62"/>
+        <circle cx="120" cy="24" r="3.5" fill="#fbcfe8"/><text x="24" y="30" fill="#70e5d5" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700">3D PBR · GLB</text></svg>`;
     }else if(model.id==="SIM-PHYS-001"){
       pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
         <g fill="none" stroke="#31516a" opacity=".65"><path d="M20 35H280M20 70H280M20 105H280M20 140H280M50 10V160M100 10V160M150 10V160M200 10V160M250 10V160"/></g>
@@ -82,12 +102,18 @@ function start() {
       const demo=document.createElement("canvas");
       pic.append(demo);
       resize.observe(demo);
-    }else{
+    }else if(model.key){
       const glyph=document.createElement("strong");
       glyph.className="keyart";
       const label=document.createElement("kbd");label.textContent=model.key;
       const outcome={"LAB-ANS":"x²","LAB-CALC":"x = ?","LAB-RECUR":"uₙ","LAB-TILE":"Sₙ"};
-      glyph.append(label," → "+outcome[model.id]);
+      glyph.append(label,outcome[model.id]?" → "+outcome[model.id]:"");
+      pic.append(glyph);
+    }else{
+      const glyph=document.createElement("strong");
+      glyph.className="keyart";
+      const label=document.createElement("kbd");label.textContent=model.subjects[0];
+      glyph.append(label," · "+(model.topic||title));
       pic.append(glyph);
     }
     bookmark(item.querySelector(".pin"),model.id,title);

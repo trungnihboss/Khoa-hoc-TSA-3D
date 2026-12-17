@@ -421,7 +421,7 @@
   .toast.warn { border-color: var(--accent-red); color: #ff8a80; }
   @keyframes fadeInToast { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
 
-  /* Responsive */
+  /* Responsive & Mobile 390x844 Optimization (V4 Foundation Fix) */
   @media (max-width: 900px) {
     .right-sidebar { width: 240px; }
     .item-drawer { width: 176px; }
@@ -429,6 +429,64 @@
     .inspector-grid { grid-template-columns: 1fr; }
     .nav-btn span.hide-sm { display: none; }
     .toast-container { right: 16px; }
+  }
+  @media (max-width: 760px) {
+    .navbar {
+      height: auto; min-height: 44px; flex-wrap: wrap; padding: 6px 8px; gap: 5px;
+    }
+    .logo { font-size: 13px; margin-right: 2px; gap: 5px; }
+    .logo-icon { width: 24px; height: 24px; font-size: 13px; }
+    .nav-left, .nav-right { gap: 4px; }
+    .nav-btn { padding: 4px 7px; font-size: 11px; }
+    .mode-switcher { order: 3; width: 100%; justify-content: stretch; }
+    .mode-tab { flex: 1; justify-content: center; padding: 4px 8px; font-size: 11px; }
+    .app-body { height: calc(100vh - 82px); }
+    .right-sidebar {
+      position: absolute; right: 0; top: 0; bottom: 0; width: 252px;
+      box-shadow: -8px 0 24px rgba(0,0,0,0.55);
+    }
+    .right-sidebar.collapsed { width: 48px; box-shadow: none; }
+    .cat-rail { width: 48px; padding: 6px 2px; gap: 4px; }
+    .rail-btn { width: 42px; padding: 6px 2px; }
+    .rail-btn svg { width: 18px; height: 18px; }
+    .rail-btn span { font-size: 8.5px; }
+    .item-drawer { width: 204px; }
+    .guide-banner {
+      top: 8px; left: 8px; right: 56px; max-width: none; padding: 7px 10px;
+    }
+    .guide-title { font-size: 11.5px; }
+    .guide-steps { font-size: 11px; padding-left: 15px; }
+    .canvas-toolbar {
+      left: 8px; right: 56px; bottom: 8px; flex-wrap: wrap;
+      justify-content: center; padding: 4px 6px; gap: 3px;
+    }
+    .tb-btn { padding: 3px 6px; font-size: 11px; }
+    .inspector-bar { height: 155px; }
+  }
+  .model-note {color:#9ccbe5;font-size:12px;line-height:1.4}
+  .rxn-sim-btn:disabled {opacity:.65;cursor:default}
+  @media(max-width:900px){
+    body{display:flex;flex-direction:column;height:100dvh}
+    .navbar{flex:none}
+    .app-body{flex:1;min-height:0;height:auto}
+    .inspector-grid{overflow-y:auto;display:block}
+    .insp-col{overflow:visible}
+    .inspector-header-left{flex-wrap:wrap;gap:5px;font-size:10px}
+    .inspector-header{min-height:36px;padding:0 7px}
+    .inspector-bar.collapsed{height:36px}
+    .inspector-bar{height:min(240px,38dvh)}
+    .inspector-toggle{min-height:34px;padding:6px;flex-shrink:0}
+    .rxn-card{flex-direction:column;align-items:stretch;overflow-wrap:anywhere}
+    .rxn-info{min-width:0}
+    .rxn-title{flex-wrap:wrap}
+    .rxn-title .badge{white-space:nowrap}
+    .inspector-grid{padding-bottom:12px}
+    .modal-body{padding:10px}
+    .guide-banner{max-height:28%;overflow-y:auto}
+    .canvas-toolbar{max-width:calc(100% - 66px);transform:none}
+    .logo span{font-size:0}
+    .logo span::after{content:"Hóa 2D";font-size:13px}
+    .tb-btn{min-height:32px}
   }
 </style>
 </head>
@@ -459,6 +517,9 @@
   </div>
 
   <div class="nav-right">
+
+
+
     <button class="nav-btn primary" id="btnEncyclopedia">
       <span>📚</span><span class="hide-sm" data-i18n="encyclopedia">Bách khoa Phản ứng</span>
     </button>
@@ -668,6 +729,7 @@
 <!-- Toast Container -->
 <div class="toast-container" id="toastContainer"></div>
 
+<script src="./mo-hinh/chem/core.js"></script>
 <script>
 /* ============================================================================
    1. BILINGUAL I18N DICTIONARY (MẶC ĐỊNH TIẾNG VIỆT 100%)
@@ -911,9 +973,9 @@ const REACTIONS_DB = [
   {
     id: "r04", category: "acidBase", reactants: ["HCl", "NH3"], products: ["NH4Cl"],
     balancedEq: "HCl + NH₃ → NH₄Cl", netIonicEq: "H⁺ + NH₃ → NH₄⁺",
-    conditions: [], enthalpy: "exothermic", deltaT: 10, gas: { formula: "NH₄Cl(s)", color: "rgba(245,248,255,0.75)", fume: true },
-    name: { en: "Ammonia + HCl White Fumes", vi: "Khói trắng Amoni Clorua" },
-    phenomenon: { en: "Dense white fumes of ammonium chloride (NH₄Cl) rise from the vessel.", vi: "Xuất hiện khói trắng dày đặc của muối Amoni clorua (NH₄Cl)." }
+    conditions: [], enthalpy: "exothermic", deltaT: 10,
+    name: {en:"Aqueous ammonia + HCl",vi:"Dung dịch amoniac và HCl"},
+    phenomenon: {en:"Ammonium ions form in water.",vi:"NH₃ nhận proton tạo NH₄⁺ trong nước. Khói trắng đặc trưng cho hai khí gặp nhau."}
   },
   {
     id: "r05", category: "acidBase", reactants: ["Na2CO3", "HCl"], products: ["NaCl", "H2O", "CO2"],
@@ -2349,10 +2411,10 @@ const TEMPLATES_DB = [
     ]
   },
   {
-    id: "t05", cat: "acidBase", diff: "easy", eq: "HCl + NH₃ → NH₄Cl (White Fumes)",
-    name: { en: "Ammonia + HCl White Smoke", vi: "Khói trắng Amoni Clorua" },
+    id: "t05", cat: "acidBase", diff: "easy", eq: "HCl + NH₃ → NH₄Cl (aq)",
+    name: {en:"Aqueous ammonia + HCl",vi:"Dung dịch amoniac và HCl"},
     equip: { en: "Beaker (HCl), NH₃ Bottle", vi: "Cốc (HCl), Chai NH₃" },
-    steps: { en: ["Pour NH₃ into the HCl beaker to generate dense white NH₄Cl fumes."], vi: ["Rót NH₃ vào cốc chứa HCl để tạo khói trắng dày đặc NH₄Cl."] },
+    steps: {en:["Track ammonium salt in water."],vi:["Theo dõi lượng muối amoni trong nước."]},
     setup: [
       { type: "beaker", x: 270, y: 330, contents: { HCl: 0.15, H2O: 1.0 } },
       { type: "bottle", x: 440, y: 320, chemId: "NH3" }
@@ -2422,7 +2484,7 @@ const TEMPLATES_DB = [
     id: "t12", cat: "redox", diff: "medium", eq: "2Na + 2H₂O → 2NaOH + H₂↑",
     name: { en: "Sodium in Water + Phenolphthalein", vi: "Natri tác dụng Nước + Phenolphtalein" },
     equip: { en: "Beaker (Water + Phen.), Sodium Metal (Na)", vi: "Cốc (Nước + Phen.), Kim loại Natri (Na)" },
-    steps: { en: ["Drag the Sodium (Na) bottle over the water beaker.", "Watch the violent exothermic reaction turn the water vivid magenta!"], vi: ["Kéo chai Natri (Na) lại miệng cốc nước để thả vào.", "Quan sát phản ứng tỏa nhiệt mãnh liệt và nước chuyển đỏ hồng!"] },
+    steps: {en:["Theory only. No simulation or practical instructions."],vi:["Chỉ đọc phương trình. Phản ứng nguy hiểm, không thao tác ngoài đời."]},
     setup: [
       { type: "beaker", x: 270, y: 330, contents: { H2O: 2.0, Phenolphthalein: 0.02 } },
       { type: "bottle", x: 450, y: 320, chemId: "Na" }
@@ -2462,7 +2524,7 @@ const TEMPLATES_DB = [
     id: "t16", cat: "redox", diff: "hard", eq: "Cu + 4HNO₃ → Cu(NO₃)₂ + 2NO₂↑ + 2H₂O",
     name: { en: "Copper + Conc. HNO₃ Brown NO₂", vi: "Đồng + HNO₃ đặc sinh khí nâu đỏ NO₂" },
     equip: { en: "Test Tube (HNO₃), Copper (Cu)", vi: "Ống nghiệm (HNO₃), Đồng (Cu)" },
-    steps: { en: ["Add Copper to Conc. HNO₃. Observe dense brown NO₂ fumes and hazard alert!"], vi: ["Cho Đồng vào HNO₃ đặc. Quan sát khí nâu đỏ NO₂ và cảnh báo an toàn!"] },
+    steps: {en:["Theory only. No simulation or practical instructions."],vi:["Chỉ đọc phương trình. Phản ứng nguy hiểm, không thao tác ngoài đời."]},
     setup: [
       { type: "testtube", x: 270, y: 290, contents: { HNO3: 0.25, H2O: 0.5 } },
       { type: "bottle", x: 440, y: 310, chemId: "Cu" }
@@ -2569,12 +2631,13 @@ const TEMPLATES_DB = [
   {
     id: "t26", cat: "electro", diff: "hard", eq: "Zn + Cu²⁺ → Zn²⁺ + Cu   [E° = +1.10 V]",
     name: { en: "Daniell Galvanic Cell (1.10 V)", vi: "Pin điện hóa Daniell (1.10 V)" },
-    equip: { en: "Zn/ZnSO₄ Beaker, Cu/CuSO₄ Beaker, Voltmeter", vi: "Cốc Zn/ZnSO₄, Cốc Cu/CuSO₄, Vôn kế" },
-    steps: { en: ["Observe the live 1.10 V EMF reading on the Voltmeter.", "Click the Voltmeter to toggle between Galvanic Cell and DC Electrolysis mode."], vi: ["Quan sát suất điện động 1.10 V trực tiếp trên Vôn kế.", "Nhấn vào Vôn kế để chuyển đổi giữa chế độ Pin điện hóa và Điện phân DC."] },
+    equip: {en:"Half-cells, salt bridge and voltmeter",vi:"Hai nửa pin, cầu muối và vôn kế"},
+    steps: {en:["Move the salt bridge and compare readings. Ideal model at 25 °C."],vi:["Dự đoán, rồi kéo cầu muối ra và đặt lại. So sánh vôn kế với bảng số liệu. Mô hình lý tưởng ở 25 °C."]},
     setup: [
-      { type: "beaker", x: 220, y: 340, contents: { ZnSO4: 0.15, H2O: 1.5 } },
-      { type: "beaker", x: 420, y: 340, contents: { CuSO4: 0.15, H2O: 1.5 } },
-      { type: "voltmeter", x: 320, y: 170, mode: "galvanic" }
+      { type: "beaker", x: 220, y: 340, contents: { ZnSO4: 0.1, H2O: 1.44 } },
+      { type: "beaker", x: 420, y: 340, contents: { CuSO4: 0.1, H2O: 1.44 } },
+      { type: "saltbridge", x: 320, y: 285 },
+      { type: "voltmeter", x: 320, y: 155, mode: "galvanic" }
     ]
   },
   {
@@ -2617,8 +2680,19 @@ const APPARATUS_ITEMS = [
   { id: "stopper", cat: "equipment", name: { en: "Rubber Stopper", vi: "Nút cao su" }, svg: `<svg viewBox="0 0 48 48" fill="none"><path d="M14 14h20l-3 18H17l-3-18z" fill="#c6a468" stroke="#e6c88c" stroke-width="1.5"/></svg>` },
   { id: "thermometer", cat: "equipment", name: { en: "Digital Thermometer", vi: "Nhiệt kế điện tử" }, svg: `<svg viewBox="0 0 48 48" fill="none"><rect x="16" y="8" width="16" height="14" rx="2" fill="#263238" stroke="#64b5f6" stroke-width="1.5"/><path d="M24 22v18" stroke="#cfd8dc" stroke-width="3" stroke-linecap="round"/><text x="24" y="18" fill="#4caf50" font-size="7" text-anchor="middle" font-family="monospace">25°C</text></svg>` },
   { id: "phmeter", cat: "equipment", name: { en: "pH Meter", vi: "Máy đo pH" }, svg: `<svg viewBox="0 0 48 48" fill="none"><rect x="12" y="8" width="24" height="16" rx="3" fill="#1e293b" stroke="#2196f3" stroke-width="1.6"/><path d="M24 24v16" stroke="#90a4ae" stroke-width="2.5"/><text x="24" y="19" fill="#38bdf8" font-size="8" text-anchor="middle" font-family="monospace">7.00</text></svg>` },
-  { id: "voltmeter", cat: "equipment", name: { en: "Voltmeter + Electrodes", vi: "Vôn kế & Điện cực" }, svg: `<svg viewBox="0 0 48 48" fill="none"><rect x="10" y="8" width="28" height="18" rx="3" fill="#1e293b" stroke="#ff9800" stroke-width="1.6"/><text x="24" y="20" fill="#ffb74d" font-size="8.5" text-anchor="middle" font-family="monospace">1.10V</text><path d="M16 26v14M32 26v14" stroke="#e57373" stroke-width="2.2"/></svg>` }
+  { id: "voltmeter", cat: "equipment", name: { en: "Voltmeter + Electrodes", vi: "Vôn kế & Điện cực" }, svg: `<svg viewBox="0 0 48 48" fill="none"><rect x="10" y="8" width="28" height="18" rx="3" fill="#1e293b" stroke="#ff9800" stroke-width="1.6"/><text x="24" y="20" fill="#ffb74d" font-size="8.5" text-anchor="middle" font-family="monospace">1.10V</text><path d="M16 26v14M32 26v14" stroke="#e57373" stroke-width="2.2"/></svg>` },
+  { id: "saltbridge", cat: "equipment", name: { en: "Salt Bridge (KNO₃)", vi: "Cầu muối KNO₃" }, svg: `<svg viewBox="0 0 48 48" fill="none"><path d="M12 38V18a12 12 0 0 1 24 0v20" stroke="#90caf9" stroke-width="4" stroke-linecap="round"/><path d="M12 38V18a12 12 0 0 1 24 0v20" stroke="#e0f2fe" stroke-width="1.6" stroke-dasharray="3 2"/></svg>` }
 ];
+
+// Neutral formula units. Status describes the indicated scope, never all possible mixtures.
+Object.assign(CHEMICALS_DB, {"CH3COONa": {"formula": "CH₃COONa", "name": {"en": "CH₃COONa", "vi": "CH₃COONa"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "NaAlO2": {"formula": "NaAlO₂", "name": {"en": "NaAlO₂", "vi": "NaAlO₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "NaNO3": {"formula": "NaNO₃", "name": {"en": "NaNO₃", "vi": "NaNO₃"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "BaSO4": {"formula": "BaSO₄", "name": {"en": "BaSO₄", "vi": "BaSO₄"}, "cat": "solids", "state": "s", "color": [255, 255, 255, 0.9]}, "Fe(OH)3": {"formula": "Fe(OH)₃", "name": {"en": "Fe(OH)₃", "vi": "Fe(OH)₃"}, "cat": "solids", "state": "s", "color": [141, 59, 34, 0.9]}, "PbI2": {"formula": "PbI₂", "name": {"en": "PbI₂", "vi": "PbI₂"}, "cat": "solids", "state": "s", "color": [255, 208, 0, 0.9]}, "KNO3": {"formula": "KNO₃", "name": {"en": "KNO₃", "vi": "KNO₃"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "CuS": {"formula": "CuS", "name": {"en": "CuS", "vi": "CuS"}, "cat": "solids", "state": "s", "color": [27, 29, 33, 0.9]}, "ZnCl2": {"formula": "ZnCl₂", "name": {"en": "ZnCl₂", "vi": "ZnCl₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Cu(NO3)2": {"formula": "Cu(NO₃)₂", "name": {"en": "Cu(NO₃)₂", "vi": "Cu(NO₃)₂"}, "cat": "liquids", "state": "aq", "color": [30, 144, 255, 0.58]}, "NO2": {"formula": "NO₂", "name": {"en": "NO₂", "vi": "NO₂"}, "cat": "gases", "state": "g", "color": [225, 238, 248, 0.25]}, "K2MnO4": {"formula": "K₂MnO₄", "name": {"en": "K₂MnO₄", "vi": "K₂MnO₄"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Ca(HCO3)2": {"formula": "Ca(HCO₃)₂", "name": {"en": "Ca(HCO₃)₂", "vi": "Ca(HCO₃)₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "K2SO4": {"formula": "K₂SO₄", "name": {"en": "K₂SO₄", "vi": "K₂SO₄"}, "cat": "liquids", "state": "aq", "color": [245, 225, 130, 0.45]}, "Fe2(SO4)3": {"formula": "Fe₂(SO₄)₃", "name": {"en": "Fe₂(SO₄)₃", "vi": "Fe₂(SO₄)₃"}, "cat": "liquids", "state": "aq", "color": [245, 225, 130, 0.45]}, "Fe(SCN)3": {"formula": "Fe(SCN)₃", "name": {"en": "Fe(SCN)₃", "vi": "Fe(SCN)₃"}, "cat": "liquids", "state": "aq", "color": [185, 12, 20, 0.85]}, "[Cu(NH3)4](OH)2": {"formula": "[Cu(NH₃)₄](OH)₂", "name": {"en": "[Cu(NH₃)₄](OH)₂", "vi": "[Cu(NH₃)₄](OH)₂"}, "cat": "liquids", "state": "aq", "color": [15, 35, 210, 0.85]}, "[Cu(NH3)4]SO4": {"formula": "[Cu(NH₃)₄]SO₄", "name": {"en": "[Cu(NH₃)₄]SO₄", "vi": "[Cu(NH₃)₄]SO₄"}, "cat": "liquids", "state": "aq", "color": [15, 35, 210, 0.85]}, "Na2CrO4": {"formula": "Na₂CrO₄", "name": {"en": "Na₂CrO₄", "vi": "Na₂CrO₄"}, "cat": "liquids", "state": "aq", "color": [250, 225, 30, 0.78]}, "C2H4Br2": {"formula": "C₂H₄Br₂", "name": {"en": "C₂H₄Br₂", "vi": "C₂H₄Br₂"}, "cat": "liquids", "state": "aq", "color": [220, 235, 248, 0.28]}, "C6H11O7NH4": {"formula": "C₆H₁₁O₇NH₄", "name": {"en": "C₆H₁₁O₇NH₄", "vi": "C₆H₁₁O₇NH₄"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "CaSO4": {"formula": "CaSO₄", "name": {"en": "CaSO₄", "vi": "CaSO₄"}, "cat": "solids", "state": "s", "color": [248, 248, 245, 0.9]}, "Mg(NO3)2": {"formula": "Mg(NO₃)₂", "name": {"en": "Mg(NO₃)₂", "vi": "Mg(NO₃)₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "(CH3COO)2Ca": {"formula": "(CH₃COO)₂Ca", "name": {"en": "(CH₃COO)₂Ca", "vi": "(CH₃COO)₂Ca"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Na2[Zn(OH)4]": {"formula": "Na₂[Zn(OH)₄]", "name": {"en": "Na₂[Zn(OH)₄]", "vi": "Na₂[Zn(OH)₄]"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Na[Cr(OH)4]": {"formula": "Na[Cr(OH)₄]", "name": {"en": "Na[Cr(OH)₄]", "vi": "Na[Cr(OH)₄]"}, "cat": "liquids", "state": "aq", "color": [30, 165, 110, 0.65]}, "Na[Al(OH)4]": {"formula": "Na[Al(OH)₄]", "name": {"en": "Na[Al(OH)₄]", "vi": "Na[Al(OH)₄]"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "AgBr": {"formula": "AgBr", "name": {"en": "AgBr", "vi": "AgBr"}, "cat": "solids", "state": "s", "color": [246, 240, 196, 0.9]}, "AgI": {"formula": "AgI", "name": {"en": "AgI", "vi": "AgI"}, "cat": "solids", "state": "s", "color": [245, 223, 77, 0.9]}, "PbCl2": {"formula": "PbCl₂", "name": {"en": "PbCl₂", "vi": "PbCl₂"}, "cat": "solids", "state": "s", "color": [244, 246, 248, 0.9]}, "Ag2CrO4": {"formula": "Ag₂CrO₄", "name": {"en": "Ag₂CrO₄", "vi": "Ag₂CrO₄"}, "cat": "solids", "state": "s", "color": [184, 51, 42, 0.9]}, "Ag3PO4": {"formula": "Ag₃PO₄", "name": {"en": "Ag₃PO₄", "vi": "Ag₃PO₄"}, "cat": "solids", "state": "s", "color": [247, 224, 60, 0.9]}, "PbCrO4": {"formula": "PbCrO₄", "name": {"en": "PbCrO₄", "vi": "PbCrO₄"}, "cat": "solids", "state": "s", "color": [255, 190, 11, 0.9]}, "PbSO4": {"formula": "PbSO₄", "name": {"en": "PbSO₄", "vi": "PbSO₄"}, "cat": "solids", "state": "s", "color": [255, 255, 255, 0.9]}, "BaCO3": {"formula": "BaCO₃", "name": {"en": "BaCO₃", "vi": "BaCO₃"}, "cat": "solids", "state": "s", "color": [246, 246, 242, 0.9]}, "BaCrO4": {"formula": "BaCrO₄", "name": {"en": "BaCrO₄", "vi": "BaCrO₄"}, "cat": "solids", "state": "s", "color": [244, 211, 94, 0.9]}, "CaC2O4": {"formula": "CaC₂O₄", "name": {"en": "CaC₂O₄", "vi": "CaC₂O₄"}, "cat": "solids", "state": "s", "color": [255, 255, 255, 0.9]}, "Mn(OH)2": {"formula": "Mn(OH)₂", "name": {"en": "Mn(OH)₂", "vi": "Mn(OH)₂"}, "cat": "solids", "state": "s", "color": [245, 220, 228, 0.9]}, "Ni(OH)2": {"formula": "Ni(OH)₂", "name": {"en": "Ni(OH)₂", "vi": "Ni(OH)₂"}, "cat": "solids", "state": "s", "color": [82, 209, 124, 0.9]}, "Co(OH)2": {"formula": "Co(OH)₂", "name": {"en": "Co(OH)₂", "vi": "Co(OH)₂"}, "cat": "solids", "state": "s", "color": [91, 141, 239, 0.9]}, "PbS": {"formula": "PbS", "name": {"en": "PbS", "vi": "PbS"}, "cat": "solids", "state": "s", "color": [28, 30, 34, 0.9]}, "ZnS": {"formula": "ZnS", "name": {"en": "ZnS", "vi": "ZnS"}, "cat": "solids", "state": "s", "color": [248, 249, 250, 0.9]}, "CdS": {"formula": "CdS", "name": {"en": "CdS", "vi": "CdS"}, "cat": "solids", "state": "s", "color": [255, 202, 40, 0.9]}, "Ag2S": {"formula": "Ag₂S", "name": {"en": "Ag₂S", "vi": "Ag₂S"}, "cat": "solids", "state": "s", "color": [20, 22, 25, 0.9]}, "MnS": {"formula": "MnS", "name": {"en": "MnS", "vi": "MnS"}, "cat": "solids", "state": "s", "color": [244, 164, 152, 0.9]}, "LiOH": {"formula": "LiOH", "name": {"en": "LiOH", "vi": "LiOH"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "FeCl2": {"formula": "FeCl₂", "name": {"en": "FeCl₂", "vi": "FeCl₂"}, "cat": "liquids", "state": "aq", "color": [144, 238, 144, 0.45]}, "Al2(SO4)3": {"formula": "Al₂(SO₄)₃", "name": {"en": "Al₂(SO₄)₃", "vi": "Al₂(SO₄)₃"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Fe(NO3)3": {"formula": "Fe(NO₃)₃", "name": {"en": "Fe(NO₃)₃", "vi": "Fe(NO₃)₃"}, "cat": "liquids", "state": "aq", "color": [235, 165, 30, 0.62]}, "Zn(NO3)2": {"formula": "Zn(NO₃)₂", "name": {"en": "Zn(NO₃)₂", "vi": "Zn(NO₃)₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "MnCl2": {"formula": "MnCl₂", "name": {"en": "MnCl₂", "vi": "MnCl₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Na2MnO4": {"formula": "Na₂MnO₄", "name": {"en": "Na₂MnO₄", "vi": "Na₂MnO₄"}, "cat": "liquids", "state": "aq", "color": [15, 170, 85, 0.82]}, "Cr2(SO4)3": {"formula": "Cr₂(SO₄)₃", "name": {"en": "Cr₂(SO₄)₃", "vi": "Cr₂(SO₄)₃"}, "cat": "liquids", "state": "aq", "color": [35, 140, 85, 0.72]}, "CrO5": {"formula": "CrO₅", "name": {"en": "CrO₅", "vi": "CrO₅"}, "cat": "liquids", "state": "aq", "color": [18, 45, 195, 0.85]}, "NaI": {"formula": "NaI", "name": {"en": "NaI", "vi": "NaI"}, "cat": "liquids", "state": "aq", "color": [220, 235, 248, 0.28]}, "Na2S4O6": {"formula": "Na₂S₄O₆", "name": {"en": "Na₂S₄O₆", "vi": "Na₂S₄O₆"}, "cat": "liquids", "state": "aq", "color": [220, 235, 248, 0.28]}, "CuI": {"formula": "CuI", "name": {"en": "CuI", "vi": "CuI"}, "cat": "solids", "state": "s", "color": [237, 228, 211, 0.9]}, "Fe4[Fe(CN)6]3": {"formula": "Fe₄[Fe(CN)₆]₃", "name": {"en": "Fe₄[Fe(CN)₆]₃", "vi": "Fe₄[Fe(CN)₆]₃"}, "cat": "solids", "state": "s", "color": [11, 45, 120, 0.9]}, "Fe3[Fe(CN)6]2": {"formula": "Fe₃[Fe(CN)₆]₂", "name": {"en": "Fe₃[Fe(CN)₆]₂", "vi": "Fe₃[Fe(CN)₆]₂"}, "cat": "solids", "state": "s", "color": [15, 61, 153, 0.9]}, "H2[CuCl4]": {"formula": "H₂[CuCl₄]", "name": {"en": "H₂[CuCl₄]", "vi": "H₂[CuCl₄]"}, "cat": "liquids", "state": "aq", "color": [125, 195, 40, 0.72]}, "[Ag(NH3)2]Cl": {"formula": "[Ag(NH₃)₂]Cl", "name": {"en": "[Ag(NH₃)₂]Cl", "vi": "[Ag(NH₃)₂]Cl"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "H2[CoCl4]": {"formula": "H₂[CoCl₄]", "name": {"en": "H₂[CoCl₄]", "vi": "H₂[CoCl₄]"}, "cat": "liquids", "state": "aq", "color": [25, 65, 220, 0.82]}, "[Ni(NH3)6]Cl2": {"formula": "[Ni(NH₃)₆]Cl₂", "name": {"en": "[Ni(NH₃)₆]Cl₂", "vi": "[Ni(NH₃)₆]Cl₂"}, "cat": "liquids", "state": "aq", "color": [85, 80, 215, 0.78]}, "Ni(DMG)2": {"formula": "Ni(DMG)₂", "name": {"en": "Ni(DMG)₂", "vi": "Ni(DMG)₂"}, "cat": "solids", "state": "s", "color": [224, 30, 90, 0.9]}, "[Zn(NH3)4](OH)2": {"formula": "[Zn(NH₃)₄](OH)₂", "name": {"en": "[Zn(NH₃)₄](OH)₂", "vi": "[Zn(NH₃)₄](OH)₂"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "C2H4(OH)2": {"formula": "C₂H₄(OH)₂", "name": {"en": "C₂H₄(OH)₂", "vi": "C₂H₄(OH)₂"}, "cat": "liquids", "state": "aq", "color": [220, 235, 245, 0.35]}, "C2H2Br4": {"formula": "C₂H₂Br₄", "name": {"en": "C₂H₂Br₄", "vi": "C₂H₂Br₄"}, "cat": "liquids", "state": "aq", "color": [220, 235, 248, 0.28]}, "Ag2C2": {"formula": "Ag₂C₂", "name": {"en": "Ag₂C₂", "vi": "Ag₂C₂"}, "cat": "solids", "state": "s", "color": [245, 235, 157, 0.9]}, "C6H5Br": {"formula": "C₆H₅Br", "name": {"en": "C₆H₅Br", "vi": "C₆H₅Br"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "HBr": {"formula": "HBr", "name": {"en": "HBr", "vi": "HBr"}, "cat": "gases", "state": "g", "color": [225, 238, 248, 0.25]}, "C6H5NO2": {"formula": "C₆H₅NO₂", "name": {"en": "C₆H₅NO₂", "vi": "C₆H₅NO₂"}, "cat": "liquids", "state": "aq", "color": [245, 225, 115, 0.58]}, "C2H5ONa": {"formula": "C₂H₅ONa", "name": {"en": "C₂H₅ONa", "vi": "C₂H₅ONa"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "[C3H5(OH)2O]2Cu": {"formula": "[C₃H₅(OH)₂O]₂Cu", "name": {"en": "[C₃H₅(OH)₂O]₂Cu", "vi": "[C₃H₅(OH)₂O]₂Cu"}, "cat": "liquids", "state": "aq", "color": [18, 50, 215, 0.85]}, "C6H5ONa": {"formula": "C₆H₅ONa", "name": {"en": "C₆H₅ONa", "vi": "C₆H₅ONa"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "C6H2Br3OH": {"formula": "C₆H₂Br₃OH", "name": {"en": "C₆H₂Br₃OH", "vi": "C₆H₂Br₃OH"}, "cat": "solids", "state": "s", "color": [248, 249, 250, 0.9]}, "[Fe(OC6H5)3]": {"formula": "[Fe(OC₆H₅)₃]", "name": {"en": "[Fe(OC₆H₅)₃]", "vi": "[Fe(OC₆H₅)₃]"}, "cat": "liquids", "state": "aq", "color": [115, 30, 175, 0.82]}, "CHI3": {"formula": "CHI₃", "name": {"en": "CHI₃", "vi": "CHI₃"}, "cat": "solids", "state": "s", "color": [244, 224, 77, 0.9]}, "HCOONa": {"formula": "HCOONa", "name": {"en": "HCOONa", "vi": "HCOONa"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "(NH4)2CO3": {"formula": "(NH₄)₂CO₃", "name": {"en": "(NH₄)₂CO₃", "vi": "(NH₄)₂CO₃"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "CH3COONH4": {"formula": "CH₃COONH₄", "name": {"en": "CH₃COONH₄", "vi": "CH₃COONH₄"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "Cu2O": {"formula": "Cu₂O", "name": {"en": "Cu₂O", "vi": "Cu₂O"}, "cat": "solids", "state": "s", "color": [201, 59, 43, 0.9]}, "(CH3COO)2Mg": {"formula": "(CH₃COO)₂Mg", "name": {"en": "(CH₃COO)₂Mg", "vi": "(CH₃COO)₂Mg"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "HCOOC2H5": {"formula": "HCOOC₂H₅", "name": {"en": "HCOOC₂H₅", "vi": "HCOOC₂H₅"}, "cat": "liquids", "state": "aq", "color": [245, 240, 200, 0.4]}, "(C6H11O6)2Cu": {"formula": "(C₆H₁₁O₆)₂Cu", "name": {"en": "(C₆H₁₁O₆)₂Cu", "vi": "(C₆H₁₁O₆)₂Cu"}, "cat": "liquids", "state": "aq", "color": [18, 50, 215, 0.85]}, "C6H12O7": {"formula": "C₆H₁₂O₇", "name": {"en": "C₆H₁₂O₇", "vi": "C₆H₁₂O₇"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "(C12H21O11)2Cu": {"formula": "(C₁₂H₂₁O₁₁)₂Cu", "name": {"en": "(C₁₂H₂₁O₁₁)₂Cu", "vi": "(C₁₂H₂₁O₁₁)₂Cu"}, "cat": "liquids", "state": "aq", "color": [18, 50, 215, 0.85]}, "C": {"formula": "C", "name": {"en": "C", "vi": "C"}, "cat": "solids", "state": "s", "color": [20, 20, 22, 0.9]}, "Starch-I2": {"formula": "Starch-I₂", "name": {"en": "Starch-I₂", "vi": "Starch-I₂"}, "cat": "liquids", "state": "aq", "color": [15, 20, 95, 0.92]}, "CH3NH3Cl": {"formula": "CH₃NH₃Cl", "name": {"en": "CH₃NH₃Cl", "vi": "CH₃NH₃Cl"}, "cat": "liquids", "state": "aq", "color": [225, 238, 248, 0.25]}, "C6H2Br3NH2": {"formula": "C₆H₂Br₃NH₂", "name": {"en": "C₆H₂Br₃NH₂", "vi": "C₆H₂Br₃NH₂"}, "cat": "solids", "state": "s", "color": [248, 249, 250, 0.9]}, "Biuret": {"formula": "Biuret", "name": {"en": "Biuret", "vi": "Biuret"}, "cat": "liquids", "state": "aq", "color": [135, 45, 205, 0.82]}, "NitroProtein": {"formula": "NitroProtein", "name": {"en": "NitroProtein", "vi": "NitroProtein"}, "cat": "solids", "state": "s", "color": [244, 208, 63, 0.9]}});
+const INSOLUBLE_IDS = new Set(["Ag", "Ag2C2", "Ag2CrO4", "Ag2S", "Ag3PO4", "AgBr", "AgCl", "AgI", "Al", "Al(OH)3", "Al2O3", "BaCO3", "BaCrO4", "BaSO4", "C", "C6H2Br3NH2", "C6H2Br3OH", "CHI3", "CaC2O4", "CaCO3", "CaSO4", "CdS", "Co(OH)2", "Cu", "Cu(OH)2", "Cu2O", "CuI", "CuO", "CuS", "Fe", "Fe(OH)2", "Fe(OH)3", "Fe2O3", "Fe3[Fe(CN)6]2", "Fe4[Fe(CN)6]3", "FeS", "Mg", "Mg(OH)2", "MgCO3", "Mn(OH)2", "MnO2", "MnS", "Ni(DMG)2", "Ni(OH)2", "NitroProtein", "Pb", "PbCl2", "PbCrO4", "PbI2", "PbS", "PbSO4", "Zn", "Zn(OH)2", "ZnS"]);
+const STOICH_DB = {"r01":{"r":{"HCl":1,"NaOH":1},"p":{"NaCl":1,"H2O":1},"required":["HCl","NaOH"],"gas":null,"run":true,"dt":14,"st":"verified","scope":"Axit và bazơ mạnh một nấc trong nước loãng, nhiệt độ tham chiếu 25 °C.","aqueous":true,"ksp":null},"r02":{"r":{"H2SO4":1,"NaOH":2},"p":{"Na2SO4":1,"H2O":2},"required":["H2SO4","NaOH"],"gas":null,"run":true,"dt":18,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r03":{"r":{"CH3COOH":1,"NaOH":1},"p":{"CH3COONa":1,"H2O":1},"required":["CH3COOH","NaOH"],"gas":null,"run":true,"dt":9,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r04":{"r":{"HCl":1,"NH3":1},"p":{"NH4Cl":1},"required":["HCl","NH3"],"gas":null,"run":true,"dt":10,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r05":{"r":{"Na2CO3":1,"HCl":2},"p":{"NaCl":2,"H2O":1,"CO2":1},"required":["Na2CO3","HCl"],"gas":"CO2","run":true,"dt":6,"st":"verified","scope":"Phương trình tổng khi đủ axit để chuyển hết cacbonat thành CO₂.","aqueous":true,"ksp":null},"r06":{"r":{"NaHCO3":1,"HCl":1},"p":{"NaCl":1,"H2O":1,"CO2":1},"required":["NaHCO3","HCl"],"gas":"CO2","run":true,"dt":-5,"st":"verified","scope":"Hiđrocacbonat với axit mạnh trong nước, hệ mở.","aqueous":true,"ksp":null},"r07":{"r":{"Al(OH)3":1,"HCl":3},"p":{"AlCl3":1,"H2O":3},"required":["Al(OH)3","HCl"],"gas":null,"run":true,"dt":5,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r08":{"r":{"Al(OH)3":1,"NaOH":1},"p":{"NaAlO2":1,"H2O":2},"required":["Al(OH)3","NaOH"],"gas":null,"run":true,"dt":4,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r09":{"r":{"AgNO3":1,"NaCl":1},"p":{"AgCl":1,"NaNO3":1},"required":["AgNO3","NaCl"],"gas":null,"run":true,"dt":1,"st":"verified","scope":"Trong nước ở 25 °C, tích ion Ag⁺ và Cl⁻ vượt Ksp, bỏ qua phức.","aqueous":true,"ksp":1.8e-10},"r10":{"r":{"AgNO3":1,"HCl":1},"p":{"AgCl":1,"HNO3":1},"required":["AgNO3","HCl"],"gas":null,"run":true,"dt":1,"st":"verified","scope":"Trong nước ở 25 °C, tích ion Ag⁺ và Cl⁻ vượt Ksp, bỏ qua phức.","aqueous":true,"ksp":1.8e-10},"r11":{"r":{"BaCl2":1,"H2SO4":1},"p":{"BaSO4":1,"HCl":2},"required":["BaCl2","H2SO4"],"gas":null,"run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r12":{"r":{"BaCl2":1,"Na2SO4":1},"p":{"BaSO4":1,"NaCl":2},"required":["BaCl2","Na2SO4"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r13":{"r":{"CaCl2":1,"Na2CO3":1},"p":{"CaCO3":1,"NaCl":2},"required":["CaCl2","Na2CO3"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r14":{"r":{"CuSO4":1,"NaOH":2},"p":{"Cu(OH)2":1,"Na2SO4":1},"required":["CuSO4","NaOH"],"gas":null,"run":true,"dt":2,"st":"verified","scope":"Cu²⁺ trong nước với OH⁻, tích ion vượt Ksp, không có phối tử cạnh tranh.","aqueous":true,"ksp":2.2e-20},"r15":{"r":{"FeSO4":1,"NaOH":2},"p":{"Fe(OH)2":1,"Na2SO4":1},"required":["FeSO4","NaOH"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r16":{"r":{"Fe(OH)2":4,"O2":1,"H2O":2},"p":{"Fe(OH)3":4},"required":["Fe(OH)2","O2","H2O"],"gas":null,"run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r17":{"r":{"Pb(NO3)2":1,"KI":2},"p":{"PbI2":1,"KNO3":2},"required":["Pb(NO3)2","KI"],"gas":null,"run":true,"dt":1,"st":"verified","scope":"Tạo PbI₂ khi tích ion vượt Ksp, bỏ qua phức trong iodua dư.","aqueous":true,"ksp":7.1e-09},"r18":{"r":{"CuSO4":1,"Na2S":1},"p":{"CuS":1,"Na2SO4":1},"required":["CuSO4","Na2S"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r19":{"r":{"FeCl3":1,"NaOH":3},"p":{"Fe(OH)3":1,"NaCl":3},"required":["FeCl3","NaOH"],"gas":null,"run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r20":{"r":{"Na":2,"H2O":2},"p":{"NaOH":2,"H2":1},"required":["Na","H2O"],"gas":"H2","run":false,"dt":48,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r21":{"r":{"Zn":1,"HCl":2},"p":{"ZnCl2":1,"H2":1},"required":["Zn","HCl"],"gas":"H2","run":true,"dt":15,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r22":{"r":{"Mg":1,"HCl":2},"p":{"MgCl2":1,"H2":1},"required":["Mg","HCl"],"gas":"H2","run":true,"dt":26,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r23":{"r":{"Fe":1,"H2SO4":1},"p":{"FeSO4":1,"H2":1},"required":["Fe","H2SO4"],"gas":"H2","run":true,"dt":10,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r24":{"r":{"Fe":1,"CuSO4":1},"p":{"FeSO4":1,"Cu":1},"required":["Fe","CuSO4"],"gas":null,"run":true,"dt":6,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r25":{"r":{"Cu":1,"AgNO3":2},"p":{"Cu(NO3)2":1,"Ag":2},"required":["Cu","AgNO3"],"gas":null,"run":true,"dt":4,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r26":{"r":{"Cu":1,"HNO3":4},"p":{"Cu(NO3)2":1,"NO2":2,"H2O":2},"required":["Cu","HNO3"],"gas":"NO2","run":false,"dt":28,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r27":{"r":{"KMnO4":2},"p":{"K2MnO4":1,"MnO2":1,"O2":1},"required":["KMnO4"],"gas":"O2","run":true,"dt":0,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r28":{"r":{"H2O2":2},"p":{"H2O":2,"O2":1},"required":["H2O2","MnO2"],"gas":"O2","run":true,"dt":22,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r29":{"r":{"CaCO3":1,"HCl":2},"p":{"CaCl2":1,"H2O":1,"CO2":1},"required":["CaCO3","HCl"],"gas":"CO2","run":true,"dt":4,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r30":{"r":{"CO2":1,"Ca(OH)2":1},"p":{"CaCO3":1,"H2O":1},"required":["CO2","Ca(OH)2"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r31":{"r":{"CaCO3":1,"CO2":1,"H2O":1},"p":{"Ca(HCO3)2":1},"required":["CaCO3","CO2","H2O"],"gas":null,"run":true,"dt":0,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r32":{"r":{"NH4Cl":2,"Ca(OH)2_s":1},"p":{"CaCl2":1,"NH3":2,"H2O":2},"required":["NH4Cl","Ca(OH)2_s"],"gas":"NH3","run":true,"dt":0,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r33":{"r":{"KMnO4_aq":2,"FeSO4":10,"H2SO4":8},"p":{"K2SO4":1,"MnSO4":2,"Fe2(SO4)3":5,"H2O":8},"required":["KMnO4_aq","FeSO4","H2SO4"],"gas":null,"run":true,"dt":8,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r34":{"r":{"FeCl3":1,"KSCN":3},"p":{"Fe(SCN)3":1,"KCl":3},"required":["FeCl3","KSCN"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r35":{"r":{"Cu(OH)2":1,"NH3":4},"p":{"[Cu(NH3)4](OH)2":1},"required":["Cu(OH)2","NH3"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r36":{"r":{"CuSO4":1,"NH3":4},"p":{"[Cu(NH3)4]SO4":1},"required":["CuSO4","NH3"],"gas":null,"run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r37":{"r":{"K2Cr2O7":1,"NaOH":2},"p":{"K2CrO4":1,"Na2CrO4":1,"H2O":1},"required":["K2Cr2O7","NaOH"],"gas":null,"run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r38":{"r":{"K2CrO4":2,"H2SO4":1},"p":{"K2Cr2O7":1,"K2SO4":1,"H2O":1},"required":["K2CrO4","H2SO4"],"gas":null,"run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r39":{"r":{"NaCl":1},"p":{},"required":["NaCl"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r40":{"r":{"Zn":1,"CuSO4":1},"p":{"ZnSO4":1,"Cu":1},"required":["Zn","CuSO4"],"gas":null,"run":false,"dt":1,"st":"verified","scope":"Pin Zn/Cu lý tưởng ở 25 °C, hai nửa pin riêng và có đường dẫn ion.","aqueous":false,"ksp":null},"r41":{"r":{"CuSO4":2,"H2O":2},"p":{"Cu":2,"O2":1,"H2SO4":2},"required":["CuSO4","H2O"],"gas":"O2","run":false,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r42":{"r":{"C2H4":1,"Br2":1},"p":{"C2H4Br2":1},"required":["C2H4","Br2"],"gas":null,"run":true,"dt":4,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r43":{"r":{"C6H12O6":1,"Tollens":2},"p":{"C6H11O7NH4":1,"Ag":2,"NH3":3,"H2O":1},"required":["C6H12O6","Tollens"],"gas":null,"run":true,"dt":0,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r44":{"r":{"CH3COOH":1,"C2H5OH":1},"p":{"CH3COOC2H5":1,"H2O":1},"required":["CH3COOH","C2H5OH","H2SO4"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r45":{"r":{"HNO3":1,"KOH":1},"p":{"KNO3":1,"H2O":1},"required":["HNO3","KOH"],"gas":null,"run":true,"dt":14,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r46":{"r":{"H3PO4":1,"NaOH":3},"p":{"Na3PO4":1,"H2O":3},"required":["H3PO4","NaOH"],"gas":null,"run":true,"dt":15,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r47":{"r":{"H2SO4":1,"Ba(OH)2":1},"p":{"BaSO4":1,"H2O":2},"required":["H2SO4","Ba(OH)2"],"gas":null,"run":true,"dt":16,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r48":{"r":{"HCl":2,"Ca(OH)2":1},"p":{"CaCl2":1,"H2O":2},"required":["HCl","Ca(OH)2"],"gas":null,"run":true,"dt":12,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r49":{"r":{"H2SO4":1,"Ca(OH)2":1},"p":{"CaSO4":1,"H2O":2},"required":["H2SO4","Ca(OH)2"],"gas":null,"run":true,"dt":13,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r50":{"r":{"HNO3":2,"Mg(OH)2":1},"p":{"Mg(NO3)2":1,"H2O":2},"required":["HNO3","Mg(OH)2"],"gas":null,"run":true,"dt":8,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r51":{"r":{"HCl":2,"Ba(OH)2":1},"p":{"BaCl2":1,"H2O":2},"required":["HCl","Ba(OH)2"],"gas":null,"run":true,"dt":13,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r52":{"r":{"CH3COOH":2,"Ca(OH)2":1},"p":{"(CH3COO)2Ca":1,"H2O":2},"required":["CH3COOH","Ca(OH)2"],"gas":null,"run":true,"dt":7,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r53":{"r":{"MgCO3":1,"H2SO4":1},"p":{"MgSO4":1,"H2O":1,"CO2":1},"required":["MgCO3","H2SO4"],"gas":"CO2","run":true,"dt":5,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r54":{"r":{"Na2CO3":1,"CH3COOH":2},"p":{"CH3COONa":2,"H2O":1,"CO2":1},"required":["Na2CO3","CH3COOH"],"gas":"CO2","run":true,"dt":2,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r55":{"r":{"KHCO3":1,"HNO3":1},"p":{"KNO3":1,"H2O":1,"CO2":1},"required":["KHCO3","HNO3"],"gas":"CO2","run":true,"dt":-4,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r56":{"r":{"NaHCO3":2},"p":{"Na2CO3":1,"CO2":1,"H2O":1},"required":["NaHCO3"],"gas":"CO2","run":true,"dt":0,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r57":{"r":{"CaCO3":1},"p":{"CaO":1,"CO2":1},"required":["CaCO3"],"gas":"CO2","run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r58":{"r":{"Zn(OH)2":1,"HCl":2},"p":{"ZnCl2":1,"H2O":2},"required":["Zn(OH)2","HCl"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r59":{"r":{"Zn(OH)2":1,"NaOH":2},"p":{"Na2[Zn(OH)4]":1},"required":["Zn(OH)2","NaOH"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r60":{"r":{"Cr(OH)3":1,"HCl":3},"p":{"CrCl3":1,"H2O":3},"required":["Cr(OH)3","HCl"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r61":{"r":{"Cr(OH)3":1,"NaOH":1},"p":{"Na[Cr(OH)4]":1},"required":["Cr(OH)3","NaOH"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r62":{"r":{"Al2O3":1,"NaOH":2,"H2O":3},"p":{"Na[Al(OH)4]":2},"required":["Al2O3","NaOH","H2O"],"gas":null,"run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r63":{"r":{"ZnO":1,"NaOH":2,"H2O":1},"p":{"Na2[Zn(OH)4]":1},"required":["ZnO","NaOH","H2O"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r64":{"r":{"AgNO3":1,"KBr":1},"p":{"AgBr":1,"KNO3":1},"required":["AgNO3","KBr"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r65":{"r":{"AgNO3":1,"KI":1},"p":{"AgI":1,"KNO3":1},"required":["AgNO3","KI"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r66":{"r":{"Pb(NO3)2":1,"HCl":2},"p":{"PbCl2":1,"HNO3":2},"required":["Pb(NO3)2","HCl"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r67":{"r":{"AgNO3":2,"K2CrO4":1},"p":{"Ag2CrO4":1,"KNO3":2},"required":["AgNO3","K2CrO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r68":{"r":{"AgNO3":3,"Na3PO4":1},"p":{"Ag3PO4":1,"NaNO3":3},"required":["AgNO3","Na3PO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r69":{"r":{"Pb(NO3)2":1,"K2CrO4":1},"p":{"PbCrO4":1,"KNO3":2},"required":["Pb(NO3)2","K2CrO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r70":{"r":{"Pb(NO3)2":1,"Na2SO4":1},"p":{"PbSO4":1,"NaNO3":2},"required":["Pb(NO3)2","Na2SO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r71":{"r":{"BaCl2":1,"Na2CO3":1},"p":{"BaCO3":1,"NaCl":2},"required":["BaCl2","Na2CO3"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r72":{"r":{"BaCl2":1,"K2CrO4":1},"p":{"BaCrO4":1,"KCl":2},"required":["BaCl2","K2CrO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r73":{"r":{"CaCl2":1,"Na2C2O4":1},"p":{"CaC2O4":1,"NaCl":2},"required":["CaCl2","Na2C2O4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r74":{"r":{"MgSO4":1,"Na2CO3":1},"p":{"MgCO3":1,"Na2SO4":1},"required":["MgSO4","Na2CO3"],"gas":null,"run":true,"dt":1,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":true,"ksp":null},"r75":{"r":{"MgCl2":1,"NaOH":2},"p":{"Mg(OH)2":1,"NaCl":2},"required":["MgCl2","NaOH"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r76":{"r":{"AlCl3":1,"NaOH":3},"p":{"Al(OH)3":1,"NaCl":3},"required":["AlCl3","NaOH"],"gas":null,"run":false,"dt":2,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r77":{"r":{"ZnSO4":1,"NaOH":2},"p":{"Zn(OH)2":1,"Na2SO4":1},"required":["ZnSO4","NaOH"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r78":{"r":{"MnSO4":1,"NaOH":2},"p":{"Mn(OH)2":1,"Na2SO4":1},"required":["MnSO4","NaOH"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r79":{"r":{"NiCl2":1,"NaOH":2},"p":{"Ni(OH)2":1,"NaCl":2},"required":["NiCl2","NaOH"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r80":{"r":{"CoCl2":1,"NaOH":2},"p":{"Co(OH)2":1,"NaCl":2},"required":["CoCl2","NaOH"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r81":{"r":{"CrCl3":1,"NaOH":3},"p":{"Cr(OH)3":1,"NaCl":3},"required":["CrCl3","NaOH"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r82":{"r":{"Pb(NO3)2":1,"Na2S":1},"p":{"PbS":1,"NaNO3":2},"required":["Pb(NO3)2","Na2S"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r83":{"r":{"FeSO4":1,"Na2S":1},"p":{"FeS":1,"Na2SO4":1},"required":["FeSO4","Na2S"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r84":{"r":{"ZnSO4":1,"Na2S":1},"p":{"ZnS":1,"Na2SO4":1},"required":["ZnSO4","Na2S"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r85":{"r":{"CdCl2":1,"Na2S":1},"p":{"CdS":1,"NaCl":2},"required":["CdCl2","Na2S"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r86":{"r":{"AgNO3":2,"Na2S":1},"p":{"Ag2S":1,"NaNO3":2},"required":["AgNO3","Na2S"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r87":{"r":{"MnSO4":1,"Na2S":1},"p":{"MnS":1,"Na2SO4":1},"required":["MnSO4","Na2S"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":true,"ksp":null},"r88":{"r":{"Li":2,"H2O":2},"p":{"LiOH":2,"H2":1},"required":["Li","H2O"],"gas":"H2","run":false,"dt":28,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r89":{"r":{"K":2,"H2O":2},"p":{"KOH":2,"H2":1},"required":["K","H2O"],"gas":"H2","run":false,"dt":60,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r90":{"r":{"Ca":1,"H2O":2},"p":{"Ca(OH)2":1,"H2":1},"required":["Ca","H2O"],"gas":"H2","run":false,"dt":22,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r91":{"r":{"Mg":1,"H2O":2},"p":{"Mg(OH)2":1,"H2":1},"required":["Mg","H2O"],"gas":"H2","run":false,"dt":8,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r92":{"r":{"Al":2,"HCl":6},"p":{"AlCl3":2,"H2":3},"required":["Al","HCl"],"gas":"H2","run":false,"dt":24,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r93":{"r":{"Fe":1,"HCl":2},"p":{"FeCl2":1,"H2":1},"required":["Fe","HCl"],"gas":"H2","run":false,"dt":10,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r94":{"r":{"Zn":1,"H2SO4":1},"p":{"ZnSO4":1,"H2":1},"required":["Zn","H2SO4"],"gas":"H2","run":false,"dt":14,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r95":{"r":{"Mg":1,"H2SO4":1},"p":{"MgSO4":1,"H2":1},"required":["Mg","H2SO4"],"gas":"H2","run":false,"dt":25,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r96":{"r":{"Al":2,"H2SO4":3},"p":{"Al2(SO4)3":1,"H2":3},"required":["Al","H2SO4"],"gas":"H2","run":false,"dt":20,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r97":{"r":{"Ag":1,"HNO3":2},"p":{"AgNO3":1,"NO2":1,"H2O":1},"required":["Ag","HNO3"],"gas":"NO2","run":false,"dt":18,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r98":{"r":{"Fe":1,"HNO3":4},"p":{"Fe(NO3)3":1,"NO":1,"H2O":2},"required":["Fe","HNO3"],"gas":"NO","run":false,"dt":22,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r99":{"r":{"Cu":1,"H2SO4":2},"p":{"CuSO4":1,"SO2":1,"H2O":2},"required":["Cu","H2SO4"],"gas":"SO2","run":false,"dt":15,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r100":{"r":{"Al":2,"NaOH":2,"H2O":6},"p":{"Na[Al(OH)4]":2,"H2":3},"required":["Al","NaOH","H2O"],"gas":"H2","run":false,"dt":28,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r101":{"r":{"Zn":1,"NaOH":2,"H2O":2},"p":{"Na2[Zn(OH)4]":1,"H2":1},"required":["Zn","NaOH","H2O"],"gas":"H2","run":false,"dt":14,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r102":{"r":{"Zn":1,"CuSO4":1},"p":{"ZnSO4":1,"Cu":1},"required":["Zn","CuSO4"],"gas":null,"run":true,"dt":10,"st":"verified","scope":"Phản ứng thế của Zn với Cu²⁺ trong nước, bỏ qua thụ động hóa.","aqueous":false,"ksp":null},"r103":{"r":{"Mg":1,"CuSO4":1},"p":{"MgSO4":1,"Cu":1},"required":["Mg","CuSO4"],"gas":null,"run":true,"dt":18,"st":"approximate","scope":"Mô hình lớp học theo hệ số, bỏ qua cân bằng phụ, hoạt độ và hiệu suất.","aqueous":false,"ksp":null},"r104":{"r":{"Zn":1,"Pb(NO3)2":1},"p":{"Zn(NO3)2":1,"Pb":1},"required":["Zn","Pb(NO3)2"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r105":{"r":{"Mg":1,"FeSO4":1},"p":{"MgSO4":1,"Fe":1},"required":["Mg","FeSO4"],"gas":null,"run":false,"dt":10,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r106":{"r":{"Al":2,"CuCl2":3},"p":{"AlCl3":2,"Cu":3},"required":["Al","CuCl2"],"gas":null,"run":false,"dt":26,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r107":{"r":{"Cl2":1,"KBr":2},"p":{"KCl":2,"Br2":1},"required":["Cl2","KBr"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r108":{"r":{"Cl2":1,"KI":2},"p":{"KCl":2,"I2":1},"required":["Cl2","KI"],"gas":null,"run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r109":{"r":{"Br2":1,"KI":2},"p":{"KBr":2,"I2":1},"required":["Br2","KI"],"gas":null,"run":false,"dt":3,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r110":{"r":{"KClO3":2},"p":{"KCl":2,"O2":3},"required":["KClO3","MnO2"],"gas":"O2","run":false,"dt":6,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r111":{"r":{"MnO2":1,"HCl":4},"p":{"MnCl2":1,"Cl2":1,"H2O":2},"required":["MnO2","HCl"],"gas":"Cl2","run":false,"dt":0,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r112":{"r":{"KMnO4":2,"HCl":16},"p":{"KCl":2,"MnCl2":2,"Cl2":5,"H2O":8},"required":["KMnO4","HCl"],"gas":"Cl2","run":false,"dt":14,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r113":{"r":{"Na2SO3":1,"H2SO4":1},"p":{"Na2SO4":1,"SO2":1,"H2O":1},"required":["Na2SO3","H2SO4"],"gas":"SO2","run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r114":{"r":{"FeS":1,"HCl":2},"p":{"FeCl2":1,"H2S":1},"required":["FeS","HCl"],"gas":"H2S","run":false,"dt":4,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r115":{"r":{"CaO":1,"H2O":1},"p":{"Ca(OH)2":1},"required":["CaO","H2O"],"gas":null,"run":false,"dt":45,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r116":{"r":{"Cu(OH)2":1},"p":{"CuO":1,"H2O":1},"required":["Cu(OH)2"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r117":{"r":{"CuO":1,"H2":1},"p":{"Cu":1,"H2O":1},"required":["CuO","H2"],"gas":null,"run":false,"dt":10,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r118":{"r":{"Al":2,"Fe2O3":1},"p":{"Al2O3":1,"Fe":2},"required":["Al","Fe2O3"],"gas":null,"run":false,"dt":95,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r119":{"r":{"NH4HCO3":1},"p":{"NH3":1,"CO2":1,"H2O":1},"required":["NH4HCO3"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r120":{"r":{"NO":2,"O2":1},"p":{"NO2":2},"required":["NO","O2"],"gas":"NO2","run":false,"dt":6,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r121":{"r":{"KMnO4_aq":2,"H2C2O4":5,"H2SO4":3},"p":{"K2SO4":1,"MnSO4":2,"CO2":10,"H2O":8},"required":["KMnO4_aq","H2C2O4","H2SO4"],"gas":"CO2","run":false,"dt":6,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r122":{"r":{"KMnO4_aq":2,"H2O2":5,"H2SO4":3},"p":{"K2SO4":1,"MnSO4":2,"O2":5,"H2O":8},"required":["KMnO4_aq","H2O2","H2SO4"],"gas":"O2","run":false,"dt":12,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r123":{"r":{"KMnO4_aq":2,"Na2SO3":5,"H2SO4":3},"p":{"K2SO4":1,"MnSO4":2,"Na2SO4":5,"H2O":3},"required":["KMnO4_aq","Na2SO3","H2SO4"],"gas":null,"run":false,"dt":8,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r124":{"r":{"KMnO4_aq":2,"KI":10,"H2SO4":8},"p":{"K2SO4":6,"MnSO4":2,"I2":5,"H2O":8},"required":["KMnO4_aq","KI","H2SO4"],"gas":null,"run":false,"dt":7,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r125":{"r":{"KMnO4_aq":2,"Na2SO3":3,"H2O":1},"p":{"MnO2":2,"Na2SO4":3,"KOH":2},"required":["KMnO4_aq","Na2SO3","H2O"],"gas":null,"run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r126":{"r":{"KMnO4_aq":2,"Na2SO3":1,"NaOH":2},"p":{"K2MnO4":1,"Na2MnO4":1,"Na2SO4":1,"H2O":1},"required":["KMnO4_aq","Na2SO3","NaOH"],"gas":null,"run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r127":{"r":{"K2Cr2O7":1,"FeSO4":6,"H2SO4":7},"p":{"K2SO4":1,"Cr2(SO4)3":1,"Fe2(SO4)3":3,"H2O":7},"required":["K2Cr2O7","FeSO4","H2SO4"],"gas":null,"run":false,"dt":8,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r128":{"r":{"K2Cr2O7":1,"KI":6,"H2SO4":7},"p":{"K2SO4":4,"Cr2(SO4)3":1,"I2":3,"H2O":7},"required":["K2Cr2O7","KI","H2SO4"],"gas":null,"run":false,"dt":6,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r129":{"r":{"K2Cr2O7":1,"Na2SO3":3,"H2SO4":4},"p":{"K2SO4":1,"Cr2(SO4)3":1,"Na2SO4":3,"H2O":4},"required":["K2Cr2O7","Na2SO3","H2SO4"],"gas":null,"run":false,"dt":7,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r130":{"r":{"K2Cr2O7":1,"H2O2":4,"H2SO4":1},"p":{"CrO5":2,"K2SO4":1,"H2O":5},"required":["K2Cr2O7","H2O2","H2SO4"],"gas":null,"run":false,"dt":6,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r131":{"r":{"FeCl3":2,"KI":2},"p":{"FeCl2":2,"I2":1,"KCl":2},"required":["FeCl3","KI"],"gas":null,"run":false,"dt":2,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r132":{"r":{"FeCl3":2,"Cu":1},"p":{"FeCl2":2,"CuCl2":1},"required":["FeCl3","Cu"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r133":{"r":{"FeCl3":2,"Fe":1},"p":{"FeCl2":3},"required":["FeCl3","Fe"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r134":{"r":{"I2":1,"Na2S2O3":2},"p":{"NaI":2,"Na2S4O6":1},"required":["I2","Na2S2O3"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r135":{"r":{"CuSO4":2,"KI":4},"p":{"CuI":2,"I2":1,"K2SO4":2},"required":["CuSO4","KI"],"gas":null,"run":false,"dt":2,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r136":{"r":{"H2O2":1,"KI":2,"H2SO4":1},"p":{"I2":1,"K2SO4":1,"H2O":2},"required":["H2O2","KI","H2SO4"],"gas":null,"run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r137":{"r":{"FeCl3":4,"K4[Fe(CN)6]":3},"p":{"Fe4[Fe(CN)6]3":1,"KCl":12},"required":["FeCl3","K4[Fe(CN)6]"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r138":{"r":{"FeSO4":3,"K3[Fe(CN)6]":2},"p":{"Fe3[Fe(CN)6]2":1,"K2SO4":3},"required":["FeSO4","K3[Fe(CN)6]"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r139":{"r":{"CuSO4":1,"HCl":4},"p":{"H2[CuCl4]":1,"H2SO4":1},"required":["CuSO4","HCl"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r140":{"r":{"AgCl":1,"NH3":2},"p":{"[Ag(NH3)2]Cl":1},"required":["AgCl","NH3"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r141":{"r":{"CoCl2":1,"HCl":2},"p":{"H2[CoCl4]":1},"required":["CoCl2","HCl"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r142":{"r":{"NiCl2":1,"NH3":6},"p":{"[Ni(NH3)6]Cl2":1},"required":["NiCl2","NH3"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r143":{"r":{"NiCl2":1,"DMG":2},"p":{"Ni(DMG)2":1,"HCl":2},"required":["NiCl2","DMG"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r144":{"r":{"Zn(OH)2":1,"NH3":4},"p":{"[Zn(NH3)4](OH)2":1},"required":["Zn(OH)2","NH3"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r145":{"r":{"LiCl":1},"p":{},"required":["LiCl"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r146":{"r":{"KCl":1},"p":{},"required":["KCl"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r147":{"r":{"CaCl2":1},"p":{},"required":["CaCl2"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r148":{"r":{"SrCl2":1},"p":{},"required":["SrCl2"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r149":{"r":{"BaCl2":1},"p":{},"required":["BaCl2"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r150":{"r":{"CuCl2":1},"p":{},"required":["CuCl2"],"gas":null,"run":false,"dt":0,"st":"approximate","scope":"Màu phát xạ minh họa, không suy ra lượng chất.","aqueous":false,"ksp":null},"r151":{"r":{"Mg":1,"CuSO4":1},"p":{"MgSO4":1,"Cu":1},"required":["Mg","CuSO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r152":{"r":{"Fe":1,"CuSO4":1},"p":{"FeSO4":1,"Cu":1},"required":["Fe","CuSO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r153":{"r":{"Cu":1,"AgNO3":2},"p":{"Cu(NO3)2":1,"Ag":2},"required":["Cu","AgNO3"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r154":{"r":{"Zn":1,"AgNO3":2},"p":{"Zn(NO3)2":1,"Ag":2},"required":["Zn","AgNO3"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r155":{"r":{"Zn":1,"FeSO4":1},"p":{"ZnSO4":1,"Fe":1},"required":["Zn","FeSO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r156":{"r":{"Al":2,"CuSO4":3},"p":{"Al2(SO4)3":1,"Cu":3},"required":["Al","CuSO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r157":{"r":{"Pb":1,"CuSO4":1},"p":{"PbSO4":1,"Cu":1},"required":["Pb","CuSO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r158":{"r":{"H2O":2},"p":{"H2":2,"O2":1},"required":["H2O","H2SO4"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r159":{"r":{"NaCl":2,"H2O":2},"p":{"NaOH":2,"H2":1,"Cl2":1},"required":["NaCl","H2O"],"gas":"Cl2","run":false,"dt":2,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r160":{"r":{"CuCl2":1},"p":{"Cu":1,"Cl2":1},"required":["CuCl2"],"gas":"Cl2","run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r161":{"r":{"AgNO3":4,"H2O":2},"p":{"Ag":4,"O2":1,"HNO3":4},"required":["AgNO3","H2O"],"gas":"O2","run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r162":{"r":{"KI":2,"H2O":2},"p":{"I2":1,"H2":1,"KOH":2},"required":["KI","H2O"],"gas":"H2","run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r163":{"r":{"ZnSO4":2,"H2O":2},"p":{"Zn":2,"O2":1,"H2SO4":2},"required":["ZnSO4","H2O"],"gas":"O2","run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r164":{"r":{"C2H4":3,"KMnO4_aq":2,"H2O":4},"p":{"C2H4(OH)2":3,"MnO2":2,"KOH":2},"required":["C2H4","KMnO4_aq","H2O"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r165":{"r":{"CaC2":1,"H2O":2},"p":{"C2H2":1,"Ca(OH)2":1},"required":["CaC2","H2O"],"gas":"C2H2","run":false,"dt":22,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r166":{"r":{"C2H2":1,"Br2":2},"p":{"C2H2Br4":1},"required":["C2H2","Br2"],"gas":null,"run":false,"dt":5,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r167":{"r":{"C2H2":1,"Tollens":2},"p":{"Ag2C2":1,"NH3":4,"H2O":2},"required":["C2H2","Tollens"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r168":{"r":{"C6H6":1,"Br2":1},"p":{"C6H5Br":1,"HBr":1},"required":["C6H6","Br2","Fe"],"gas":"HBr","run":false,"dt":6,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r169":{"r":{"C6H6":1,"HNO3":1},"p":{"C6H5NO2":1,"H2O":1},"required":["C6H6","HNO3","H2SO4"],"gas":null,"run":false,"dt":8,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r170":{"r":{"CH4":1,"O2":2},"p":{"CO2":1,"H2O":2},"required":["CH4","O2"],"gas":"CO2","run":false,"dt":40,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r171":{"r":{"C2H5OH":2,"Na":2},"p":{"C2H5ONa":2,"H2":1},"required":["C2H5OH","Na"],"gas":"H2","run":false,"dt":16,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r172":{"r":{"C2H5OH":1,"CuO":1},"p":{"CH3CHO":1,"Cu":1,"H2O":1},"required":["C2H5OH","CuO"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r173":{"r":{"C2H5OH":3,"K2Cr2O7":1,"H2SO4":4},"p":{"CH3CHO":3,"Cr2(SO4)3":1,"K2SO4":1,"H2O":7},"required":["C2H5OH","K2Cr2O7","H2SO4"],"gas":null,"run":false,"dt":8,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r174":{"r":{"C3H5(OH)3":2,"Cu(OH)2":1},"p":{"[C3H5(OH)2O]2Cu":1,"H2O":2},"required":["C3H5(OH)3","Cu(OH)2"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r175":{"r":{"C6H5OH":1,"NaOH":1},"p":{"C6H5ONa":1,"H2O":1},"required":["C6H5OH","NaOH"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r176":{"r":{"C6H5OH":1,"Br2":3},"p":{"C6H2Br3OH":1,"HBr":3},"required":["C6H5OH","Br2"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r177":{"r":{"C6H5OH":3,"FeCl3":1},"p":{"[Fe(OC6H5)3]":1,"HCl":3},"required":["C6H5OH","FeCl3"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r178":{"r":{"C2H5OH":1,"I2":4,"NaOH":6},"p":{"CHI3":1,"HCOONa":1,"NaI":5,"H2O":5},"required":["C2H5OH","I2","NaOH"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r179":{"r":{"HCHO":1,"Tollens":4},"p":{"Ag":4,"(NH4)2CO3":1,"NH3":6,"H2O":2},"required":["HCHO","Tollens"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r180":{"r":{"CH3CHO":1,"Tollens":2},"p":{"Ag":2,"CH3COONH4":1,"NH3":3,"H2O":1},"required":["CH3CHO","Tollens"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r181":{"r":{"CH3CHO":1,"Cu(OH)2":2,"NaOH":1},"p":{"CH3COONa":1,"Cu2O":1,"H2O":3},"required":["CH3CHO","Cu(OH)2","NaOH"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r182":{"r":{"CH3CHO":1,"Br2":1,"H2O":1},"p":{"CH3COOH":1,"HBr":2},"required":["CH3CHO","Br2","H2O"],"gas":null,"run":false,"dt":3,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r183":{"r":{"CH3COCH3":1,"I2":3,"NaOH":4},"p":{"CHI3":1,"CH3COONa":1,"NaI":3,"H2O":3},"required":["CH3COCH3","I2","NaOH"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r184":{"r":{"CH3COOH":2,"Mg":1},"p":{"(CH3COO)2Mg":1,"H2":1},"required":["CH3COOH","Mg"],"gas":"H2","run":false,"dt":12,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r185":{"r":{"CH3COOH":2,"CaCO3":1},"p":{"(CH3COO)2Ca":1,"CO2":1,"H2O":1},"required":["CH3COOH","CaCO3"],"gas":"CO2","run":false,"dt":2,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r186":{"r":{"HCOOH":1,"C2H5OH":1},"p":{"HCOOC2H5":1,"H2O":1},"required":["HCOOH","C2H5OH","H2SO4"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r187":{"r":{"CH3COOC2H5":1,"NaOH":1},"p":{"CH3COONa":1,"C2H5OH":1},"required":["CH3COOC2H5","NaOH"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r188":{"r":{"HCOOH":1,"Tollens":2},"p":{"Ag":2,"(NH4)2CO3":1,"NH3":2,"H2O":1},"required":["HCOOH","Tollens"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r189":{"r":{"C6H12O6":2,"Cu(OH)2":1},"p":{"(C6H11O6)2Cu":1,"H2O":2},"required":["C6H12O6","Cu(OH)2"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r190":{"r":{"C6H12O6":1,"Cu(OH)2":2},"p":{"C6H12O7":1,"Cu2O":1,"H2O":2},"required":["C6H12O6","Cu(OH)2","NaOH"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r191":{"r":{"C6H12O6":1,"Br2":1,"H2O":1},"p":{"C6H12O7":1,"HBr":2},"required":["C6H12O6","Br2","H2O"],"gas":null,"run":false,"dt":2,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r192":{"r":{"C12H22O11":2,"Cu(OH)2":1},"p":{"(C12H21O11)2Cu":1,"H2O":2},"required":["C12H22O11","Cu(OH)2"],"gas":null,"run":false,"dt":1,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r193":{"r":{"C12H22O11":1},"p":{"C":12,"H2O":11},"required":["C12H22O11","H2SO4"],"gas":null,"run":false,"dt":55,"st":"unverified","scope":"Chỉ đọc phương trình trong môi trường ảo. Không thực hiện ngoài đời.","aqueous":false,"ksp":null},"r194":{"r":{"Starch":1,"I2":1},"p":{"Starch-I2":1},"required":["Starch","I2"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r195":{"r":{"CH3NH2":1,"HCl":1},"p":{"CH3NH3Cl":1},"required":["CH3NH2","HCl"],"gas":"CH3NH3Cl","run":false,"dt":8,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r196":{"r":{"C6H5NH2":1,"Br2":3},"p":{"C6H2Br3NH2":1,"HBr":3},"required":["C6H5NH2","Br2"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r197":{"r":{"Albumin":1,"Cu(OH)2":1},"p":{"Biuret":1},"required":["Albumin","Cu(OH)2"],"gas":null,"run":false,"dt":0,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null},"r198":{"r":{"Albumin":1,"HNO3":1},"p":{"NitroProtein":1},"required":["Albumin","HNO3"],"gas":null,"run":false,"dt":4,"st":"unverified","scope":"Chưa xác minh điều kiện, sản phẩm hoặc hệ số. Chỉ tra cứu.","aqueous":false,"ksp":null}};
+function statusText(id) {
+  const meanings={verified:['Có căn cứ trong điều kiện nêu','Supported within stated limits'],approximate:['Mô hình gần đúng','Approximate'],unverified:['Chưa đủ căn cứ','Unverified']};
+  const rule=STOICH_DB[id];
+  return meanings[rule.st][LANG==='vi'?0:1]+(LANG==='vi'?' · '+rule.scope:'');
+}
 
 /* ============================================================================
    6. LAB ENGINE (HTML5 CANVAS PHYSICS, CHEMISTRY & RENDERING)
@@ -2644,20 +2718,53 @@ const Lab = {
   lastTime: 0,
   time: 0,
 
+  panX: 0,
+  _inspTimer: 0,
+
   init() {
+    if (window.innerWidth <= 760) {
+      document.getElementById('rightSidebar').classList.add('collapsed');
+      document.getElementById('btnCollapseSidebar').textContent = '‹';
+      document.getElementById('inspectorBar').classList.add('collapsed');
+    }
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    new ResizeObserver(()=>this.resize()).observe(document.getElementById('canvasWrapper'));
     this.bindCanvasEvents();
     this.loadTemplate('t01', false); // Start with classic Na2CO3 + HCl NOBOOK setup
     requestAnimationFrame((ts) => this.loop(ts));
   },
 
+  getSpeciesPhase(v, cid) {
+    const c = CHEMICALS_DB[cid];
+    if (cid === 'H2O') return 'l';
+    if (c && c.state === 'g') return 'g';
+    if (INSOLUBLE_IDS.has(cid)) return 's';
+    const hasWater = (v.contents.H2O || 0)>0 || Object.keys(v.contents).some(id=>CHEMICALS_DB[id]?.state==='aq');
+    if (hasWater) return 'aq';
+    return c ? c.state : 'aq';
+  },
+
   resize() {
     const wrap = document.getElementById('canvasWrapper');
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = wrap.clientWidth * dpr;
-    canvas.height = wrap.clientHeight * dpr;
+    if(canvas.width!==Math.round(wrap.clientWidth*dpr))canvas.width=Math.round(wrap.clientWidth*dpr);
+    if(canvas.height!==Math.round(wrap.clientHeight*dpr))canvas.height=Math.round(wrap.clientHeight*dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (wrap.clientWidth > 0 && wrap.clientWidth < 460) {
+      this.panX = (wrap.clientWidth / 2) - 340;
+      if (this.zoom === 1.0) this.zoom = Math.max(0.76, Math.min(1.0, wrap.clientWidth / 430));
+    } else {
+      this.panX = 0;
+    }
+    UI.updateZoomLabel();
+    const button=document.getElementById('btnToggleInspector');
+    const closed=document.getElementById('inspectorBar').classList.contains('collapsed');
+    button.setAttribute('aria-expanded',String(!closed));
+    const label=button.querySelector('span');
+    label.dataset.i18n=closed?'expand':'collapse';
+    label.textContent=t(label.dataset.i18n);
+    button.lastChild.textContent=closed?' ▴':' ▾';
   },
 
   addObject(spec) {
@@ -2667,7 +2774,7 @@ const Lab = {
       vx: 0, vy: 0, angle: 0,
       contents: {}, // { chemId: moles }
       temp: 25.0, pH: 7.0, volume: 0,
-      precip: null, // { formula, color, amount, oxidizesTo, oxProgress }
+      precip:null, solids:{}, gases:{},
       silverMirror: 0,
       stopper: false,
       lit: false, heatLevel: 2, flameColor: null, flameTimer: 0,
@@ -2688,7 +2795,8 @@ const Lab = {
       burner: { w: 76, h: 68, isVessel: false },
       thermometer: { w: 36, h: 110, isVessel: false },
       phmeter: { w: 54, h: 110, isVessel: false },
-      voltmeter: { w: 92, h: 64, isVessel: false }
+      voltmeter: { w: 92, h: 64, isVessel: false },
+      saltbridge: { w: 180, h: 92, isVessel: false }
     };
     Object.assign(obj, dims[obj.type] || { w: 70, h: 90, isVessel: false });
     this.recalcVessel(obj);
@@ -2713,7 +2821,7 @@ const Lab = {
     let totalMoles = 0;
     let acidScore = 0, baseScore = 0;
     for (const [cid, mol] of Object.entries(v.contents)) {
-      if (mol <= 0.0001) { delete v.contents[cid]; continue; }
+      if (mol <= 0) { delete v.contents[cid]; continue; }
       totalMoles += mol;
       const c = CHEMICALS_DB[cid];
       if (c) {
@@ -2721,9 +2829,11 @@ const Lab = {
         if (c.base) baseScore += mol * c.base;
       }
     }
-    v.volume = Math.min(v.maxVol, Math.round(totalMoles * 65));
+    if(!v.hasFixedVolume)v.volume = Math.min(v.maxVol, Math.round(totalMoles * 65));
     // Calculate pH
-    if (acidScore > baseScore + 0.001) {
+    const simple=Object.keys(v.contents).every(i=>['H2O','HCl','NaOH','NaCl','Phenolphthalein','Bromothymol','MethylOrange'].includes(i));
+    if (simple&&v.volume>0) v.pH=TSAChem.strongPH(v.contents.HCl||0,v.contents.NaOH||0,v.volume);
+    else if (acidScore > baseScore + 0.001) {
       v.pH = Math.max(0.8, 7.0 - Math.min(6.0, Math.log10(1 + (acidScore - baseScore) * 400) * 2.5));
     } else if (baseScore > acidScore + 0.001) {
       v.pH = Math.min(13.8, 7.0 + Math.min(6.5, Math.log10(1 + (baseScore - acidScore) * 400) * 2.5));
@@ -2780,75 +2890,185 @@ const Lab = {
     UI.renderLogs();
   },
 
+  refreshSolid(v) {
+    const ids = Object.keys(v.solids);
+    v.precip = ids.length ? v.solids[ids.at(-1)] : null;
+  },
+
   checkReactions(v) {
-    if (!v.isVessel) return;
-    const keys = Object.keys(v.contents);
-    if (keys.length === 0) return;
-
+    if (!v.isVessel || !Object.keys(v.contents).length) return;
+    const stock = {...v.contents};
+    for (const [key, s] of Object.entries(v.solids)) stock[key] = (stock[key] || 0) + s.moles;
     for (const rxn of REACTIONS_DB) {
-      if (rxn.conditions.includes('flame') || rxn.conditions.includes('galvanic') || rxn.conditions.includes('electrolysis')) continue;
-      if (rxn.conditions.includes('heat') && v.temp < 65) continue;
-
-      const hasAll = rxn.reactants.every(r => (v.contents[r] && v.contents[r] > 0.002) || (v.precip && v.precip.formula.replace(/₂|₃/g, m => m==='₂'?'2':'3') === r));
-      if (!hasAll) continue;
-
-      // Prevent instant infinite re-triggering on same tick
-      if (v._lastRxnId === rxn.id && this.time - (v._lastRxnTime || 0) < 2.2) continue;
-      v._lastRxnId = rxn.id;
-      v._lastRxnTime = this.time;
-
-      // Consume small stoichiometric amount
-      const consume = 0.04;
-      rxn.reactants.forEach(r => {
-        if (v.contents[r]) {
-          v.contents[r] = Math.max(0, v.contents[r] - consume);
-          if (v.contents[r] < 0.002) delete v.contents[r];
+      const st = STOICH_DB[rxn.id];
+      if (!st || !st.run || (rxn.conditions.includes('heat') && v.temp < 65)) continue;
+      if (!st.required.every(id=>stock[id]>0)) continue;
+      if (st.aqueous && !(stock.H2O>0 || st.required.some(id=>CHEMICALS_DB[id]?.state==='aq'))) continue;
+      if (st.ksp && !(Object.entries(st.r).reduce((q,[id,nu])=>q*(stock[id]*1000/Math.max(v.volume,1))**nu,1)>st.ksp)) continue;
+      // Carbonate receives the first equivalent before bicarbonate evolves CO₂.
+      const partial = rxn.id==='r05' && stock.HCl < 2*stock.Na2CO3;
+      const r = partial ? {Na2CO3:1,HCl:1} : st.r;
+      const p = partial ? {NaHCO3:1,NaCl:1} : st.p;
+      const result = TSAChem.extent(stock,r,p);
+      const xi=result.xi;
+      if (!(xi>0)) continue;
+      for(const [id,nu] of Object.entries(r)){
+        let need=xi*nu;
+        if(v.contents[id]){
+          const amount=Math.min(v.contents[id],need);
+          v.contents[id]-=amount; need-=amount;
+          if(v.contents[id]<=stock[id]*1e-13) delete v.contents[id];
         }
-      });
-      // Add products
-      rxn.products.forEach(p => {
-        if (CHEMICALS_DB[p] && CHEMICALS_DB[p].state !== 'g') {
-          v.contents[p] = (v.contents[p] || 0) + consume * 0.8;
+        if(need>0 && v.solids[id]){
+          v.solids[id].moles-=need;
+          if(v.solids[id].moles<=stock[id]*1e-13)delete v.solids[id];
         }
-      });
-
-      // Temperature change
-      v.temp = Math.max(5, Math.min(130, v.temp + (rxn.deltaT || 0)));
-
-      // Solution color override
+      }
+      for(const [id,moles] of Object.entries(result.made)){
+        const c=CHEMICALS_DB[id];
+        if(id===st.gas || c?.state==='g'){
+          v.gases[id]=(v.gases[id]||0)+moles;
+          const gas = rxn.gas || {formula:c?.formula||id};
+          this.spawnGas(v,gas);
+          this.transferGasViaTubes(v,gas,id,moles);
+        }else if(INSOLUBLE_IDS.has(id) || (rxn.precipitate && rxn.precipitate.formula===c?.formula)){
+          const details=rxn.precipitate?.formula===c?.formula?rxn.precipitate:{};
+          const total=moles+(v.solids[id]?.moles||0);
+          v.solids[id]={formula:c?.formula||id,color:'#e4edf4',...details,moles:total,amount:Math.min(1,0.18+total*6),oxProgress:0};
+        }else v.contents[id]=(v.contents[id]||0)+moles;
+      }
+      this.refreshSolid(v);
+      v.lastLimiting = result.limiting.join(' + ');
+      v.lastExtent = xi;
+      v.lastId=partial?'r05a':rxn.id;
+      // 2D keeps the original qualitative heat scale. It is never used for 3D calorimetry.
+      const change=partial?0:st.dt*Math.min(2.5,xi/0.05)*50/Math.max(25,v.volume);
+      v.temp=Math.max(5,Math.min(130,v.temp+change));
       if (rxn.solutionColor) v.customColor = rxn.solutionColor;
-
-      // Precipitate
-      if (rxn.precipitate) {
-        v.precip = Object.assign({ amount: 0.25, oxProgress: 0 }, rxn.precipitate);
-        v.precip.amount = Math.min(1.0, (v.precip.amount || 0.3) + 0.35);
-      }
-      if (rxn.clearPrecip) v.precip = null;
-      if (rxn.silverMirror) v.silverMirror = 1.0;
-
-      // Gas & Delivery Tube Transfer
-      if (rxn.gas) {
-        this.spawnGas(v, rxn.gas);
-        this.transferGasViaTubes(v, rxn.gas);
-      }
-
-      // Hazard badge
-      if (rxn.hazard || v.temp > 75) {
-        v.hazard = rxn.hazard || 'HIGH TEMP';
-        v.hazardTimer = 6.0;
-      }
-
-      // Record Equation & Log
-      if (!this.activeEquations.find(e => e.id === rxn.id)) {
-        this.activeEquations.unshift(rxn);
-        if (this.activeEquations.length > 5) this.activeEquations.pop();
-      }
-      this.addLog(`${rxn.name[LANG]}: ${rxn.phenomenon[LANG]}`, !!rxn.hazard);
+      if (rxn.silverMirror) v.silverMirror=1;
+      const observed=partial ? {...rxn,id:'r05a',balancedEq:'Na₂CO₃ + HCl → NaHCO₃ + NaCl',
+        netIonicEq:'CO₃²⁻ + H⁺ → HCO₃⁻',enthalpy:'neutral',
+        name:{vi:'Nấc thứ nhất',en:'First equivalent'},
+        phenomenon:{vi:'Tạo hiđrocacbonat, chưa đủ axit để giải phóng CO₂ theo mô hình hai nấc.',en:'Bicarbonate forms first in the two-stage model.'}} : rxn;
+      if(v.temp>75){ v.hazard='HIGH TEMP';v.hazardTimer=3; }
+      this.activeEquations=[observed,...this.activeEquations.filter(e=>e.id!==observed.id)].slice(0,8);
+      this.addLog(observed.name[LANG]+' · '+observed.phenomenon[LANG]);
       this.recalcVessel(v);
       UI.updateInspector();
+      if(partial && v.contents.HCl) this.checkReactions(v);
       break;
     }
   },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   spawnGas(v, gasSpec) {
     const count = gasSpec.fume ? 18 : 14;
@@ -2867,25 +3087,50 @@ const Lab = {
     }
   },
 
-  transferGasViaTubes(srcVessel, gasSpec) {
-    const gasKey = gasSpec.formula.replace('₂', '2').replace('₃', '3');
-    this.tubes.forEach(tube => {
-      if (tube.fromId === srcVessel.id) {
-        const target = this.objects.find(o => o.id === tube.toId);
-        if (target && target.isVessel) {
-          // Animate gas travel along tube
-          tube.activeTimer = 3.0;
-          tube.gasColor = gasSpec.color;
-          setTimeout(() => {
-            target.contents[gasKey] = (target.contents[gasKey] || 0) + 0.08;
-            this.spawnGas(target, gasSpec);
-            this.checkReactions(target);
-            UI.updateInspector();
-          }, 500);
-        }
-      }
-    });
+  transferGasViaTubes(src,gas,key,moles) {
+    const outlets=this.tubes.filter(t=>t.fromId===src.id)
+      .map(t=>[t,this.objects.find(o=>o.id===t.toId&&o.isVessel&&o!==src)]).filter(([,v])=>v);
+    for(const [tube,target] of outlets){
+      tube.activeTimer=3;
+      tube.gasColor=gas.color;
+      const share=moles/outlets.length;
+      setTimeout(()=>{
+        if(!this.objects.includes(target)||!this.objects.includes(src))return;
+        target.contents[key]=(target.contents[key]||0)+share;
+        this.spawnGas(target,gas);
+        this.recalcVessel(target);
+        this.checkReactions(target);
+        UI.updateInspector();
+      },500);
+    }
   },
+
+  transferFraction(v,target,amount){
+    const fraction=Math.min(1,amount/Math.max(1e-12,Object.values(v.contents).reduce((a,b)=>a+b,0)));
+    for(const [key,n] of Object.entries(v.contents)){
+      const d=n*fraction;
+      target.contents[key]=(target.contents[key]||0)+d;
+      v.contents[key]=n-d;
+    }
+  },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
   /* ================= SIMULATION TICK ================= */
   step(dt) {
@@ -2919,11 +3164,11 @@ const Lab = {
               vx: 0, vy: 190, r: 3, color: this.getSolutionColor(obj),
               life: (target.y - obj.y - obj.h / 2) / 190, maxLife: 1
             });
-            for (const [cid, mol] of Object.entries(obj.contents)) {
-              const d = Math.min(mol, 0.008);
-              obj.contents[cid] -= d;
-              target.contents[cid] = (target.contents[cid] || 0) + d;
-            }
+            this.transferFraction(obj,target,0.008);
+
+
+
+
             this.recalcVessel(obj);
             this.recalcVessel(target);
             this.checkReactions(target);
@@ -2952,9 +3197,20 @@ const Lab = {
       if (obj.precip && obj.precip.oxidizesTo) {
         obj.precip.oxProgress = Math.min(1, (obj.precip.oxProgress || 0) + 0.14 * sDt);
         if (obj.precip.oxProgress >= 1) {
-          obj.precip.formula = obj.precip.oxidizesTo.formula;
-          obj.precip.color = obj.precip.oxidizesTo.color;
-          delete obj.precip.oxidizesTo;
+          const solid=obj.solids['Fe(OH)2'];
+          if(solid){
+            const reacted=Math.min(solid.moles,2*(obj.contents.H2O||0));
+            if(reacted<=0)continue;
+            obj.contents.H2O-=reacted/2;
+            const total=(obj.solids['Fe(OH)3']?.moles||0)+reacted;
+            obj.solids['Fe(OH)3']={...solid.oxidizesTo,amount:solid.amount,moles:total};
+            solid.moles-=reacted;
+            if(solid.moles<1e-14)delete obj.solids['Fe(OH)2'];
+            this.refreshSolid(obj);
+            this.recalcVessel(obj);
+          }
+
+
           this.addLog(REACTIONS_DB.find(r => r.id === 'r16').phenomenon[LANG]);
         }
       }
@@ -2962,24 +3218,65 @@ const Lab = {
       this.checkReactions(obj);
     }
 
-    // Electrochemistry (Voltmeter)
-    for (const vm of voltmeters) {
-      const nearby = this.objects.filter(v => v.isVessel && Math.hypot(v.x - vm.x, v.y - vm.y) < 240);
-      const hasZn = nearby.some(v => v.contents.ZnSO4);
-      const hasCu = nearby.some(v => v.contents.CuSO4);
-      if (vm.mode === 'galvanic' && hasZn && hasCu) {
-        vm.emf = 1.10 + (Math.random() - 0.5) * 0.01;
-      } else if (vm.mode === 'electrolysis' && hasCu) {
-        vm.emf = 3.00;
-        const cuV = nearby.find(v => v.contents.CuSO4);
-        if (cuV && Math.random() < 0.12) {
-          this.spawnGas(cuV, { formula: 'O₂', color: 'rgba(210,240,255,0.85)' });
-          cuV.precip = { formula: 'Cu', color: '#b85d2b', amount: 0.4 };
-        }
-      } else {
-        vm.emf = 0.00;
-      }
+    // Electrochemistry (Voltmeter + Submerged Electrodes + Salt Bridge closed circuit)
+    // Use the drawn bridge endpoints, liquid level and plate depth, not proximity alone.
+    const bridges=this.objects.filter(o=>o.type==='saltbridge');
+    const wet=(v,x,y)=>{
+      const bottom=v.y+v.h/2-2;
+      const top=bottom-(v.h-14)*Math.min(.85,v.volume/v.maxVol);
+      return Math.abs(x-v.x)<v.w/2-4&&y>=top&&y<=bottom;
+    };
+    for(const vm of voltmeters){
+      const nearby=this.objects.filter(v=>v.type==='beaker'&&v.contents.H2O>0&&Math.hypot(vm.x-v.x,vm.y-v.y)<280);
+      const zn=nearby.find(v=>v.contents.ZnSO4>0&&!v.contents.CuSO4);
+      const cu=nearby.find(v=>v.contents.CuSO4>0&&!v.contents.ZnSO4);
+      vm._znVesselId=zn?.id;
+      vm._cuVesselId=cu?.id;
+      vm._circuitClosed=!!(zn&&cu&&zn!==cu&&
+        wet(zn,zn.x-16,zn.y+zn.h*.36)&&wet(cu,cu.x+16,cu.y+cu.h*.36)&&
+        bridges.some(b=>[1,-1].some(dir=>wet(zn,b.x-dir*82,b.y+78)&&wet(cu,b.x+dir*82,b.y+78))));
+      vm.emf=vm.mode==='galvanic'?(vm._circuitClosed?TSAChem.daniell(
+          TSAChem.concentration(zn.contents.ZnSO4,zn.volume),TSAChem.concentration(cu.contents.CuSO4,cu.volume)):null)
+        :(cu?3:null);
     }
+    const current=this.objects.find(o=>o.id===this.selectedId);
+    const signature=[this.selectedId,current?.temp?.toFixed(1),current?.pH?.toFixed(2),
+      current?.volume,voltmeters[0]?.emf?.toFixed(2),voltmeters[0]?.mode,current?.precip?.formula].join('|');
+    if(this.telemetry!==signature){this.telemetry=signature;UI.updateInspector()}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
     // Update particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -3003,7 +3300,7 @@ const Lab = {
     ctx.save();
     ctx.translate(w / 2, h / 2);
     ctx.scale(this.zoom, this.zoom);
-    ctx.translate(-w / 2, -h / 2);
+    ctx.translate(-w / 2 + (this.panX || 0), -h / 2);
 
     // Subtle bench grid line
     ctx.strokeStyle = 'rgba(255,255,255,0.03)';
@@ -3040,6 +3337,7 @@ const Lab = {
         case 'thermometer': this.drawThermometer(obj); break;
         case 'phmeter': this.drawPHMeter(obj); break;
         case 'voltmeter': this.drawVoltmeter(obj); break;
+        case 'saltbridge': this.drawSaltBridge(obj); break;
       }
       ctx.restore();
 
@@ -3421,18 +3719,78 @@ const Lab = {
     ctx.fillStyle = '#ffb74d';
     ctx.font = 'bold 14px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText((vm.emf || 0).toFixed(2) + ' V', 0, -4);
+    ctx.fillText(vm.emf==null?'—':vm.emf.toFixed(2)+' V',0,-4);
     ctx.fillStyle = '#94a3b8';
     ctx.font = '9.5px sans-serif';
     const modeLbl = vm.mode === 'galvanic'
       ? (LANG === 'vi' ? 'PIN ĐIỆN HÓA' : 'GALVANIC')
       : (LANG === 'vi' ? 'ĐIỆN PHÂN DC' : 'DC ELECTROLYSIS');
     ctx.fillText(modeLbl, 0, 14);
-    // Electrode wires
-    ctx.strokeStyle = '#ef5350'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-25, 22); ctx.lineTo(-95, 130); ctx.stroke();
-    ctx.strokeStyle = '#42a5f5';
-    ctx.beginPath(); ctx.moveTo(25, 22); ctx.lineTo(95, 130); ctx.stroke();
+    // Electrode wires & submerged Zn / Cu metal plates inside the half-cell solutions
+    const znV = this.objects.find(v => v.id === vm._znVesselId);
+    const cuV = this.objects.find(v => v.id === vm._cuVesselId);
+    const lx = znV ? (znV.x - vm.x - 16) : -95;
+    const lyTop = znV ? (znV.y - vm.y - 24) : 115;
+    const lyBot = znV ? (znV.y - vm.y + znV.h * 0.36) : 165;
+    const rx = cuV ? (cuV.x - vm.x + 16) : 95;
+    const ryTop = cuV ? (cuV.y - vm.y - 24) : 115;
+    const ryBot = cuV ? (cuV.y - vm.y + cuV.h * 0.36) : 165;
+
+    // Anode wire (-) & submerged Zn plate
+    ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(-25, 22); ctx.quadraticCurveTo(lx, 42, lx, lyTop); ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1.2;
+    ctx.fillRect(lx - 5, lyTop, 10, Math.max(36, lyBot - lyTop));
+    ctx.strokeRect(lx - 5, lyTop, 10, Math.max(36, lyBot - lyTop));
+    ctx.fillStyle = '#e2e8f0'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('Zn(−)', lx, lyTop - 5);
+
+    // Cathode wire (+) & submerged Cu plate
+    ctx.strokeStyle = '#ef5350'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(25, 22); ctx.quadraticCurveTo(rx, 42, rx, ryTop); ctx.stroke();
+    ctx.fillStyle = '#c2633a'; ctx.strokeStyle = '#fDBA74'; ctx.lineWidth = 1.2;
+    ctx.fillRect(rx - 5, ryTop, 10, Math.max(36, ryBot - ryTop));
+    ctx.strokeRect(rx - 5, ryTop, 10, Math.max(36, ryBot - ryTop));
+    ctx.fillStyle = '#fed7aa'; ctx.font = 'bold 9px sans-serif'; ctx.fillText('Cu(+)', rx, ryTop - 5);
+  },
+
+  drawSaltBridge(sb) {
+    // Inverted U-tube glass salt bridge filled with KNO3 agar electrolyte dipping into both beakers
+    const span = 82, legBot = 78, topY = -30;
+    ctx.save();
+    // Outer glass wall
+    ctx.strokeStyle = 'rgba(210, 232, 252, 0.85)';
+    ctx.lineWidth = 12;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-span, legBot);
+    ctx.lineTo(-span, topY + 18);
+    ctx.quadraticCurveTo(-span, topY, -span + 18, topY);
+    ctx.lineTo(span - 18, topY);
+    ctx.quadraticCurveTo(span, topY, span, topY + 18);
+    ctx.lineTo(span, legBot);
+    ctx.stroke();
+
+    // Inner KNO3(aq) agar gel fill
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.48)';
+    ctx.lineWidth = 7;
+    ctx.stroke();
+
+    // Porous cotton plugs at both submerged ends
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(-span, legBot, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(span, legBot, 5, 0, Math.PI * 2); ctx.fill();
+
+    // Label badge
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(-48, topY - 11, 96, 18, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = 'bold 9.5px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(LANG === 'vi' ? 'Cầu muối KNO₃' : 'KNO₃ Salt Bridge', 0, topY + 1);
+    ctx.restore();
   },
 
   drawTubes() {
@@ -3471,17 +3829,18 @@ const Lab = {
     ctx.save();
     ctx.textAlign = 'left';
     ctx.font = '600 11.5px -apple-system, sans-serif';
-    const species = Object.keys(v.contents).slice(0, 3);
+    const species = Object.keys(v.contents).sort((a,b)=>Number(a==='H2O')-Number(b==='H2O')).slice(0, 3);
     species.forEach(cid => {
       const c = CHEMICALS_DB[cid];
+      const ph = this.getSpeciesPhase(v, cid);
       ctx.fillStyle = '#e6edf3';
-      ctx.fillText(`${c ? c.formula : cid}(${c ? c.state : 'aq'})`, x, y);
+      ctx.fillText(`${c ? c.formula : cid}(${ph})`, x, y);
       y += 15;
     });
     ctx.fillStyle = '#94a3b8';
     ctx.font = '11px monospace';
     ctx.fillText(`${LANG === 'vi' ? 'Nhiệt độ' : 'T'}: ${v.temp.toFixed(1)} °C`, x, y); y += 14;
-    ctx.fillText(`pH: ${v.pH.toFixed(2)}`, x, y); y += 14;
+    ctx.fillText(`pH ≈ ${v.pH.toFixed(2)}`, x, y); y += 14;
     if (v.precip) {
       ctx.fillStyle = '#ffd54f';
       ctx.fillText(`↓ ${v.precip.formula}`, x, y); y += 15;
@@ -3504,7 +3863,7 @@ const Lab = {
     const clientY = e.touches ? e.touches[0].clientY : e.clientY;
     const w = rect.width, h = rect.height;
     return {
-      x: (clientX - rect.left - w / 2) / this.zoom + w / 2,
+      x: (clientX - rect.left - w / 2) / this.zoom + w / 2 - (this.panX || 0),
       y: (clientY - rect.top - h / 2) / this.zoom + h / 2
     };
   },
@@ -3577,11 +3936,11 @@ const Lab = {
             if (this.selectedId === target.id) UI.updateInspector();
           } else if (this.dragObj.volume > 0) {
             this.dragObj.pourColor = this.getSolutionColor(this.dragObj);
-            for (const [cid, mol] of Object.entries(this.dragObj.contents)) {
-              const d = Math.min(mol, 0.01);
-              this.dragObj.contents[cid] -= d;
-              target.contents[cid] = (target.contents[cid] || 0) + d;
-            }
+            this.transferFraction(this.dragObj,target,0.01);
+
+
+
+
             this.recalcVessel(this.dragObj);
             this.recalcVessel(target);
             this.checkReactions(target);
@@ -3659,7 +4018,7 @@ const Lab = {
 
   simulateReaction(rxnId) {
     const rxn = REACTIONS_DB.find(r => r.id === rxnId);
-    if (!rxn) return;
+    if (!rxn || STOICH_DB[rxn.id].st==='unverified') return;
     UI.setMode('workbench');
     this.clearBench();
     if (rxn.conditions.includes('galvanic')) {
@@ -3680,7 +4039,7 @@ const Lab = {
       return;
     }
     const v = this.addObject({ type: 'beaker', x: 320, y: 310, contents: { H2O: 1.2 } });
-    rxn.reactants.forEach(r => {
+    [...new Set([...rxn.reactants,...STOICH_DB[rxn.id].required])].forEach(r => {
       if (CHEMICALS_DB[r]) v.contents[r] = 0.15;
     });
     if (rxn.conditions.includes('electrolysis')) {
@@ -3871,6 +4230,10 @@ const UI = {
             else this.toast(t('selectVesselFirst'), true);
           } else {
             Lab.addObject({ type: item.id });
+            if (window.innerWidth <= 760) {
+              document.getElementById('rightSidebar').classList.add('collapsed');
+              document.getElementById('btnCollapseSidebar').textContent = '‹';
+            }
           }
         };
         grid.appendChild(tile);
@@ -3951,6 +4314,9 @@ const UI = {
         <div class="tpl-eq">${tpl.eq}</div>
         <div class="tpl-equip">🧰 ${tpl.equip[LANG]}</div>
         <button class="tpl-launch-btn">🚀 ${t('launchBtn')}</button>`;
+      if(tpl.id==='t12'||tpl.id==='t16'){
+        const btn=card.querySelector('.tpl-launch-btn');btn.disabled=true;btn.textContent=LANG==='vi'?'Chỉ đọc':'Read only';
+      }
       card.querySelector('.tpl-launch-btn').onclick = () => Lab.loadTemplate(tpl.id, true);
       grid.appendChild(card);
     });
@@ -3990,10 +4356,15 @@ const UI = {
         <div class="rxn-info">
           <div class="rxn-title">${r.name[LANG]} <span class="badge badge-cat">${r.enthalpy}</span></div>
           <div class="rxn-eq-line">${r.balancedEq}</div>
+          <div class='model-note'>${statusText(r.id)}</div>
           <div class="rxn-ionic-line">Net Ionic: ${r.netIonicEq}</div>
           <div class="rxn-phen">${r.phenomenon[LANG]}</div>
         </div>
         <button class="rxn-sim-btn">⚗️ ${t('simulateBtn')}</button>`;
+      if(STOICH_DB[r.id].st==='unverified'){
+        const sim=div.querySelector('.rxn-sim-btn');
+        sim.disabled=true;sim.innerText=LANG==='vi'?'Chỉ đọc':'Read only';
+      }
       div.querySelector('.rxn-sim-btn').onclick = () => {
         document.getElementById('encyclopediaModal').classList.remove('visible');
         Lab.simulateReaction(r.id);
@@ -4008,17 +4379,19 @@ const UI = {
     const volEl = document.getElementById('inspVolume');
     const chips = document.getElementById('telemetryChips');
     const spList = document.getElementById('speciesList');
-
+    const vm=Lab.objects.find(o=>o.type==='voltmeter');
+    const emfVal=vm?.emf==null?'—':vm.emf.toFixed(2)+' V';
+    const emfLabel=vm?.mode==='electrolysis'?'DC':t('emfLbl');
     if (v && v.isVessel) {
       const appInfo = APPARATUS_ITEMS.find(a => a.id === v.type);
       badge.textContent = appInfo ? appInfo.name[LANG] : v.type;
       volEl.textContent = `${v.volume} mL`;
-      const vm = Lab.objects.find(o => o.type === 'voltmeter');
-      const emfVal = vm ? (vm.emf || 0).toFixed(2) : '0.00';
+
+
       chips.innerHTML = `
         <div class="t-chip"><span>${t('tempLbl')}</span>${v.temp.toFixed(1)}°C</div>
-        <div class="t-chip"><span>pH:</span>${v.pH.toFixed(2)}</div>
-        <div class="t-chip"><span>${t('emfLbl')}</span>${emfVal}V</div>`;
+        <div class="t-chip"><span>pH ≈</span>${v.pH.toFixed(2)}</div>
+        <div class="t-chip"><span>${emfLabel}</span>${emfVal}</div>`;
 
       const entries = Object.entries(v.contents);
       if (entries.length === 0 && !v.precip) {
@@ -4026,8 +4399,11 @@ const UI = {
       } else {
         spList.innerHTML = entries.map(([cid, mol]) => {
           const c = CHEMICALS_DB[cid];
-          return `<span class="sp-tag">${c ? c.formula : cid}: ${mol.toFixed(2)} mol</span>`;
-        }).join('') + (v.precip ? `<span class="sp-tag" style="border-color:#ffb74d;color:#ffd54f;">↓ ${v.precip.formula}</span>` : '');
+          const ph = Lab.getSpeciesPhase(v, cid);
+          return `<span class="sp-tag">${c ? c.formula : cid}(${ph}): ${mol.toPrecision(4)} mol</span>`;
+        }).join('')+Object.values(v.solids).map(s=>`<span class="sp-tag">↓ ${s.formula}(s) · ${s.moles.toPrecision(4)} mol</span>`).join('')
+         + Object.entries(v.gases).map(([id,n])=>`<span class="sp-tag">↑ ${CHEMICALS_DB[id]?.formula||id} · ${n.toPrecision(4)} mol</span>`).join('')
+          + (v.lastLimiting ? `<span class="sp-tag" style="border-color:#4ade80;color:#86efac;">${LANG === 'vi' ? 'Chất giới hạn:' : 'Limiting:'} ${(CHEMICALS_DB[v.lastLimiting] && CHEMICALS_DB[v.lastLimiting].formula) || v.lastLimiting}</span>` : '');
       }
     } else {
       badge.textContent = '—';
@@ -4035,12 +4411,14 @@ const UI = {
       chips.innerHTML = `
         <div class="t-chip"><span>${t('tempLbl')}</span>25.0°C</div>
         <div class="t-chip"><span>pH:</span>7.00</div>
-        <div class="t-chip"><span>${t('emfLbl')}</span>0.00V</div>`;
+        <div class="t-chip"><span>${emfLabel}</span>${emfVal}</div>`;
       spList.innerHTML = `<span style="color:var(--text-dim);font-size:11px;">${t('selectVesselHint')}</span>`;
     }
 
     // Equations
     const eqWrap = document.getElementById('equationsContainer');
+
+    if(v?.isVessel)spList.insertAdjacentHTML('beforeend',`<div class="model-note">${LANG==='vi'?'Mô hình 2D · Thể tích, pH và nhiệt độ chỉ ước tính. Kết tủa giả định tách hết khi vượt ngưỡng.':'2D estimates · Approximate volume, pH, temperature and complete precipitation above threshold.'}</div>`);
     const enthBadge = document.getElementById('rxnEnthalpyBadge');
     if (Lab.activeEquations.length === 0) {
       enthBadge.textContent = '';
@@ -4051,6 +4429,7 @@ const UI = {
       eqWrap.innerHTML = Lab.activeEquations.slice(0, 3).map(r => `
         <div class="eq-box" style="margin-bottom:5px;">
           <div>${r.balancedEq}</div>
+          <div class='model-note'>${r.id==='r05a'?'CO₃²⁻ → HCO₃⁻':statusText(r.id)}</div>
           <div class="eq-ionic">${LANG === 'vi' ? 'Ion rút gọn:' : 'Net ionic:'} ${r.netIonicEq}</div>
         </div>`).join('');
     }
