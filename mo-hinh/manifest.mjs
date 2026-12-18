@@ -1,18 +1,18 @@
 export const models = [
   {
     "id": "SIM-CHEM-001",
-    "title": "Phòng Hóa học 3D",
+    "title": "Phòng Hóa học 3D Tự Do",
     "subject": "Hóa học",
-    "topic": "Rót, chuẩn độ và quan sát 8 thí nghiệm trên bàn 3D.",
-    "method": "Dự đoán, thay một biến và đối chiếu phương trình với đồ thị",
+    "topic": "Bàn thí nghiệm Sandbox 3D tự do với 121 hóa chất, 198 phản ứng, 18 dụng cụ Blender và chế độ Vi mô đồng bộ.",
+    "method": "Khám phá tự do, thay đổi điều kiện, so sánh A/B và đối chiếu vĩ mô – vi mô – đồ thị",
     "kind": "standalone",
     "page": "lab3d/index.html",
-    "source": "Mô hình TSA tự dựng bằng Blender và Three.js. Thông số và điều kiện tham chiếu OpenStax Chemistry 2e cùng Chemistry LibreTexts, dẫn theo bài.",
+    "source": "Mô hình TSA tự dựng bằng Blender 5.3 và Three.js. Kho 198 phản ứng và cân bằng điện tích/nguyên tố kiểm chứng bằng SymPy; tham chiếu OpenStax Chemistry 2e và Chemistry LibreTexts.",
     "status": "verified",
-    "added": "2026-12-17",
-    "focus": "Trung hòa, pH, chất chỉ thị, tốc độ phản ứng, AgCl, kết tủa, độ tan, nhiệt hóa học, khuếch tán, pin Daniell và cấu tạo dụng cụ.",
-    "guide": "Chọn thí nghiệm, dự đoán, thay đổi điều kiện và đọc đồ thị. Kéo cốc A sang B để rót hoặc dùng nút và thanh điều khiển.",
-    "limits": "Tính theo các mô hình lý tưởng có ghi giới hạn. Hình ảnh dòng chảy và các hạt mang tính minh họa. Cần WebGL 2, có phòng 2D dự phòng.",
+    "added": "2026-12-18",
+    "focus": "Sandbox tự do nhiều bình, 121 hóa chất, 198 phản ứng, chuẩn độ, kết tủa Ksp, nhiệt phân, dẫn khí, thử màu ngọn lửa, pin Nernst, điện phân DC, chế độ vi mô đồng bộ và 36 bài mẫu tùy chọn.",
+    "guide": "Chọn hóa chất, thêm dụng cụ 3D, kéo bình để di chuyển hoặc rót, khuấy, bật đèn cồn, nối ống dẫn khí, chuyển sang Vi mô để xem ion & tinh thể, hoặc mở 36 bài mẫu tùy chọn.",
+    "limits": "Tính theo mô hình tỉ lượng & cân bằng lý tưởng có ghi rõ trạng thái kiểm chứng (SymPy / minh họa) và giới hạn. Tổ hợp ngoài kho 198 phản ứng chỉ trộn vật lý, không tự bịa hiện tượng. Cần WebGL 2, giữ nguyên phòng 2D dự phòng.",
     "parameters": [
       {
         "key": "tilt",

@@ -19,7 +19,14 @@ const paths={
  help:'M12 2a10 10 0 1 0 .01 0M9 9a3 3 0 1 1 4 3q-1 .4-1 2M12 17h.01',
  close:'m6 6 12 12M6 18 18 6',drop:'M12 2c-3 5-8 9-8 13a8 8 0 1 0 16 0c0-4-5-8-8-13ZM8 14q0 4 4 4',
  heat:'M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0M12 10v7M18 6h2m-2 4h2',
- bolt:'M13 2 4 14h7l-1 8 10-13h-8Z'
+ bolt:'M13 2 4 14h7l-1 8 10-13h-8Z',
+ plus:'M12 5v14M5 12h14',
+ book:'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22zM4 5.5V20M8 7h8M8 11h6',
+ save:'M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8',
+ flame:'M12 3c2 3.5 5 5.5 5 10a5 5 0 1 1-10 0c0-2.5 1.5-5 3-6.5 0 2 1 3 2 3.5 0-2.5 0-4.5 0-7z',
+ trash:'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
+ compare:'M4 18l5-6 4 3 7-9M4 14l5-3 4 2 7-5',
+ tube:'M7 20V8a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v12'
 };
 export const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
 export function plot(svg,b){

@@ -1,0 +1,499 @@
+// Synchronized Real-Time Microscopic Particle Simulator (Canvas 2D High-DPI).
+// Driven 100% by the Chemistry Engine's live vessel state (getMicroSnapshot / Bench state).
+// Visualizes electrolytic dissociation, hydration shells, thermal motion (sqrt(T)), diffusion,
+// stirring vortex, crystal lattice nucleation/dissolution, gas evolution, and collision flashes.
+
+const TAU = Math.PI * 2;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+function hexAlpha(hex, a) {
+  const s = (hex || '#9ad8ff').replace('#', '');
+  if (s.length !== 6) return `rgba(154,216,255,${a})`;
+  return `rgba(${parseInt(s.slice(0, 2), 16)},${parseInt(s.slice(2, 4), 16)},${parseInt(s.slice(4, 6), 16)},${a})`;
+}
+
+export class MicroSimulator {
+  constructor(canvas, legendEl, noteEl, tooltipEl) {
+    this.canvas = canvas;
+    this.legendEl = legendEl;
+    this.noteEl = noteEl;
+    this.tooltipEl = tooltipEl;
+    this.particles = [];
+    this.waters = [];
+    this.flashes = [];
+    this.zoom = 1.0;
+    this.slowMo = 1.0;
+    this.paused = false;
+    this.showWater = true;
+    this.lastKey = '';
+    this.lastEventTime = -1;
+    this.hovered = null;
+    this.pointer = {x: -999, y: -999, active: false};
+    this.unitMmol = 1;
+    this.initWaterField();
+    this.bindPointer();
+  }
+
+  initWaterField() {
+    this.waters = [];
+    for (let i = 0; i < 42; i++) {
+      this.waters.push({
+        x: Math.random(),
+        y: 0.16 + Math.random() * 0.80,
+        vx: (Math.random() - 0.5) * 0.08,
+        vy: (Math.random() - 0.5) * 0.08,
+        ang: Math.random() * TAU,
+        vang: (Math.random() - 0.5) * 1.4,
+      });
+    }
+  }
+
+  bindPointer() {
+    const c = this.canvas;
+    if (!c) return;
+    c.addEventListener('pointermove', e => {
+      const r = c.getBoundingClientRect();
+      this.pointer = {x: e.clientX - r.left, y: e.clientY - r.top, active: true};
+    });
+    c.addEventListener('pointerleave', () => {
+      this.pointer.active = false;
+      this.hovered = null;
+      if (this.tooltipEl) this.tooltipEl.hidden = true;
+    });
+  }
+
+  syncSnapshot(snap) {
+    if (!snap) return;
+    // Build target species quotas from live Chemistry Engine state (strictly synchronized!)
+    const allGroups = [];
+    for (const ion of snap.ions || []) {
+      allGroups.push({
+        key: 'ion:' + ion.symbol,
+        label: ion.symbol,
+        charge: ion.charge,
+        color: ion.color,
+        radius: 13 * (ion.radius || 0.85),
+        moles: ion.moles,
+        phase: 'ion',
+        concM: snap.ml > 0 ? (ion.moles * 1000 / snap.ml) : null,
+      });
+    }
+    for (const mol of snap.molecules || []) {
+      allGroups.push({
+        key: 'mol:' + mol.id,
+        label: mol.formula,
+        charge: 0,
+        color: mol.color || '#a5d8ff',
+        radius: 15,
+        moles: mol.moles,
+        phase: mol.phase || 'aq',
+        concM: snap.ml > 0 ? (mol.moles * 1000 / snap.ml) : null,
+      });
+    }
+    for (const sol of snap.solids || []) {
+      allGroups.push({
+        key: 'sol:' + sol.id,
+        label: sol.formula + '↓',
+        charge: 0,
+        color: sol.color || '#e9ecef',
+        radius: 11.5,
+        moles: sol.moles,
+        phase: 'solid',
+        settled: sol.settled ?? 0.85,
+        concM: null,
+      });
+    }
+    for (const gas of snap.gases || []) {
+      allGroups.push({
+        key: 'gas:' + gas.id,
+        label: gas.formula + '↑',
+        charge: 0,
+        color: gas.color || '#d8f3ff',
+        radius: 12,
+        moles: gas.moles,
+        phase: 'gas',
+        concM: null,
+      });
+    }
+
+    const totalMoles = allGroups.reduce((s, g) => s + g.moles, 0);
+    const maxParticles = 54;
+    this.unitMmol = totalMoles > 0 ? Math.max(0.01, (totalMoles * 1000) / Math.min(maxParticles, Math.max(12, allGroups.length * 6))) : 0;
+
+    // Assign proportional particle counts (at least 2 per active species so trace ions/solids remain visible)
+    const quotas = new Map();
+    if (totalMoles > 0) {
+      let budget = maxParticles;
+      const weights = allGroups.map(g => Math.sqrt(g.moles / totalMoles));
+      const wSum = weights.reduce((a, b) => a + b, 0) || 1;
+      for (let i = 0; i < allGroups.length; i++) {
+        const g = allGroups[i];
+        const cap = g.phase === 'solid' ? 18 : g.phase === 'gas' ? 10 : 14;
+        const cnt = clamp(Math.round((weights[i] / wSum) * budget), 2, cap);
+        quotas.set(g.key, {group: g, count: cnt});
+      }
+    }
+
+    // Reconcile live particle array smoothly (preserving momentum of existing particles!)
+    const kept = [];
+    const byKey = new Map();
+    for (const p of this.particles) {
+      const q = quotas.get(p.key);
+      if (!q) continue;
+      const list = byKey.get(p.key) || [];
+      if (list.length < q.count) {
+        p.color = q.group.color;
+        p.moles = q.group.moles;
+        p.concM = q.group.concM;
+        p.settled = q.group.settled ?? 0;
+        list.push(p);
+        byKey.set(p.key, list);
+        kept.push(p);
+      }
+    }
+
+    // Spawn newly formed or added particles (top injection if unmixed, bottom lattice if solid!)
+    let latticeIdx = 0;
+    for (const [key, {group, count}] of quotas.entries()) {
+      const existing = byKey.get(key) || [];
+      for (let i = existing.length; i < count; i++) {
+        const isSolid = group.phase === 'solid';
+        const isGas = group.phase === 'gas';
+        const spawnY = isSolid
+          ? 0.80 + Math.random() * 0.14
+          : isGas
+            ? 0.50 + Math.random() * 0.35
+            : snap.unmixed > 0.25
+              ? 0.16 + Math.random() * 0.22
+              : 0.20 + Math.random() * 0.62;
+        const angle = Math.random() * TAU;
+        const spd = isSolid ? 0.02 : isGas ? 0.24 : 0.14 + Math.random() * 0.12;
+        kept.push({
+          key,
+          label: group.label,
+          charge: group.charge,
+          color: group.color,
+          radius: group.radius,
+          phase: group.phase,
+          moles: group.moles,
+          concM: group.concM,
+          settled: group.settled ?? 0.85,
+          x: 0.08 + Math.random() * 0.84,
+          y: spawnY,
+          vx: Math.cos(angle) * spd,
+          vy: isGas ? -Math.abs(spd) : Math.sin(angle) * spd,
+          latSlot: latticeIdx++,
+          pulse: 1.0,
+        });
+      }
+    }
+    this.particles = kept;
+
+    // Trigger reaction collision flash when a new reaction event occurs
+    if (snap.recentEvent && snap.recentEvent.time !== this.lastEventTime) {
+      this.lastEventTime = snap.recentEvent.time;
+      for (let i = 0; i < 6; i++) {
+        this.flashes.push({
+          x: 0.18 + Math.random() * 0.64,
+          y: 0.28 + Math.random() * 0.44,
+          t: 0,
+          label: snap.recentEvent.eq,
+        });
+      }
+    }
+
+    // Update species legend bar cleanly
+    if (this.legendEl) {
+      const legendHtml = allGroups.map(g => {
+        const badge = g.phase === 'solid' ? ' (rắn)' : g.phase === 'gas' ? ' (khí)' : '';
+        return `<span><i style="background:${g.color}"></i>${g.label}${badge}</span>`;
+      }).join('') + (this.showWater && snap.hasWater ? `<span><i style="background:#56a8dc;opacity:.55"></i>H₂O (dung môi)</span>` : '');
+      if (this.legendEl.innerHTML !== legendHtml) this.legendEl.innerHTML = legendHtml;
+    }
+
+    // Clear scientific disclaimer with exact dynamic state readout
+    if (this.noteEl) {
+      const tempTxt = `${(snap.temp ?? 25).toFixed(1).replace('.', ',')} °C`;
+      const scaleTxt = totalMoles > 0 ? `1 hạt minh họa ≈ ${this.unitMmol.toFixed(2).replace('.', ',')} mmol` : 'Bình hiện chưa có chất tan/rắn';
+      const note = `${snap.vesselName || 'Bình đang chọn'} · T = ${tempTxt} · ${scaleTxt} · Kích thước, màu sắc & số hạt là biểu diễn trực quan không theo tỉ lệ Avogadro.`;
+      if (this.noteEl.textContent !== note) this.noteEl.textContent = note;
+    }
+  }
+
+  stepAndRender(snap, dtRaw) {
+    const c = this.canvas;
+    if (!c || !snap) return;
+    const w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+    }
+
+    this.syncSnapshot(snap);
+
+    const dt = this.paused ? 0 : Math.min(0.05, dtRaw || 0.016) * this.slowMo;
+    // Thermal speed scaling: Maxwell-Boltzmann v_rms ~ sqrt(T_K / 298.15)
+    const tempK = Math.max(250, (snap.temp ?? 25) + 273.15);
+    const thermalScale = Math.sqrt(tempK / 298.15) * (1 + (tempK - 298.15) / 160);
+    const stir = snap.stir || 0;
+
+    // 1. Step solvent H2O molecules
+    if (this.showWater && snap.hasWater && dt > 0) {
+      for (const m of this.waters) {
+        const dx = m.x - 0.5, dy = m.y - 0.55;
+        m.x += (m.vx * thermalScale - dy * stir * 1.1) * dt;
+        m.y += (m.vy * thermalScale + dx * stir * 1.1) * dt;
+        m.ang += m.vang * thermalScale * dt;
+        if (m.x < 0.04) { m.x = 0.04; m.vx = Math.abs(m.vx); }
+        if (m.x > 0.96) { m.x = 0.96; m.vx = -Math.abs(m.vx); }
+        if (m.y < 0.16) { m.y = 0.16; m.vy = Math.abs(m.vy); }
+        if (m.y > 0.94) { m.y = 0.94; m.vy = -Math.abs(m.vy); }
+      }
+    }
+
+    // 2. Step chemical particles (ions, molecules, crystal lattice solids, rising gases)
+    const solidParticles = this.particles.filter(p => p.phase === 'solid');
+    const colsLattice = Math.max(4, Math.min(12, Math.ceil(Math.sqrt(solidParticles.length * 3.5))));
+
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (dt > 0) {
+        p.pulse = Math.max(0, p.pulse - dt * 1.6);
+        if (p.phase === 'solid') {
+          // Ordered crystal lattice at bottom when settled; dislodged & agitated during stirring/dissolution!
+          const sIdx = solidParticles.indexOf(p);
+          const col = sIdx % colsLattice;
+          const row = Math.floor(sIdx / colsLattice);
+          const tx = 0.5 + (col - (colsLattice - 1) / 2) * 0.068;
+          const ty = 0.91 - row * 0.062;
+          const settlePull = (p.settled ?? 0.85) * (1 - stir * 0.72);
+          // Thermal lattice vibration
+          const vib = 0.0045 * thermalScale;
+          p.vx += ((tx - p.x) * 4.5 * settlePull + (Math.random() - 0.5) * vib * 15 - (p.y - 0.55) * stir * 1.8) * dt;
+          p.vy += ((ty - p.y) * 4.5 * settlePull + (Math.random() - 0.5) * vib * 15 + (p.x - 0.5) * stir * 1.4) * dt;
+          p.vx *= Math.exp(-3.5 * dt);
+          p.vy *= Math.exp(-3.5 * dt);
+          p.x = clamp(p.x + p.vx * dt, 0.07, 0.93);
+          p.y = clamp(p.y + p.vy * dt, 0.22, 0.94);
+        } else if (p.phase === 'gas') {
+          // Buoyant rising gas molecules escaping through meniscus
+          p.vx += (Math.random() - 0.5) * 0.6 * dt;
+          p.vx *= Math.exp(-2 * dt);
+          p.vy = -0.26 * thermalScale;
+          p.x = clamp(p.x + p.vx * dt, 0.08, 0.92);
+          p.y += p.vy * dt;
+          if (p.y < 0.05) {
+            p.y = 0.72 + Math.random() * 0.2;
+            p.x = 0.14 + Math.random() * 0.72;
+          }
+        } else {
+          // Aqueous ions & molecules: thermal Brownian motion + diffusion + stirring vortex + gentle electrostatic interaction
+          const dxC = p.x - 0.5, dyC = p.y - 0.54;
+          p.vx += ((Math.random() - 0.5) * 0.55 * thermalScale - dyC * stir * 1.65) * dt;
+          p.vy += ((Math.random() - 0.5) * 0.55 * thermalScale + dxC * stir * 1.65) * dt;
+          // Gentle damping to target Maxwell-Boltzmann speed
+          const targetSpd = 0.15 * thermalScale + stir * 0.22;
+          const curSpd = Math.hypot(p.vx, p.vy) || 1e-4;
+          const factor = 1 + (targetSpd / curSpd - 1) * Math.min(1, dt * 2.4);
+          p.vx *= factor; p.vy *= factor;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          const minY = snap.hasWater ? 0.17 : 0.14;
+          if (p.x < 0.06) { p.x = 0.06; p.vx = Math.abs(p.vx); }
+          if (p.x > 0.94) { p.x = 0.94; p.vx = -Math.abs(p.vx); }
+          if (p.y < minY) { p.y = minY; p.vy = Math.abs(p.vy); }
+          if (p.y > 0.91) { p.y = 0.91; p.vy = -Math.abs(p.vy); }
+        }
+      }
+    }
+
+    // Soft elastic collisions between nearby dissolved ions/molecules (prevents clumping + visual collision realism)
+    if (dt > 0) {
+      for (let i = 0; i < this.particles.length; i++) {
+        const a = this.particles[i];
+        if (a.phase === 'solid' || a.phase === 'gas') continue;
+        for (let j = i + 1; j < this.particles.length; j++) {
+          const b = this.particles[j];
+          if (b.phase === 'solid' || b.phase === 'gas') continue;
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minD = 0.065;
+          if (dist > 1e-5 && dist < minD) {
+            const nx = dx / dist, ny = dy / dist;
+            const push = (minD - dist) * 0.5;
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+            const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+            if (rel > 0) {
+              a.vx -= rel * nx; a.vy -= rel * ny;
+              b.vx += rel * nx; b.vy += rel * ny;
+            }
+          }
+        }
+      }
+    }
+
+    // Advance reaction flashes
+    if (dt > 0) {
+      this.flashes = this.flashes.filter(f => (f.t += dt) < 1.35);
+    }
+
+    // 3. Draw!
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    // Apply zoom centered on chamber
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.54);
+    ctx.scale(this.zoom, this.zoom);
+    ctx.translate(-w * 0.5, -h * 0.54);
+
+    // Meniscus boundary line if aqueous solution present
+    if (snap.hasWater) {
+      const yMen = h * 0.14;
+      const grad = ctx.createLinearGradient(0, yMen, 0, h);
+      grad.addColorStop(0, 'rgba(32,126,178,0.22)');
+      grad.addColorStop(1, 'rgba(8,32,56,0.45)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, yMen, w, h - yMen);
+      ctx.strokeStyle = 'rgba(130,225,255,0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, yMen);
+      ctx.quadraticCurveTo(w * 0.5, yMen + 9, w, yMen);
+      ctx.stroke();
+    }
+
+    // Draw background solvent H2O triatomic molecules
+    if (this.showWater && snap.hasWater) {
+      for (const m of this.waters) {
+        const px = m.x * w, py = m.y * h;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(m.ang);
+        ctx.globalAlpha = 0.26;
+        // Oxygen atom (red-teal subtle)
+        ctx.fillStyle = '#5eb4df';
+        ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, TAU); ctx.fill();
+        // Two Hydrogen atoms at 104.5° bond angle
+        ctx.fillStyle = '#d4f1ff';
+        ctx.beginPath(); ctx.arc(4.8, -3.5, 2.6, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(4.8, 3.5, 2.6, 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Draw crystal lattice bonds between neighboring solid particles
+    if (solidParticles.length > 1) {
+      ctx.strokeStyle = 'rgba(220,242,255,0.24)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let i = 0; i < solidParticles.length; i++) {
+        const a = solidParticles[i];
+        for (let j = i + 1; j < solidParticles.length; j++) {
+          const b = solidParticles[j];
+          const d = Math.hypot((a.x - b.x) * w, (a.y - b.y) * h);
+          if (d < 46) {
+            ctx.moveTo(a.x * w, a.y * h);
+            ctx.lineTo(b.x * w, b.y * h);
+          }
+        }
+      }
+      ctx.stroke();
+    }
+
+    // Draw reaction flashes
+    for (const f of this.flashes) {
+      const r = 10 + f.t * 48;
+      const alpha = Math.max(0, 1 - f.t / 1.35);
+      ctx.strokeStyle = `rgba(116,245,222,${alpha * 0.75})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(f.x * w, f.y * h, r, 0, TAU);
+      ctx.stroke();
+    }
+
+    // Transform pointer into zoomed coordinates for hover inspection
+    const ptrX = (this.pointer.x - w * 0.5) / this.zoom + w * 0.5;
+    const ptrY = (this.pointer.y - h * 0.54) / this.zoom + h * 0.54;
+    let bestHover = null, bestDist = 26;
+
+    // Draw all chemical particles
+    for (const p of this.particles) {
+      const px = p.x * w, py = p.y * h;
+      const r = clamp(p.radius * (w < 460 ? 0.78 : 1.0), 8, 20);
+      if (this.pointer.active) {
+        const d = Math.hypot(px - ptrX, py - ptrY);
+        if (d < Math.max(r + 6, bestDist)) { bestDist = d; bestHover = p; }
+      }
+
+      // Hydration halo for dissolved ions when zoomed or in water
+      if (p.phase === 'ion' && snap.hasWater) {
+        ctx.strokeStyle = p.charge > 0 ? 'rgba(255,212,120,0.22)' : 'rgba(120,224,255,0.22)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(px, py, r + 4.5, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Main particle sphere / crystal diamond
+      if (p.phase === 'solid') {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.9, -r * 0.85, r * 1.8, r * 1.7, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const g = ctx.createRadialGradient(px - r * 0.3, py - r * 0.35, r * 0.1, px, py, r);
+        g.addColorStop(0, '#f4fcff');
+        g.addColorStop(0.38, p.color);
+        g.addColorStop(1, hexAlpha(p.color, 0.75));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px, py, r, 0, TAU);
+        ctx.fill();
+        if (p.pulse > 0.05) {
+          ctx.strokeStyle = `rgba(255,255,255,${p.pulse * 0.8})`;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      // Chemical symbol label inside particle
+      const txt = p.label.replace(/[↓↑]$/, '');
+      const fontSize = clamp(r * (txt.length > 5 ? 0.44 : txt.length > 3 ? 0.56 : 0.76), 7.5, 13);
+      ctx.fillStyle = '#071726';
+      ctx.font = `700 ${fontSize}px "Segoe UI", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, px, py);
+    }
+
+    ctx.restore();
+
+    // Update hover tooltip cleanly
+    this.hovered = bestHover;
+    if (this.tooltipEl) {
+      if (bestHover) {
+        const phaseVi = {ion: 'Ion tự do (điện ly)', aq: 'Phân tử hòa tan', liquid: 'Chất lỏng', solid: 'Mạng tinh thể / Kết tủa', gas: 'Phân tử khí'}[bestHover.phase] || '';
+        const amt = bestHover.concM !== null ? `${bestHover.concM.toFixed(3).replace('.', ',')} M` : `${(bestHover.moles * 1000).toFixed(2).replace('.', ',')} mmol`;
+        this.tooltipEl.textContent = `${bestHover.label} · ${phaseVi} · ${amt}`;
+        this.tooltipEl.style.left = `${clamp(this.pointer.x + 12, 10, w - 210)}px`;
+        this.tooltipEl.style.top = `${clamp(this.pointer.y - 28, 48, h - 42)}px`;
+        this.tooltipEl.hidden = false;
+      } else {
+        this.tooltipEl.hidden = true;
+      }
+    }
+  }
+}

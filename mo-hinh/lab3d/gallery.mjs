@@ -14,7 +14,11 @@ const tips={
  thermometer:'Sự giãn nở của cột chất lỏng biểu diễn thay đổi nhiệt độ. Thang vạch ở đây chỉ để minh họa.',
  balance:'Mặt đĩa đỡ mẫu, màn hình hiển thị khối lượng. Đây là mô hình cấu tạo.',
  'ph-meter':'Đầu dò tiếp xúc dung dịch và màn hình hiển thị pH. Giá trị pH không có đơn vị.',
- daniell:'Vôn kế nối hai điện cực kim loại bằng dây dẫn. Cầu muối tạo đường dẫn ion giữa hai nửa pin.'
+ daniell:'Vôn kế nối hai điện cực kim loại bằng dây dẫn. Cầu muối tạo đường dẫn ion giữa hai nửa pin.',
+ 'gasjar-250':'Bình thu khí miệng loe dày, dùng thu và thử khí dẫn từ ống thủy tinh.',
+ 'bottle-100':'Chai thuốc thử cổ hẹp có nhãn, giúp bảo quản và rót hóa chất lên bàn thí nghiệm.',
+ stopper:'Nút cao su đậy kín miệng bình, có lỗ gắn ống dẫn khí khi điều chế khí.',
+ 'dish-50':'Chén/đĩa phản ứng miệng rộng dùng cho chất rắn, phản ứng nhiệt nhôm hoặc cô cạn.'
 };
 export async function showGallery(world,dialog){
  const library=await catalogue();

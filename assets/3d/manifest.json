@@ -1090,5 +1090,156 @@
    "Copper",
    "Ceramic"
   ]
+ },
+ {
+  "id": "gasjar-250",
+  "name_vi": "Bình thu khí 250 mL",
+  "capacity_ml": 250,
+  "inner_profile": [
+   [
+    0.005,
+    0.02671096
+   ],
+   [
+    0.0058,
+    0.02771892
+   ],
+   [
+    0.008,
+    0.028222901
+   ],
+   [
+    0.101,
+    0.028222901
+   ],
+   [
+    0.105,
+    0.028222901
+   ]
+  ],
+  "graduations": [],
+  "thickness_m": 0.0024,
+  "mouth_m": 0.105,
+  "file": "gasjar-250.glb",
+  "triangles": 1584,
+  "bytes": 38840,
+  "materials": [
+   "Borosilicate",
+   "VolumeProxy",
+   "Ceramic"
+  ]
+ },
+ {
+  "id": "bottle-100",
+  "name_vi": "Chai hóa chất 100 mL",
+  "capacity_ml": 100,
+  "inner_profile": [
+   [
+    0.0035,
+    0.019022621
+   ],
+   [
+    0.0045,
+    0.020924884
+   ],
+   [
+    0.007,
+    0.021616615
+   ],
+   [
+    0.054,
+    0.021616615
+   ],
+   [
+    0.062,
+    0.020060219
+   ],
+   [
+    0.07,
+    0.014699298
+   ],
+   [
+    0.077,
+    0.009078978
+   ],
+   [
+    0.081,
+    0.008127847
+   ],
+   [
+    0.095,
+    0.008127847
+   ],
+   [
+    0.098,
+    0.008127847
+   ]
+  ],
+  "graduations": [],
+  "thickness_m": 0.0018000000000000002,
+  "mouth_m": 0.098,
+  "file": "bottle-100.glb",
+  "triangles": 2464,
+  "bytes": 56880,
+  "materials": [
+   "TealSilicone",
+   "Borosilicate",
+   "Ceramic",
+   "VolumeProxy"
+  ]
+ },
+ {
+  "id": "stopper",
+  "name_vi": "Nút cao su phòng thí nghiệm",
+  "capacity_ml": null,
+  "inner_profile": [],
+  "graduations": [],
+  "file": "stopper.glb",
+  "triangles": 364,
+  "bytes": 8088,
+  "materials": [
+   "Graphite"
+  ]
+ },
+ {
+  "id": "dish-50",
+  "name_vi": "Chén đĩa phản ứng 50 mL",
+  "capacity_ml": 50,
+  "inner_profile": [
+   [
+    0.0032,
+    0.017535906
+   ],
+   [
+    0.0045,
+    0.021122796
+   ],
+   [
+    0.0075,
+    0.024709686
+   ],
+   [
+    0.013,
+    0.027499489
+   ],
+   [
+    0.02,
+    0.029332789
+   ],
+   [
+    0.025,
+    0.030289293
+   ]
+  ],
+  "graduations": [],
+  "thickness_m": 0.002,
+  "mouth_m": 0.025,
+  "file": "dish-50.glb",
+  "triangles": 1376,
+  "bytes": 33372,
+  "materials": [
+   "Borosilicate",
+   "VolumeProxy"
+  ]
  }
 ]
