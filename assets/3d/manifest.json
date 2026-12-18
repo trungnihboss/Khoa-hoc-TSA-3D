@@ -1335,5 +1335,24 @@
    "Ceramic",
    "Borosilicate"
   ]
+ },
+ {
+  "id": "solid-forms",
+  "name_vi": "Bộ 7 hình thái chất rắn (Đinh, Dây, Lá, Than, Tinh thể, Bột, Hạt)",
+  "capacity_ml": null,
+  "inner_profile": [],
+  "graduations": [],
+  "file": "solid-forms.glb",
+  "triangles": 2524,
+  "bytes": 87568,
+  "materials": [
+   "CharcoalMat",
+   "CopperMetal",
+   "IronSteel",
+   "FoilMetal",
+   "GranuleMetal",
+   "PowderMat",
+   "CrystalMat"
+  ]
  }
 ]

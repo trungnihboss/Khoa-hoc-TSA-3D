@@ -26,7 +26,10 @@ const paths={
  flame:'M12 3c2 3.5 5 5.5 5 10a5 5 0 1 1-10 0c0-2.5 1.5-5 3-6.5 0 2 1 3 2 3.5 0-2.5 0-4.5 0-7z',
  trash:'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
  compare:'M4 18l5-6 4 3 7-9M4 14l5-3 4 2 7-5',
- tube:'M7 20V8a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v12'
+ tube:'M7 20V8a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v12',
+ sidebar:'M3 4h18v16H3zM15 4v16',
+ fold:'M4 6h16M4 12h16M8 18l4-3 4 3',
+ full:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'
 };
 export const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
 export function plot(svg,b){

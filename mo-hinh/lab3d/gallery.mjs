@@ -20,7 +20,8 @@ const tips={
  stopper:'Nút cao su đậy kín miệng bình, có lỗ gắn ống dẫn khí khi điều chế khí.',
  'dish-50':'Chén/đĩa phản ứng miệng rộng dùng cho chất rắn, phản ứng nhiệt nhôm hoặc cô cạn kết tinh.',
  'cylinder-100':'Ống đong chia vạch 100 mL có chân đế rộng và vạch men nung giúp đong thể tích chất lỏng chính xác.',
- 'funnel-75':'Phễu thủy tinh 60° kèm giấy lọc đặt trên bình hứng để lọc tách kết tủa rắn ra khỏi dịch lọc.'
+ 'funnel-75':'Phễu thủy tinh 60° kèm giấy lọc đặt trên bình hứng để lọc tách kết tủa rắn ra khỏi dịch lọc.',
+ 'solid-forms':'Bộ 7 hình thái chất rắn dựng bằng Blender: đinh sắt, dây đồng xoắn, lá nhôm nhăn, cục than, tinh thể muối, bột mịn và hạt kim loại.'
 };
 export async function showGallery(world,dialog){
  const library=await catalogue();

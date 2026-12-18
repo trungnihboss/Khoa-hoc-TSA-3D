@@ -45,7 +45,7 @@ export class World {
    this.canvas=canvas;
    this.renderer=makeRenderer(canvas);
    this.scene=new T.Scene();
-   this.cam=new T.PerspectiveCamera(23,1,.002,4);
+   this.cam=new T.PerspectiveCamera(23,1,.002,12);
    this.ray=new T.Raycaster();this.pointer=new T.Vector2();
    this.stream=new Stream(this.scene);
    this.spray=new Droplets(this.scene);

@@ -97,9 +97,10 @@ export function openChemicalModal(dialog, bench, onAdded) {
       return sp.id.toLowerCase().includes(q) || sp.formula.toLowerCase().includes(q) || sp.vi.toLowerCase().includes(q) || sp.en.toLowerCase().includes(q);
     });
     countEl.textContent = `Hiển thị ${filtered.length} / ${selectable.length} hóa chất`;
+    const FORM_VI = {nail: 'Đinh', wire: 'Dây', foil: 'Lá', lump: 'Cục', crystal: 'Tinh thể', powder: 'Bột', granule: 'Hạt'};
     listEl.innerHTML = filtered.map(sp => {
       const col = `rgb(${sp.color[0]},${sp.color[1]},${sp.color[2]})`;
-      const stateTag = sp.ind ? 'Chỉ thị' : sp.state === 's' ? 'Rắn' : sp.state === 'g' ? 'Khí' : sp.state === 'l' ? 'Lỏng' : 'Dung dịch';
+      const stateTag = sp.ind ? 'Chỉ thị' : sp.state === 's' ? `Rắn · ${FORM_VI[sp.form] || 'Bột'}` : sp.state === 'g' ? 'Khí' : sp.state === 'l' ? 'Lỏng' : 'Dung dịch';
       const mmTxt = sp.mm ? ` · ${fmt(sp.mm, 1)} g/mol` : '';
       return `<div class="chem-card" data-cid="${esc(sp.id)}">
         <div class="chem-head"><i style="background:${col}"></i><strong>${esc(sp.formula)}</strong><span class="badge">${stateTag}</span></div>
@@ -195,8 +196,8 @@ export function openApparatusModal(dialog, bench, onAdded) {
   document.getElementById('app-vessels').onclick = e => {
     const btn = e.target.closest('button[data-kind]');
     if (!btn) return;
-    if (bench.vessels.length >= 6) {
-      bench.log('Khuyến nghị tối đa 6 bình cùng lúc để bàn 3D gọn và mượt 60 FPS.', true);
+    if (bench.vessels.length >= 12) {
+      bench.log('Bàn đang có từ 12 bình trở lên — bạn có thể chuyển góc Trên 90° để bố trí gọn và giữ 60 FPS.', true);
     }
     const kind = btn.dataset.kind;
     const v = bench.addVessel(kind, {name: `${VESSEL_SPECS[kind].label.split(' ')[0]} #${bench.vessels.length + 1}`});
@@ -320,7 +321,7 @@ export function openPresetsModal(dialog, currentMode, currentTsaId, currentTplId
       <div class="sb-chips" id="tpl-cats">${Object.entries(TPL_CAT_LABELS).map(([k, l]) => `<button type="button" data-tc="${k}" ${k === 'all' ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
       <div class="tpl-grid" id="tpl-list"></div>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" id="gallery" class="line-btn">${icon('cube')} Xem 20 dụng cụ 3D</button>
+        <button type="button" id="gallery" class="line-btn">${icon('cube')} Xem 21 mô hình 3D</button>
         <a class="line-btn" href="../../phong-thi-nghiem-hoa-hoc-ao.html">Mở phòng Hóa 2D cũ ↗</a>
       </div>
     </div>

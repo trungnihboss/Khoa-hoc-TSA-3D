@@ -1,7 +1,7 @@
 :root{--paper:#0f1a27;--tint:#162434;--faint:#8196ab;--accent:#6ae6d4;--pale:#b4c5d7;--rule:#293a4c;--teal-bg:#113539;--danger:#ff7a7a;--warn:#ffca7a}
 :root[data-theme=light]{--paper:#fff;--tint:#edf3f7;--faint:#526677;--accent:#006a64;--pale:#3e5667;--rule:#d6e2ea;--teal-bg:#d5f7ee;--danger:#c62828;--warn:#b26a00}
-#lab{padding:22px 0 30px}
-#lab,.headrow{width:min(1420px,95%)}
+#lab{padding:16px 0 26px}
+#lab,.headrow{width:min(1680px,97.5%)}
 .headrow{height:62px}
 .lab-heading,.heading-actions,.over,.line-btn,.action,.sq,.sq-wide,.linky,.control,.panelhead,.chart-row,.footrow,.dialog-head,#table,#help,.float,.lens,.lens button,.glass-btn,.head-left,.chart-actions,.inv-head,.status-row,.tpl-banner,.micro-bar{display:flex;align-items:center}
 .lab-heading,.panelhead,.chart-row,.footrow,.dialog-head,.inv-head,.tpl-banner{justify-content:space-between}
@@ -30,21 +30,31 @@
 .tpl-banner strong{display:block;color:var(--accent);margin-bottom:2px}
 .tpl-banner span{color:var(--fg)}
 
-#workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(360px,30.5vw,440px);gap:18px;align-items:start}
+#workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(320px,26.5vw,395px);gap:16px;align-items:start}
 .desk,.panel{min-width:0}
 .desk{border:1px solid var(--rule);overflow:hidden;border-radius:18px;background:var(--paper)}
-#viewport{isolation:isolate;position:relative;overflow:hidden;width:100%;height:clamp(420px,min(56vh,43vw),640px);background:#133144}
+#viewport{isolation:isolate;position:relative;overflow:hidden;width:100%;height:clamp(480px,min(68vh,52vw),760px);background:#133144}
 #canvas{touch-action:none;cursor:grab;display:block;width:100%;height:100%}
 #canvas:active{cursor:grabbing}
-.float{position:absolute;top:14px;gap:7px;z-index:4}
+body.interact-pan #canvas{cursor:move}
+.float{position:absolute;top:14px;gap:6px;z-index:4}
 .top-left{left:14px}.top-right{right:14px}
-.lens,.glass-btn,.vlabel,#paused,.micro-bar,.microtip{background:rgba(6,24,40,.82);border:1px solid #d5f7ff4d;color:#e9f8fc;box-shadow:0 2px 9px #03162925;backdrop-filter:blur(9px)}
+.lens,.glass-btn,.vlabel,#paused,.micro-bar,.microtip,.cam-dock{background:rgba(6,24,40,.84);border:1px solid #d5f7ff4d;color:#e9f8fc;box-shadow:0 2px 10px #03162933;backdrop-filter:blur(10px)}
 .lens,.glass-btn{border-radius:10px;height:38px}
 .glass-btn{width:38px;justify-content:center}
 .lens{gap:3px;padding:3px}
 .lens button{font-size:13px;padding:0 11px;gap:6px;height:100%;border-radius:7px;font-weight:600;color:#e9f8fc}
 .lens [aria-pressed=true],#lab .lens [aria-pressed=true]:hover,.glass-btn[aria-pressed=true]{color:#082527;background:#83e9db}
 #lab .glass-btn:hover{border-color:white;color:white}
+
+.cam-dock{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:12px;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+.cam-dock::-webkit-scrollbar{display:none}
+.cam-dock[hidden]{display:none}
+.cam-grp{display:flex;align-items:center;gap:3px;flex:none}
+.cam-sep{width:1px;height:20px;background:#d5f7ff36;flex:none}
+.cam-dock button{border:1px solid transparent;border-radius:7px;padding:0 9px;height:30px;font-size:12px;font-weight:620;color:#dff5fc;background:transparent;white-space:nowrap;flex:none}
+.cam-dock button:hover{background:#ffffff1c;color:#fff}
+.cam-dock button[aria-pressed=true]{background:#7de9db;color:#062326}
 
 #vlabels{position:absolute;inset:0;pointer-events:none;z-index:2}
 .vlabel{border-radius:10px;display:grid;align-items:center;position:absolute;top:0;left:0;grid-template-columns:24px auto;gap:0 7px;padding:5px 10px 5px 7px;line-height:1.18;pointer-events:none;white-space:nowrap;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:96px;text-align:left}
@@ -229,10 +239,17 @@ th{font-size:12.5px;color:var(--accent);background:var(--paper);position:sticky;
 .microtip{position:absolute;padding:5px 10px;border-radius:8px;font-size:12px;pointer-events:none;z-index:6;white-space:nowrap}
 #micronote{bottom:10px;color:#b8d4ea;font-size:11.5px}
 
-body.wide{overflow:hidden}
-.wide .desk{position:fixed;inset:0;z-index:20;border:0;border-radius:0;display:flex;flex-direction:column;height:100dvh}
-.wide #viewport{flex:1;min-height:0}
-.wide .console,.wide .instruction{width:min(920px,100%);margin:auto}
+body.panel-collapsed #workspace{grid-template-columns:1fr}
+body.panel-collapsed .panel{display:none}
+body.panel-collapsed #viewport{height:clamp(540px,74vh,840px)}
+body.console-collapsed .sb-subrow,body.console-collapsed .sb-tools,body.console-collapsed .instruction,body.console-collapsed .tiltbar,body.console-collapsed #extras{display:none!important}
+body.console-collapsed .console{padding:8px 14px}
+body.console-collapsed #viewport{height:clamp(560px,76vh,860px)}
+
+body.wide,body.fullscreen-mode{overflow:hidden}
+body.wide .desk,body.fullscreen-mode .desk{position:fixed;inset:0;z-index:20;border:0;border-radius:0;display:flex;flex-direction:column;height:100dvh}
+body.wide #viewport,body.fullscreen-mode #viewport{flex:1;min-height:0;height:auto!important}
+body.wide .console,body.wide .instruction,body.fullscreen-mode .console,body.fullscreen-mode .instruction{width:min(1140px,100%);margin:0 auto}
 
 #extras:not(:empty){display:flex;align-items:center;flex-wrap:wrap;gap:8px 11px;margin-top:10px}
 #extras label{display:inline-flex;gap:8px;align-items:center;color:var(--pale);font-size:13.5px;flex-wrap:wrap}
@@ -270,10 +287,12 @@ body.wide{overflow:hidden}
  .heading-actions{width:100%;justify-content:flex-start;gap:6px}
  .heading-actions .line-btn{padding:0 9px;font-size:12px;min-height:35px}
  .heading-actions .sq{width:35px;height:35px;min-height:35px}
- .float{top:10px}.top-left{left:10px}.top-right{right:10px}
- .glass-btn{width:35px}.lens,.glass-btn{height:35px}
- .lens button{font-size:12px;gap:4px;padding:0 8px}
- #viewport{height:clamp(295px,85vw,380px)}
+ .float{top:10px;gap:4px}.top-left{left:8px}.top-right{right:8px}
+ .glass-btn{width:33px}.lens,.glass-btn{height:33px}
+ .lens button{font-size:11.5px;gap:4px;padding:0 7px}
+ .cam-dock{bottom:8px;padding:3px 5px;gap:4px;max-width:calc(100% - 14px);border-radius:10px}
+ .cam-dock button{height:27px;padding:0 7px;font-size:11px}
+ #viewport{height:clamp(330px,90vw,440px)}
  .desk,.instrument,.prediction,.explain{border-radius:14px}
  .vlabel{min-width:84px;grid-template-columns:21px auto;padding:4px 7px;gap:0 5px;font-size:11.5px}
  .vlabel span{font-size:10.5px}.vlabel b{height:21px}

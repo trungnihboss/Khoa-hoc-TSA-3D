@@ -137,6 +137,7 @@ function setGuidedVisibility(show) {
   $('sb-status-msg').hidden = show;
   $('mass-metric').hidden = show;
   $('metrics-grid').classList.toggle('guided-3', show);
+  if ($('cam-dock')) $('cam-dock').hidden = show || microscopic;
   if (show) { $('electro-readout').hidden = true; $('compare-legend').hidden = true; }
 }
 
@@ -147,6 +148,7 @@ function view(m) {
   pressed('micro', m);
   $('zoom').disabled = m;
   $('cam-reset').disabled = m;
+  if ($('cam-dock')) $('cam-dock').hidden = m || mode !== 'sandbox';
   if (mode === 'guided') {
     for (const id of ['a', 'b']) $('label-' + id).style.visibility = m ? 'hidden' : '';
   } else {
@@ -186,22 +188,111 @@ $('micro-water').onclick = () => {
   changed();
 };
 
+function syncCameraUi() {
+  if (!sbWorld) return;
+  for (const btn of document.querySelectorAll('#cam-dock button[data-cam]')) {
+    const activeCam = (btn.dataset.cam === 'close' && sbWorld.focusMode === 'selected') ||
+      (sbWorld.focusMode !== 'selected' && btn.dataset.cam === sbWorld.camPreset);
+    btn.setAttribute('aria-pressed', String(activeCam));
+  }
+  for (const btn of document.querySelectorAll('#cam-dock button[data-mode]')) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.mode === sbWorld.interactMode));
+  }
+  document.body.classList.toggle('interact-pan', sbWorld.interactMode === 'pan');
+  document.body.classList.toggle('interact-orbit', sbWorld.interactMode === 'orbit');
+  const close = sbWorld.focusMode === 'selected';
+  pressed('zoom', close);
+  setIcon('zoom', close ? 'less' : 'zoom', close ? 'Toàn cảnh' : 'Xem cận bình chọn');
+}
+
+for (const btn of document.querySelectorAll('#cam-dock button[data-cam]')) {
+  btn.onclick = () => {
+    if (mode !== 'sandbox' || !sbWorld) return;
+    sbWorld.setCameraPreset(btn.dataset.cam);
+    syncCameraUi();
+    changed();
+  };
+}
+for (const btn of document.querySelectorAll('#cam-dock button[data-mode]')) {
+  btn.onclick = () => {
+    if (mode !== 'sandbox' || !sbWorld) return;
+    sbWorld.setInteractMode(btn.dataset.mode);
+    syncCameraUi();
+    changed();
+  };
+}
+$('cam-pan-l').onclick = () => { if (mode === 'sandbox' && sbWorld) { sbWorld.panBy(-0.08, 0); syncCameraUi(); changed(); } };
+$('cam-pan-r').onclick = () => { if (mode === 'sandbox' && sbWorld) { sbWorld.panBy(0.08, 0); syncCameraUi(); changed(); } };
+$('cam-zoom-in').onclick = () => { if (mode === 'sandbox' && sbWorld) { sbWorld.zoomBy(1.18); changed(); } };
+$('cam-zoom-out').onclick = () => { if (mode === 'sandbox' && sbWorld) { sbWorld.zoomBy(0.84); changed(); } };
+
+$('toggle-panel').onclick = () => {
+  const on = document.body.classList.toggle('panel-collapsed');
+  pressed('toggle-panel', on);
+  $('toggle-panel').title = on ? 'Hiện bảng thông số' : 'Ẩn bảng thông số';
+  $('toggle-panel').setAttribute('aria-label', $('toggle-panel').title);
+  world?.size();
+  changed();
+};
+$('toggle-console').onclick = () => {
+  const on = document.body.classList.toggle('console-collapsed');
+  pressed('toggle-console', on);
+  $('toggle-console').title = on ? 'Mở rộng thanh công cụ' : 'Thu gọn thanh công cụ';
+  $('toggle-console').setAttribute('aria-label', $('toggle-console').title);
+  world?.size();
+  changed();
+};
 $('wide').onclick = () => {
   const on = document.body.classList.toggle('wide');
   pressed('wide', on);
-  $('wide').title = on ? 'Thu gọn bàn' : 'Mở rộng bàn';
+  $('wide').title = on ? 'Thu gọn bàn' : 'Mở rộng bàn làm việc';
   $('wide').setAttribute('aria-label', $('wide').title);
+  world?.size();
   changed();
 };
+$('fullscreen').onclick = async () => {
+  const docEl = document.documentElement;
+  const activeFs = Boolean(document.fullscreenElement) || document.body.classList.contains('fullscreen-mode');
+  if (activeFs) {
+    document.body.classList.remove('fullscreen-mode');
+    pressed('fullscreen', false);
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { await document.exitFullscreen(); } catch {}
+    }
+  } else {
+    document.body.classList.add('fullscreen-mode');
+    pressed('fullscreen', true);
+    if (docEl.requestFullscreen) {
+      try { await docEl.requestFullscreen(); } catch {}
+    }
+  }
+  world?.size();
+  changed();
+};
+document.addEventListener('fullscreenchange', () => {
+  const isFs = Boolean(document.fullscreenElement);
+  document.body.classList.toggle('fullscreen-mode', isFs);
+  pressed('fullscreen', isFs);
+  world?.size();
+  changed();
+});
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('dialog').open && document.body.classList.contains('wide')) $('wide').click();
+  if (e.key === 'Escape' && !$('dialog').open) {
+    if (document.body.classList.contains('fullscreen-mode') && !document.fullscreenElement) {
+      document.body.classList.remove('fullscreen-mode');
+      pressed('fullscreen', false);
+      world?.size();
+      changed();
+    } else if (document.body.classList.contains('wide')) {
+      $('wide').click();
+    }
+  }
 });
 $('zoom').onclick = () => {
   if (mode === 'sandbox') {
-    sbWorld.focusMode = sbWorld.focusMode === 'overview' ? 'selected' : 'overview';
-    const close = sbWorld.focusMode === 'selected';
-    pressed('zoom', close);
-    setIcon('zoom', close ? 'less' : 'zoom', close ? 'Toàn cảnh' : 'Xem cận bình chọn');
+    if (sbWorld.focusMode === 'overview') sbWorld.setCameraPreset('close');
+    else sbWorld.setCameraPreset('3d');
+    syncCameraUi();
   } else {
     world.view = world.view === 1 ? 1.65 : 1;
     const close = world.view !== 1;
@@ -211,10 +302,14 @@ $('zoom').onclick = () => {
   changed();
 };
 $('cam-reset').onclick = () => {
-  if (mode === 'sandbox') sbWorld.resetCamera();
-  else world.view = 1;
-  pressed('zoom', false);
-  setIcon('zoom', 'zoom', 'Xem cận cảnh');
+  if (mode === 'sandbox') {
+    sbWorld.resetCamera();
+    syncCameraUi();
+  } else {
+    world.view = 1;
+    pressed('zoom', false);
+    setIcon('zoom', 'zoom', 'Xem cận cảnh');
+  }
   changed();
 };
 
@@ -260,12 +355,12 @@ $('choose').onclick = () => {
 };
 
 $('help').onclick = () => dialog('Cách sử dụng Phòng Hóa học 3D Tự Do', `
-  <h3>1. Khám phá tự do (Chế độ chính)</h3>
-  <p>Bấm <strong>Hóa chất (210)</strong> để thêm toàn bộ hóa chất thực của phòng 2D (kim loại, phi kim, axit, bazơ, muối, oxit, hữu cơ, chỉ thị, dung môi; rắn/lỏng/khí) với thể tích, khối lượng và nồng độ M tùy ý. Bấm <strong>Dụng cụ (20)</strong> để thêm cốc, bình tam giác, ống nghiệm, ống đong, buret, pipet, bình định mức, bình thu khí, chén cô cạn, phễu lọc, đèn cồn, cảm biến và bộ điện hóa.</p>
-  <h3>2. Thao tác trực tiếp trên bàn 3D</h3>
-  <p><strong>Kéo dụng cụ</strong> để di chuyển (kể cả buret). <strong>Shift+Kéo</strong> hoặc nút <strong>Xoay 45° (phím Q / E)</strong> để xoay dụng cụ. <strong>Kéo bình A sát bình B</strong> để rót tự động (nếu bình B có <strong>Phễu lọc</strong> sẽ tách riêng dịch lọc và bã rắn). <strong>Chạm Đèn cồn</strong> để bật/tắt lửa. <strong>Kéo vùng nền</strong> để xoay góc nhìn 3D, cuộn chuột để phóng to/thu nhỏ.</p>
+  <h3>1. Khám phá tự do &amp; Không gian bàn rộng</h3>
+  <p>Bấm <strong>Hóa chất (210)</strong> để thêm toàn bộ hóa chất thực của phòng 2D (kim loại, phi kim, axit, bazơ, muối, oxit, hữu cơ, chỉ thị, dung môi; với <strong>7 dạng chất rắn 3D Blender</strong>: đinh sắt, dây đồng, lá kim loại, than cục, tinh thể muối, bột, hạt). Bấm <strong>Dụng cụ (20)</strong> để bố trí tới 12+ dụng cụ trên bàn rộng. Bấm các nút góc trên phải để <strong>Ẩn bảng thông số</strong>, <strong>Thu gọn thanh công cụ</strong>, <strong>Mở rộng bàn</strong> hoặc <strong>Toàn màn hình</strong>.</p>
+  <h3>2. Camera 360°, Góc nhìn Trên 90° &amp; Thao tác không xung đột</h3>
+  <p>Thanh góc nhìn dưới khung 3D cho phép chuyển nhanh giữa <strong>3D (Phím 1)</strong>, <strong>Trên 90° (Phím 2 — lý tưởng để sắp xếp nhiều bình)</strong>, <strong>Ngang (Phím 3)</strong>, <strong>Cận (Phím 4)</strong> và <strong>Đặt lại (Phím 0)</strong>. Kéo vùng nền để xoay <strong>360° không giới hạn</strong>; giữ <strong>chuột phải/giữa</strong>, bấm nút <strong>Dịch</strong>, dùng <strong>2 ngón tay</strong> trên màn hình cảm ứng hoặc phím <strong>← → ↑ ↓ / WASD</strong> để trượt dọc bàn thí nghiệm. Chọn nút <strong>Xoay</strong> trên cảm ứng để xoay 360° mà không chạm nhầm bình.</p>
   <h3>3. Chế độ Vi mô &amp; So sánh yếu tố</h3>
-  <p>Bấm <strong>Vi mô</strong> để quan sát ion, phân tử, sự điện ly, mạng tinh thể kết tủa và tốc độ chuyển động nhiệt đồng bộ trực tiếp từ bình đang chọn. Bấm <strong>So sánh</strong> để ghim đường cong Lượt A và so sánh khi bạn đổi nhiệt độ, nồng độ hay khuấy trộn.</p>
+  <p>Bấm <strong>Vi mô</strong> để quan sát ion, phân tử, sự điện ly, mạng tinh thể kết tủa và chuyển động nhiệt đồng bộ trực tiếp từ bình đang chọn. Bấm <strong>So sánh</strong> để ghim đường cong Lượt A và đối chiếu khi đổi nhiệt độ, nồng độ hay khuấy trộn.</p>
   <p><a href="../../phong-thi-nghiem-hoa-hoc-ao.html">Mở phòng Hóa học 2D cũ →</a></p>
 `);
 
@@ -844,23 +939,80 @@ $('table').onclick = () => {
   dialog('Bảng số liệu', `<p>Số đo gần nhất ở trên.</p><table><thead><tr><th>${p.xlabel}</th><th>${key}</th><th>${column}</th><th>${lastHeader}</th></tr></thead><tbody>${values.reverse().map(row => '<tr>' + row.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('')}</tbody></table>`);
 };
 
-// Pointer & Wheel Handlers (routed cleanly to SandboxWorld OR Guided World)
+// Pointer, Multi-Touch Pinch/Pan & Wheel Handlers (conflict-free on desktop & touchscreens!)
 const canvas = $('canvas');
+const activePointers = new Map();
+let pinchState = null;
+
+canvas.addEventListener('contextmenu', e => {
+  if (mode === 'sandbox' && !microscopic) e.preventDefault();
+});
+
 canvas.onpointerdown = e => {
-  if (loading || microscopic || !e.isPrimary || e.button !== 0) return;
-  const ok = mode === 'sandbox' ? sbWorld.pick(e.clientX, e.clientY, e.shiftKey) : world.pick(e.clientX, e.clientY);
+  if (loading || microscopic) return;
+  if (mode === 'sandbox') {
+    activePointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    if (activePointers.size === 2) {
+      // Transition cleanly into 2-finger pinch-zoom + pan without dropping/spilling any vessel!
+      sbWorld.release();
+      const [p1, p2] = [...activePointers.values()];
+      pinchState = {
+        dist: Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
+        mx: (p1.x + p2.x) * 0.5,
+        my: (p1.y + p2.y) * 0.5,
+      };
+      changed();
+      return;
+    }
+    if (activePointers.size === 1) {
+      if (e.button === 0 || e.button === 1 || e.button === 2) {
+        sbWorld.pick(e.clientX, e.clientY, e.shiftKey, e.button);
+        changed();
+      }
+    }
+    return;
+  }
+  if (!e.isPrimary || e.button !== 0) return;
+  const ok = world.pick(e.clientX, e.clientY);
   if (ok) { canvas.setPointerCapture(e.pointerId); changed(); }
 };
 canvas.onpointermove = e => {
+  if (mode === 'sandbox') {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (activePointers.size === 2 && pinchState) {
+      const [p1, p2] = [...activePointers.values()];
+      const dist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+      const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5;
+      sbWorld.zoomBy(dist / pinchState.dist);
+      sbWorld.panBy((mx - pinchState.mx) * -0.00095, (my - pinchState.my) * -0.00095);
+      pinchState = {dist, mx, my};
+      changed();
+      return;
+    }
+    if (activePointers.size === 1) {
+      sbWorld.move(e.clientX, e.clientY);
+      syncCameraUi();
+      changed();
+    }
+    return;
+  }
   if (!canvas.hasPointerCapture(e.pointerId)) return;
-  if (mode === 'sandbox') { sbWorld.move(e.clientX, e.clientY); changed(); }
-  else if (world?.drag) { world.move(e.clientX, e.clientY); changed(); }
+  if (world?.drag) { world.move(e.clientX, e.clientY); changed(); }
 };
-canvas.onpointerup = canvas.onlostpointercapture = canvas.onpointercancel = () => {
-  if (mode === 'sandbox') sbWorld?.release();
-  else world?.release();
+const endPointer = e => {
+  if (mode === 'sandbox') {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size < 2) pinchState = null;
+    if (activePointers.size === 0) sbWorld?.release();
+    changed();
+    return;
+  }
+  world?.release();
   changed();
 };
+canvas.onpointerup = canvas.onlostpointercapture = canvas.onpointercancel = endPointer;
 canvas.addEventListener('wheel', e => {
   if (mode === 'sandbox' && !microscopic) {
     e.preventDefault();
@@ -873,10 +1025,26 @@ canvas.onkeydown = e => {
   if (e.code === 'Space' || e.key === 'Enter') {
     e.preventDefault();
     (mode === 'sandbox' ? $('sb-pour') : $('pour')).click();
-  } else if (mode === 'sandbox' && bench.selected && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
-    e.preventDefault();
-    bench.rotateVessel(bench.selected.id, (e.key === 'q' || e.key === 'Q') ? -45 : 45);
-    changed();
+  } else if (mode === 'sandbox') {
+    if (bench.selected && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
+      e.preventDefault();
+      bench.rotateVessel(bench.selected.id, (e.key === 'q' || e.key === 'Q') ? -45 : 45);
+      changed();
+    } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault(); sbWorld.panBy(-0.06, 0); syncCameraUi(); changed();
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault(); sbWorld.panBy(0.06, 0); syncCameraUi(); changed();
+    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      e.preventDefault(); sbWorld.panBy(0, -0.05); syncCameraUi(); changed();
+    } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+      e.preventDefault(); sbWorld.panBy(0, 0.05); syncCameraUi(); changed();
+    } else if (e.key === '1') { sbWorld.setCameraPreset('3d'); syncCameraUi(); changed();
+    } else if (e.key === '2') { sbWorld.setCameraPreset('top'); syncCameraUi(); changed();
+    } else if (e.key === '3') { sbWorld.setCameraPreset('side'); syncCameraUi(); changed();
+    } else if (e.key === '4') { sbWorld.setCameraPreset('close'); syncCameraUi(); changed();
+    } else if (e.key === '0') { sbWorld.resetCamera(); syncCameraUi(); changed();
+    } else if (e.key === '+' || e.key === '=') { sbWorld.zoomBy(1.16); changed();
+    } else if (e.key === '-') { sbWorld.zoomBy(0.86); changed(); }
   }
 };
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); loading = true; fail(Error('WebGL context lost')); });

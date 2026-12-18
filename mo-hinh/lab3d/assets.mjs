@@ -36,6 +36,37 @@ export async function loadGlass(id){
  copy.name=id;
  return copy;
 }
+let solidCache=null;
+export async function loadSolidForms(){
+ if(!solidCache){
+   solidCache=gltf.loadAsync(file('solid-forms.glb')).then(g=>{
+    const map={};
+    g.scene.updateMatrixWorld(true);
+    for(const child of g.scene.children){
+      const tpl=child.clone(true);
+      tpl.position.set(0,0,0);
+      tpl.rotation.set(0,0,0);
+      tpl.scale.set(1,1,1);
+      tpl.updateMatrixWorld(true);
+      const box=new THREE.Box3().setFromObject(tpl);
+      const size=box.getSize(new THREE.Vector3());
+      const center=box.getCenter(new THREE.Vector3());
+      // Re-center XZ at 0 and sit bottom at y=0 inside a local pivot wrapper so placement is exact
+      const pivot=new THREE.Group();
+      tpl.position.set(-center.x,-box.min.y,-center.z);
+      pivot.add(tpl);
+      map[child.name]={
+        template:pivot,
+        size,
+        radius:Math.max(size.x,size.z)*0.5,
+        height:size.y,
+      };
+    }
+    return map;
+   }).catch(err=>{solidCache=null;throw err});
+ }
+ return solidCache;
+}
 export function makeRenderer(canvas){
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
  if(!gl)throw Error('Không có WebGL 2');
@@ -67,7 +98,7 @@ export async function studio(renderer,scene){
  }
  const normalMap=new THREE.DataTexture(noise,128,128);
  normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;
- normalMap.repeat.set(15,13);
+ normalMap.repeat.set(34,26);
  normalMap.minFilter=THREE.LinearMipmapLinearFilter;normalMap.magFilter=THREE.LinearFilter;
  normalMap.generateMipmaps=true;normalMap.needsUpdate=true;
  const ceramic=new THREE.MeshStandardMaterial({color:0x708e9c,roughness:.33,metalness:.14,normalMap,normalScale:new THREE.Vector2(.22,.22)});
@@ -76,15 +107,25 @@ export async function studio(renderer,scene){
    '#include <begin_vertex>\n benchWorld=(modelMatrix*vec4(position,1.)).xyz;');
    shader.fragmentShader='varying vec3 benchWorld;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float bx=benchWorld.x-.31*benchWorld.z;
-    float pane=smoothstep(.08,.32,bx)*(.64+.36*cos(bx*63.0));
-    float rim=1.-smoothstep(-.31,-.17,benchWorld.z);
-    float glow=.3*exp(-pow(abs(bx+.205)*16.,2.));
-    outgoingLight*=.91-.16*smoothstep(.01,.3,benchWorld.z)+.18*rim;
-    outgoingLight+=vec3(.44,.59,.64)*pane+vec3(.74,.85,.96)*glow;
+    float winMask=1.-smoothstep(.62,1.35,abs(benchWorld.x));
+    float pane=smoothstep(.08,.32,bx)*(.64+.36*cos(bx*63.0))*winMask;
+    float rim=1.-smoothstep(-.38,-.22,benchWorld.z);
+    float glow=.28*exp(-pow(abs(bx+.205)*16.,2.))*winMask;
+    // Subtle 10 cm laboratory ceramic workspace grid inside the active bench area
+    float inZone=step(abs(benchWorld.x),.64)*step(-.29,benchWorld.z)*step(benchWorld.z,.25);
+    vec2 gUV=abs(fract(benchWorld.xz*10.+.5)-.5);
+    float gLine=(1.-smoothstep(.0,.018,min(gUV.x,gUV.y)))*inZone;
+    float borderX=1.-smoothstep(.0,.008,abs(abs(benchWorld.x)-.64));
+    float borderZ=1.-smoothstep(.0,.008,min(abs(benchWorld.z+.29),abs(benchWorld.z-.25)));
+    float edgeLine=max(borderX*step(-.295,benchWorld.z)*step(benchWorld.z,.255),borderZ*step(abs(benchWorld.x),.645));
+    outgoingLight*=.91-.14*smoothstep(.01,.42,benchWorld.z)+.14*rim;
+    outgoingLight+=vec3(.38,.52,.58)*pane+vec3(.68,.80,.92)*glow;
+    outgoingLight=mix(outgoingLight,outgoingLight*1.12+vec3(.04,.09,.11),gLine*.28);
+    outgoingLight=mix(outgoingLight,vec3(.42,.82,.78),edgeLine*.26);
     #include <opaque_fragment>`);
  };
- const surface=new THREE.Mesh(new THREE.PlaneGeometry(2,1.7),ceramic);
- surface.rotation.x=-Math.PI/2;surface.position.set(0,-.0002,.54);
+ const surface=new THREE.Mesh(new THREE.PlaneGeometry(4.8,3.6),ceramic);
+ surface.rotation.x=-Math.PI/2;surface.position.set(0,-.0002,.12);
  scene.add(surface);
  return {env,surface,sky,back,normalMap};
 }

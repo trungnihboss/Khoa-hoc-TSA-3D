@@ -46,9 +46,35 @@
      </div>
     </div>
     <div class="float top-right">
-     <button class="glass-btn" id="zoom" title="Xem cận cảnh" aria-label="Xem cận cảnh" aria-pressed="false" data-icon="zoom"></button>
-     <button class="glass-btn" id="cam-reset" title="Đặt lại góc nhìn 3D" aria-label="Đặt lại góc nhìn 3D" data-icon="reset"></button>
-     <button class="glass-btn" id="wide" title="Mở rộng bàn" aria-label="Mở rộng bàn" aria-pressed="false" data-icon="wide"></button>
+     <button class="glass-btn" id="zoom" title="Xem cận bình đang chọn" aria-label="Xem cận bình đang chọn" aria-pressed="false" data-icon="zoom"></button>
+     <button class="glass-btn" id="cam-reset" title="Đặt lại góc nhìn 3D (Phím 0)" aria-label="Đặt lại góc nhìn 3D" data-icon="reset"></button>
+     <button class="glass-btn" id="toggle-panel" title="Ẩn / Hiện bảng thông số" aria-label="Ẩn hoặc hiện bảng thông số" aria-pressed="false" data-icon="sidebar"></button>
+     <button class="glass-btn" id="toggle-console" title="Thu gọn / Mở rộng thanh công cụ" aria-label="Thu gọn hoặc mở rộng thanh công cụ" aria-pressed="false" data-icon="fold"></button>
+     <button class="glass-btn" id="wide" title="Mở rộng bàn làm việc" aria-label="Mở rộng bàn làm việc" aria-pressed="false" data-icon="wide"></button>
+     <button class="glass-btn" id="fullscreen" title="Toàn màn hình" aria-label="Toàn màn hình" aria-pressed="false" data-icon="full"></button>
+    </div>
+
+    <!-- Floating Camera Presets & Conflict-Free Interaction Dock -->
+    <div class="cam-dock" id="cam-dock" aria-label="Điều khiển góc nhìn và thao tác">
+     <div class="cam-grp" role="group" aria-label="Góc nhìn nhanh">
+      <button type="button" id="cam-3d" data-cam="3d" aria-pressed="true" title="Phối cảnh 3D (Phím 1)">3D</button>
+      <button type="button" id="cam-top" data-cam="top" aria-pressed="false" title="Nhìn từ trên xuống 90° để bố trí bàn (Phím 2)">Trên 90°</button>
+      <button type="button" id="cam-side" data-cam="side" aria-pressed="false" title="Nhìn ngang mặt chất lỏng (Phím 3)">Ngang</button>
+      <button type="button" id="cam-close" data-cam="close" aria-pressed="false" title="Cận cảnh bình đang chọn (Phím 4)">Cận</button>
+     </div>
+     <span class="cam-sep" aria-hidden="true"></span>
+     <div class="cam-grp" role="group" aria-label="Chế độ tương tác chuột và cảm ứng">
+      <button type="button" id="mode-auto" data-mode="auto" aria-pressed="true" title="Kéo bình để di chuyển/rót, kéo nền để xoay 360°">Kéo</button>
+      <button type="button" id="mode-orbit" data-mode="orbit" aria-pressed="false" title="Khóa xoay camera 360° (không chạm nhầm bình)">Xoay</button>
+      <button type="button" id="mode-pan" data-mode="pan" aria-pressed="false" title="Dịch chuyển camera dọc theo bàn thí nghiệm">Dịch</button>
+     </div>
+     <span class="cam-sep" aria-hidden="true"></span>
+     <div class="cam-grp" role="group" aria-label="Dịch bàn và thu phóng">
+      <button type="button" id="cam-pan-l" title="Dịch camera sang trái (Phím ←)" aria-label="Dịch camera sang trái">◀</button>
+      <button type="button" id="cam-pan-r" title="Dịch camera sang phải (Phím →)" aria-label="Dịch camera sang phải">▶</button>
+      <button type="button" id="cam-zoom-out" title="Thu nhỏ (-)" aria-label="Thu nhỏ">−</button>
+      <button type="button" id="cam-zoom-in" title="Phóng to (+)" aria-label="Phóng to">+</button>
+     </div>
     </div>
 
     <!-- Sandbox dynamic labels container -->
@@ -145,7 +171,7 @@
     <div id="extras"></div>
    </div>
 
-   <div class="instruction"><span data-icon="hand"></span><span id="note">Kéo dụng cụ trên bàn 3D để di chuyển hoặc đưa lại gần bình khác để rót. Kéo nền để xoay góc nhìn.</span></div>
+   <div class="instruction"><span data-icon="hand"></span><span id="note">Kéo dụng cụ để bố trí/rót · Kéo nền để xoay 360° · Chuột phải hoặc chế độ Dịch để trượt dọc bàn · Góc Trên 90° để sắp xếp nhiều bình.</span></div>
   </section>
 
   <aside class="panel">
@@ -221,7 +247,7 @@
  </div>
 
  <div class="footrow">
-  <span>Mô phỏng học tập TSA · 210 hóa chất, 20 dụng cụ 3D &amp; 198 phản ứng kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.</span>
+  <span>Mô phỏng học tập TSA · 210 hóa chất, 21 gói 3D Blender (7 dạng rắn thực) &amp; 198 phản ứng kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.</span>
   <span id="connection" aria-live="polite"></span>
   <button id="help"><span data-icon="help"></span>Cách sử dụng</button>
  </div>

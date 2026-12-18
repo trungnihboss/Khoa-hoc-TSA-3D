@@ -1,9 +1,9 @@
 // Multi-vessel 3D Sandbox World built directly on GPT-6.3's Blender GLB + Hydrostatics + Borosilicate pipeline.
 // All optical, thermal, precipitate, gas, fume, silver-mirror, flame, and instrument visuals derive strictly from SandboxBench state.
 import * as T from 'three';
-import {loadGlass, treatGlass, contact} from './assets.mjs';
+import {loadGlass, loadSolidForms, treatGlass, contact} from './assets.mjs';
 import {Liquid, Stream} from './fluid/liquid.mjs';
-import {clamp, discharge, intercept, pourAngle, radiusAt} from './fluid/hydro.mjs';
+import {clamp, discharge, intercept, levelFor, pourAngle, radiusAt} from './fluid/hydro.mjs';
 import {computeOptics} from '../chem/sandbox.mjs';
 import {fmt, eased} from './protocols.mjs';
 
@@ -11,6 +11,43 @@ const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 const TAU = Math.PI * 2;
 const frac = x => x - Math.floor(x);
 const seed = (i, j = 0) => frac(Math.sin((i + 1) * 127.1 + j * 317.3) * 43758.5453);
+const smoothstep = (e0, e1, x) => { const k = clamp((x - e0) / (e1 - e0), 0, 1); return k * k * (3 - 2 * k); };
+
+// Map Chemistry Engine solid morphologies to sculpted Blender 3D meshes in solid-forms.glb
+const FORM_TO_GLB = {
+  nail: 'IronNail',
+  wire: 'CopperWire',
+  foil: 'MetalFoil',
+  lump: 'CharcoalLump',
+  crystal: 'SaltCrystal',
+  powder: 'PowderMound',
+  granule: 'MetalGranule',
+};
+const METALLIC_FORMS = new Set(['nail', 'wire', 'foil', 'granule']);
+
+// Build an exact LatheGeometry hugging a vessel's Blender inner_profile between [yBottom, yTop].
+// Guarantees every vertex stays strictly inside the glass wall (r = inset * radiusAt(profile, y))
+// for ALL shapes: test tube, beaker, conical Erlenmeyer flask, spherical round-bottom flask, dish, etc.
+export function buildProfileLathe(profile, yBottom, yTop, inset = 0.985, capBottom = false, capTop = false, segs = 44) {
+  const pMin = profile[0][0];
+  const pMax = profile.at(-1)[0];
+  const y0 = clamp(yBottom, pMin, pMax - 0.0005);
+  const y1 = clamp(yTop, y0 + 0.0008, pMax);
+  const pts = [];
+  if (capBottom) pts.push(new T.Vector2(0, y0));
+  pts.push(new T.Vector2(Math.max(0.0004, radiusAt(profile, y0) * inset), y0));
+  for (let i = 0; i < profile.length; i++) {
+    const [py, pr] = profile[i];
+    if (py > y0 + 1e-5 && py < y1 - 1e-5) {
+      pts.push(new T.Vector2(Math.max(0.0004, pr * inset), py));
+    }
+  }
+  pts.push(new T.Vector2(Math.max(0.0004, radiusAt(profile, y1) * inset), y1));
+  if (capTop) pts.push(new T.Vector2(0, y1));
+  const geo = new T.LatheGeometry(pts, segs);
+  geo.computeVertexNormals();
+  return geo;
+}
 
 function makeLcdPanel(w, h) {
   const cvs = document.createElement('canvas');
@@ -184,13 +221,19 @@ export class SandboxWorld {
     this.ray = new T.Raycaster();
     this.pointer = new T.Vector2();
 
-    // Camera orbit controls
+    // Camera orbit, pan & preset controls (unrestricted 360° yaw + horizontal-to-90° top-down pitch!)
     this.yaw = 0.05;
-    this.pitch = 0.24;
+    this.pitch = 0.27;
     this.zoom = 1.0;
     this.targetX = 0;
     this.targetY = 0.068;
+    this.targetZ = 0;
+    this.panTargetX = 0;
+    this.panTargetZ = 0;
     this.focusMode = 'overview'; // 'overview' | 'selected'
+    this.camPreset = '3d';       // '3d' | 'top' | 'side' | 'close'
+    this.interactMode = 'auto';  // 'auto' | 'orbit' | 'pan'
+    this.solidForms = null;
     this.drag = null;
     this.bench = null;
     this.active = false;
@@ -209,15 +252,102 @@ export class SandboxWorld {
     this.bench = bench;
     this.onSelect = callbacks.onSelect || null;
     this.onMutate = callbacks.onMutate || null;
+    try { this.solidForms = await loadSolidForms(); } catch (e) { console.warn('Không tải được solid-forms.glb:', e); }
     await this.syncSceneObjects();
     this.step(0);
   }
 
   resetCamera() {
     this.yaw = 0.05;
-    this.pitch = 0.24;
+    this.pitch = 0.27;
     this.zoom = 1.0;
+    this.panTargetX = 0;
+    this.panTargetZ = 0;
     this.focusMode = 'overview';
+    this.camPreset = '3d';
+  }
+
+  setCameraPreset(preset) {
+    this.camPreset = preset;
+    if (preset === 'reset' || preset === '3d') {
+      this.yaw = 0.05;
+      this.pitch = 0.27;
+      this.zoom = 1.0;
+      this.panTargetX = 0;
+      this.panTargetZ = 0;
+      this.focusMode = 'overview';
+      this.camPreset = '3d';
+    } else if (preset === 'top') {
+      // True 90° top-down layout view (1.553 rad ≈ 89° prevents lookAt gimbal flip while looking straight down)
+      this.yaw = 0;
+      this.pitch = Math.PI * 0.5 - 0.018;
+      this.zoom = 0.86;
+      this.focusMode = 'overview';
+    } else if (preset === 'side') {
+      // Eye-level horizontal view across graduations and liquid menisci
+      this.pitch = 0.025;
+      this.zoom = 1.06;
+      this.focusMode = 'overview';
+    } else if (preset === 'close') {
+      this.focusMode = 'selected';
+      const vSel = this.bench?.selected;
+      if (vSel) { this.panTargetX = vSel.x; this.panTargetZ = vSel.z; }
+      this.pitch = clamp(this.pitch, 0.08, 0.42);
+      this.zoom = 1.68;
+    }
+  }
+
+  setInteractMode(mode) {
+    if (mode === 'auto' || mode === 'orbit' || mode === 'pan') {
+      this.interactMode = mode;
+    }
+  }
+
+  panBy(dxScreen, dzScreen) {
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    const scale = 1 / Math.max(0.5, this.zoom);
+    const wx = (dxScreen * c + dzScreen * s) * scale;
+    const wz = (-dxScreen * s + dzScreen * c) * scale;
+    this.focusMode = 'overview';
+    this.panTargetX = clamp(this.panTargetX + wx, -0.58, 0.58);
+    this.panTargetZ = clamp(this.panTargetZ + wz, -0.26, 0.22);
+  }
+
+  zoomBy(factor) {
+    this.zoom = clamp(this.zoom * factor, 0.45, 3.2);
+  }
+
+  // Diagnostic helper used by automated QA to prove 0% geometry protrusion outside any vessel's inner wall
+  getEffectMetrics(vesselId) {
+    const node = this.vesselNodes.get(vesselId);
+    if (!node) return null;
+    const checkGeo = (mesh) => {
+      if (!mesh || !mesh.visible || !mesh.geometry) return {visible: false, vertices: 0, maxExcessMm: 0};
+      const pos = mesh.geometry.attributes.position;
+      let maxExcess = -Infinity;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const r = Math.hypot(vx, vz);
+        const wallR = radiusAt(node.profile, vy);
+        maxExcess = Math.max(maxExcess, (r - wallR) * 1000);
+      }
+      return {visible: true, vertices: pos.count, maxExcessMm: Number(maxExcess.toFixed(4))};
+    };
+    const solids = [];
+    for (const [sid, rec] of node.solidMeshes.entries()) {
+      solids.push({
+        id: sid, form: rec.form, glbName: rec.glbName,
+        visible: rec.mesh.visible, y: Number(rec.mesh.position.y.toFixed(4)),
+        scale: Number(rec.mesh.scale.x.toFixed(4)), coatProgress: rec.lastCoat || 0,
+      });
+    }
+    return {
+      kind: node.kind,
+      mirror: checkGeo(node.mirror),
+      deposit: checkGeo(node.deposit),
+      gasMesh: checkGeo(node.gasMesh),
+      solids,
+    };
   }
 
   async ensureInstrument(key) {
@@ -257,38 +387,39 @@ export class SandboxWorld {
       const shadow = contact(Math.max(0.018, baseR));
       const ring = makeSelectionRing(Math.max(0.022, baseR));
 
-      // Per-vessel bottom precipitate layer
-      const depGeo = new T.CylinderGeometry(1, 0.96, 1, 40);
-      const depMat = new T.MeshStandardMaterial({color: 0xf1f5f9, roughness: 0.65, metalness: 0.05, transparent: true, opacity: 0.9, depthWrite: false});
+      // Per-vessel geometry-conforming precipitate layer (exact inner_profile LatheGeometry!)
+      const initDepTop = profile[0][0] + 0.004;
+      const depGeo = buildProfileLathe(profile, profile[0][0] + 0.0003, initDepTop, 0.974, true, true, 40);
+      const depMat = new T.MeshStandardMaterial({color: 0xf1f5f9, roughness: 0.68, metalness: 0.05, transparent: true, opacity: 0.92, depthWrite: false});
       const deposit = new T.Mesh(depGeo, depMat);
       deposit.renderOrder = 2;
       deposit.visible = false;
       model.add(deposit);
 
-      // Per-vessel metallic silver mirror coating on inner wall (Tollens' reaction!)
-      const mirR = Math.max(0.005, profile[Math.min(3, profile.length - 1)][1] * 0.985);
-      const mirH = Math.max(0.02, (topY - profile[0][0]) * 0.62);
-      const mirGeo = new T.CylinderGeometry(mirR, mirR * 0.97, mirH, 32, 1, true);
-      const mirMat = new T.MeshStandardMaterial({
-        color: 0xeaf2f8, metalness: 0.98, roughness: 0.06,
-        transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false,
+      // Per-vessel geometry-conforming metallic silver mirror coating (Tollens' reaction!)
+      // Strictly hugs inner_profile of tube-20, beaker-250, conical erlenmeyer-250, spherical flask-100, etc.!
+      const initMirTop = Math.min(topY - 0.004, profile[0][0] + (topY - profile[0][0]) * 0.45);
+      const mirGeo = buildProfileLathe(profile, profile[0][0] + 0.0004, initMirTop, 0.986, true, false, 44);
+      const mirMat = new T.MeshPhysicalMaterial({
+        color: 0xeef5fc, metalness: 0.99, roughness: 0.06, clearcoat: 0.65, clearcoatRoughness: 0.06,
+        envMapIntensity: 1.48, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false,
       });
       const mirror = new T.Mesh(mirGeo, mirMat);
-      mirror.position.y = profile[0][0] + mirH * 0.5;
       mirror.renderOrder = 3;
       mirror.visible = false;
       model.add(mirror);
 
-      // Per-vessel translucent inner gas volume (shows reddish-brown NO2, yellow-green Cl2 inside gasjar/flasks!)
-      const gasR = Math.max(0.005, mirR * 0.92);
-      const gasH = Math.max(0.025, (topY - profile[0][0]) * 0.82);
-      const gasGeo = new T.CylinderGeometry(gasR * 0.96, gasR, gasH, 24);
+      // Per-vessel geometry-conforming translucent inner gas volume (NO2, Cl2, etc.)
+      const gasGeo = buildProfileLathe(profile, profile[0][0] + 0.0015, topY - 0.0025, 0.96, true, true, 32);
       const gasMat = new T.MeshBasicMaterial({color: 0xb94e16, transparent: true, opacity: 0, depthWrite: false});
       const gasMesh = new T.Mesh(gasGeo, gasMat);
-      gasMesh.position.y = profile[0][0] + gasH * 0.5;
       gasMesh.renderOrder = 2;
       gasMesh.visible = false;
       model.add(gasMesh);
+
+      // Container for sculpted Blender 3D solid specimens (IronNail, CopperWire, MetalFoil, CharcoalLump, SaltCrystal, PowderMound, MetalGranule)
+      const solidGroup = new T.Group();
+      model.add(solidGroup);
 
       // Rubber stopper fitted cleanly to vessel mouth
       const scaleStop = clamp(topR / 0.0098, 0.72, 2.2);
@@ -324,6 +455,8 @@ export class SandboxWorld {
       this.vesselNodes.set(vessel.id, {
         kind: vessel.kind,
         wrapper, model, liquid, shadow, ring, deposit, mirror, gasMesh, stopper: stopperG, stand: standG,
+        solidGroup, solidMeshes: new Map(),
+        depositTopY: initDepTop, mirrorTopY: initMirTop,
         funnelModel: null, residueMesh: null,
         profile, spout, mouth, lift: 0, labelDom,
         valve: model.getObjectByName('Stopcock') || null,
@@ -402,6 +535,10 @@ export class SandboxWorld {
 
   async syncSceneObjects() {
     if (!this.bench) return;
+    if (!this.solidForms && !this.loadingIds.has('solid-forms')) {
+      this.loadingIds.add('solid-forms');
+      loadSolidForms().then(m => { this.solidForms = m; }).catch(() => {}).finally(() => this.loadingIds.delete('solid-forms'));
+    }
     // Remove deleted vessels OR vessels whose GLB kind changed after template/reaction reload!
     const validV = new Map(this.bench.vessels.map(v => [v.id, v]));
     for (const [id, node] of this.vesselNodes.entries()) {
@@ -414,6 +551,10 @@ export class SandboxWorld {
         node.mirror.geometry.dispose(); node.mirror.material.dispose();
         node.gasMesh?.geometry.dispose(); node.gasMesh?.material.dispose();
         node.residueMesh?.geometry.dispose(); node.residueMesh?.material.dispose();
+        for (const rec of node.solidMeshes.values()) {
+          rec.mesh.traverse(o => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
+        }
+        node.solidMeshes.clear();
         node.wrapper.removeFromParent();
         node.labelDom?.remove();
         this.vesselNodes.delete(id);
@@ -462,10 +603,21 @@ export class SandboxWorld {
     return {x: this.base.w * (p.x + 1) * 0.5, y: this.base.h * (1 - p.y) * 0.5};
   }
 
-  pick(clientX, clientY, shiftKey = false) {
+  pick(clientX, clientY, shiftKey = false, button = 0) {
     if (!this.bench || !this.active) return false;
     const ray = this.rayAt(clientX, clientY);
     const rect = this.canvas.getBoundingClientRect();
+
+    // Right-click or Middle-click drag ALWAYS pans the bench cleanly with zero conflict!
+    if (button === 1 || button === 2 || this.interactMode === 'pan') {
+      this.drag = {type: 'pan', startX: clientX, startY: clientY, lastX: clientX, lastY: clientY, moved: false};
+      return true;
+    }
+    // Explicit Orbit mode: drag anywhere on canvas orbits 360° safely (tap still selects vessels on release!)
+    if (this.interactMode === 'orbit') {
+      this.drag = {type: 'orbit', startX: clientX, startY: clientY, yaw0: this.yaw, pitch0: this.pitch, moved: false, allowTapSelect: true};
+      return true;
+    }
 
     // 1. Check Daniell salt bridge / electrode click when electrochemistry rig is active
     if (this.bench.electro.enabled && this.auxModels.daniell?.visible) {
@@ -534,7 +686,6 @@ export class SandboxWorld {
 
     if (pickedId) {
       const v = this.bench.getVessel(pickedId);
-      const n = this.vesselNodes.get(pickedId);
       this.bench.selectedId = pickedId;
       this.onSelect?.(pickedId);
       const plane = new T.Plane(vec(0, 1, 0), 0);
@@ -547,8 +698,12 @@ export class SandboxWorld {
       return true;
     }
 
-    // 4. Drag on empty bench -> smooth 3D camera orbit!
-    this.drag = {type: 'orbit', startX: clientX, startY: clientY, yaw0: this.yaw, pitch0: this.pitch, moved: false};
+    // 4. Drag on empty bench -> pan in 90° Top-Down layout mode, or unrestricted 360° camera orbit in 3D/side modes!
+    if (this.pitch > 1.25) {
+      this.drag = {type: 'pan', startX: clientX, startY: clientY, lastX: clientX, lastY: clientY, moved: false};
+    } else {
+      this.drag = {type: 'orbit', startX: clientX, startY: clientY, yaw0: this.yaw, pitch0: this.pitch, moved: false};
+    }
     return true;
   }
 
@@ -560,15 +715,26 @@ export class SandboxWorld {
     d.moved = true;
 
     if (d.type === 'orbit') {
-      this.yaw = clamp(d.yaw0 - (clientX - d.startX) * 0.0055, -0.85, 0.85);
-      this.pitch = clamp(d.pitch0 + (clientY - d.startY) * 0.0042, 0.09, 0.72);
+      // Unrestricted 360° horizontal orbit + smooth eye-level (0.015 rad) to 90° Top-Down (1.555 rad) pitch!
+      this.yaw = d.yaw0 - (clientX - d.startX) * 0.0062;
+      this.pitch = clamp(d.pitch0 + (clientY - d.startY) * 0.0048, 0.015, Math.PI * 0.5 - 0.015);
+      this.camPreset = this.pitch > 1.35 ? 'top' : this.pitch < 0.07 ? 'side' : '3d';
+      return;
+    }
+
+    if (d.type === 'pan') {
+      const dx = (clientX - d.lastX) * -0.00085;
+      const dz = (clientY - d.lastY) * -0.00085;
+      d.lastX = clientX;
+      d.lastY = clientY;
+      this.panBy(dx, dz);
       return;
     }
 
     const pt = this.rayAt(clientX, clientY).ray.intersectPlane(d.plane, vec());
     if (!pt) return;
-    const nx = clamp(d.ox + (pt.x - d.px), -0.23, 0.23);
-    const nz = clamp(d.oz + (pt.z - d.pz), -0.095, 0.085);
+    const nx = clamp(d.ox + (pt.x - d.px), -0.58, 0.58);
+    const nz = clamp(d.oz + (pt.z - d.pz), -0.25, 0.21);
 
     if (d.type === 'lamp') {
       const lamp = this.bench.lamps.find(l => l.id === d.id);
@@ -596,8 +762,9 @@ export class SandboxWorld {
         v.wave = Math.max(v.wave, 0.35);
         return;
       }
-      // Check proximity to another vessel for automatic drag-to-pour!
-      const nearTarget = this.bench.vessels.find(t => t.id !== v.id && !t.spec.isBurette && !t.spec.isPipette && Math.hypot(nx - t.x, nz - t.z) < 0.056);
+      // In 90° Top-Down layout mode, use tighter pour trigger so users can easily place vessels close together!
+      const pourProx = this.pitch > 1.15 ? 0.032 : 0.056;
+      const nearTarget = this.bench.vessels.find(t => t.id !== v.id && !t.spec.isBurette && !t.spec.isPipette && Math.hypot(nx - t.x, nz - t.z) < pourProx);
       if (nearTarget && !v.empty && !(v.ml > 0 && nearTarget.full)) {
         if (d.lockedTarget !== nearTarget.id) {
           d.lockedTarget = nearTarget.id;
@@ -625,6 +792,15 @@ export class SandboxWorld {
   release() {
     const d = this.drag;
     if (!d || !this.bench) return;
+    if (d.type === 'orbit' && d.allowTapSelect && !d.moved) {
+      // Allow tapping a vessel to select it even when in Orbit lock mode
+      const savedMode = this.interactMode;
+      this.interactMode = 'auto';
+      this.pick(d.startX, d.startY, false, 0);
+      this.interactMode = savedMode;
+      this.drag = null;
+      return;
+    }
     if (d.type === 'lamp' && !d.moved) {
       const lamp = this.bench.lamps.find(l => l.id === d.id);
       if (lamp) {
@@ -641,7 +817,7 @@ export class SandboxWorld {
   }
 
   wheelZoom(deltaY) {
-    this.zoom = clamp(this.zoom * (deltaY > 0 ? 0.92 : 1.08), 0.72, 2.2);
+    this.zoom = clamp(this.zoom * (deltaY > 0 ? 0.91 : 1.09), 0.45, 3.2);
   }
 
   syncTubes(time) {
@@ -684,21 +860,203 @@ export class SandboxWorld {
     const vSel = this.bench?.selected;
     const activePourLift = this.bench?.pourMode !== 'rest' ? 1 : 0;
     this.camLift = eased(this.camLift || 0, activePourLift, dt, 8);
-    const txTarget = this.focusMode === 'selected' && vSel ? vSel.x : 0;
-    const tyTarget = (this.focusMode === 'selected' && vSel ? 0.064 : 0.074) + this.camLift * 0.044;
+    const txTarget = this.focusMode === 'selected' && vSel ? vSel.x : this.panTargetX;
+    const tzTarget = this.focusMode === 'selected' && vSel ? vSel.z : this.panTargetZ;
+    const tyTarget = (this.focusMode === 'selected' && vSel ? 0.062 : (this.pitch > 1.25 ? 0.03 : 0.072)) + this.camLift * 0.044;
     this.targetX = eased(this.targetX, txTarget, dt, 8);
     this.targetY = eased(this.targetY, tyTarget, dt, 8);
+    this.targetZ = eased(this.targetZ, tzTarget, dt, 8);
 
-    const spread = (this.bench && this.bench.vessels.length > 2 ? 0.34 : 0.25) + this.camLift * 0.11;
+    // Dynamically frame wide multi-vessel layouts across the expanded bench!
+    let spanX = 0.25, spanZ = 0.16;
+    if (this.bench && this.bench.vessels.length > 0) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const v of this.bench.vessels) {
+        if (v.x < minX) minX = v.x;
+        if (v.x > maxX) maxX = v.x;
+        if (v.z < minZ) minZ = v.z;
+        if (v.z > maxZ) maxZ = v.z;
+      }
+      spanX = Math.max(0.25, (maxX - minX) + 0.19);
+      spanZ = Math.max(0.16, (maxZ - minZ) + 0.17);
+    }
     const aspect = this.cam.aspect || 1.6;
-    const baseHeight = Math.max(spread, 0.31 / aspect) / (this.focusMode === 'selected' ? this.zoom * 1.45 : this.zoom);
-    const dist = baseHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360));
+    const topFactor = smoothstep(0.95, 1.45, this.pitch);
+    const neededV = Math.max(
+      (this.bench && this.bench.vessels.length > 2 ? 0.30 : 0.25) + this.camLift * 0.11,
+      spanZ * (0.68 + 0.62 * topFactor),
+      (spanX * (1.06 + 0.14 * topFactor)) / Math.max(0.55, aspect),
+      0.31 / Math.max(0.55, aspect)
+    );
+    const baseHeight = neededV / (this.focusMode === 'selected' ? this.zoom * 1.48 : this.zoom);
+    const dist = clamp(baseHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360)), 0.16, 2.25);
     const cx = this.targetX + dist * Math.sin(this.yaw) * Math.cos(this.pitch);
     const cy = this.targetY + dist * Math.sin(this.pitch);
-    const cz = dist * Math.cos(this.yaw) * Math.cos(this.pitch);
+    const cz = this.targetZ + dist * Math.cos(this.yaw) * Math.cos(this.pitch);
     this.cam.position.set(cx, cy, cz);
-    this.cam.lookAt(this.targetX, this.targetY, 0);
+    this.cam.lookAt(this.targetX, this.targetY, this.targetZ);
     this.cam.updateMatrixWorld();
+  }
+
+  syncVesselSolids(node, v, opt, fluidH, t) {
+    const items = (opt.solidItems || []).filter(s => !s.isPrecip && !s.wallPlated && s.moles > 1e-7);
+    const validIds = new Set(items.map(s => s.id));
+    for (const [sid, rec] of node.solidMeshes.entries()) {
+      if (!validIds.has(sid)) {
+        rec.mesh.removeFromParent();
+        rec.materials.forEach(m => m.dispose());
+        node.solidMeshes.delete(sid);
+      }
+    }
+    const anchors = [];
+    if (!this.solidForms || items.length === 0) return anchors;
+
+    const pMin = node.profile[0][0];
+    const pMax = node.profile.at(-1)[0];
+    const innerH = Math.max(0.02, pMax - pMin);
+    const rBot = radiusAt(node.profile, pMin + 0.004);
+    const rMid = radiusAt(node.profile, pMin + Math.min(0.018, innerH * 0.35));
+    const innerR = Math.max(0.005, Math.min(rBot, rMid));
+    const hasLiquid = v.ml > 0.5;
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      const glbName = FORM_TO_GLB[item.form] || 'PowderMound';
+      const proto = this.solidForms[glbName] || this.solidForms.PowderMound;
+      if (!proto) continue;
+
+      let rec = node.solidMeshes.get(item.id);
+      if (!rec || rec.glbName !== glbName) {
+        if (rec) {
+          rec.mesh.removeFromParent();
+          rec.materials.forEach(m => m.dispose());
+        }
+        const mesh = proto.template.clone(true);
+        const materials = [];
+        mesh.traverse(o => {
+          if (o.isMesh && o.material) {
+            const m = o.material.clone();
+            o.material = m;
+            o.renderOrder = 2;
+            materials.push(m);
+          }
+        });
+        node.solidGroup.add(mesh);
+        rec = {mesh, materials, form: item.form, glbName, lastKey: '', lastCoat: 0};
+        node.solidMeshes.set(item.id, rec);
+      }
+
+      // Physically proportional dissolution/reaction shrink: r ~ (moles / initialMoles)^(1/3)
+      const massFrac = clamp(item.moles / Math.max(1e-7, item.initialMoles), 0.05, 1.0);
+      const sizeFrac = 0.36 + 0.64 * Math.cbrt(massFrac);
+
+      // Fit cleanly inside THIS specific vessel shape without ever clipping glass walls
+      let tiltZ = 0;
+      let fitScale = 1;
+      const pR = Math.max(0.003, proto.radius);
+      const pH = Math.max(0.005, proto.height);
+      if (item.form === 'nail') {
+        if (innerR < 0.015) {
+          // Narrow test tube: iron nail leans realistically against inner glass wall
+          tiltZ = 0.21;
+          fitScale = Math.min((innerH * 0.66) / pH, (innerR * 1.42) / Math.max(pR * 2, pH * Math.sin(tiltZ)));
+        } else {
+          // Beaker / Erlenmeyer / Flask: iron nail leans diagonally up through the solution so head, shaft & copper plating shine clearly
+          tiltZ = 0.52;
+          fitScale = Math.min((innerH * 0.78) / pH, (innerR * 1.65) / (pH * Math.sin(tiltZ)), 1.38);
+        }
+      } else if (item.form === 'wire') {
+        tiltZ = 0.16;
+        fitScale = Math.min((innerR * 0.74) / pR, (innerH * 0.66) / pH, 1.24);
+      } else if (item.form === 'foil') {
+        tiltZ = 0.24;
+        fitScale = Math.min((innerR * 0.72) / pR, (innerH * 0.54) / pH, 1.08);
+      } else if (item.form === 'powder') {
+        fitScale = Math.min((innerR * 0.78) / pR, (innerH * 0.30) / pH, 1.15);
+      } else {
+        // lump, crystal, granule
+        fitScale = Math.min((innerR * 0.62) / pR, (innerH * 0.42) / pH, 1.18);
+      }
+
+      const finalScale = Math.max(0.16, fitScale * sizeFrac);
+      rec.mesh.scale.setScalar(finalScale);
+
+      // Buoyancy (rho < 1.0 floats on water: Li 0.53, K 0.86, Na 0.97; rho >= 1.0 sinks to floor) + Gravity drop!
+      const effH = pH * finalScale * (item.form === 'nail' ? Math.max(0.36, Math.cos(tiltZ)) : 1);
+      const bottomY = pMin + 0.0006;
+      const isFloating = hasLiquid && item.rho < 1.0;
+      const restY = isFloating ? clamp(fluidH - effH * 0.42, bottomY, pMax - effH * 0.5) : bottomY;
+      const startY = node.mouth.y + 0.024;
+      const dp = clamp(item.dropProgress ?? 1, 0, 1);
+      const fallCurve = dp < 1 ? (1 - (1 - dp) * (1 - dp)) : 1;
+      let posY = startY + (restY - startY) * fallCurve;
+
+      // Natural radial spread + floating alkali metal skittering + gentle stirring swirl
+      const baseOffR = items.length > 1 ? innerR * 0.30 : 0;
+      const baseAng = idx * TAU / Math.max(1, items.length) + 0.55;
+      let posX = Math.cos(baseAng) * baseOffR;
+      let posZ = Math.sin(baseAng) * baseOffR;
+      let rotY = baseAng + (idx * 1.1);
+
+      if (item.form === 'nail' && tiltZ > 0.4) {
+        // Keep tilted nail centered inside vessel footprint
+        posX += Math.sin(tiltZ) * pH * finalScale * 0.28;
+      }
+      if (isFloating && dp > 0.85) {
+        const surfR = radiusAt(node.profile, fluidH) * (v.gasBurst ? 0.44 : 0.16);
+        const freq = v.gasBurst ? 11.2 : 2.1;
+        posX = Math.sin(t * freq + idx * 2.1) * surfR;
+        posZ = Math.cos(t * (freq * 0.78) + idx * 3.4) * surfR;
+        posY += Math.sin(t * (v.gasBurst ? 18 : 3.5)) * (v.gasBurst ? 0.0014 : 0.0005);
+        rotY = t * (v.gasBurst ? 5.5 : 0.6);
+      } else if (v.stir > 0.04 && hasLiquid && dp > 0.9) {
+        const swirlR = innerR * 0.34 * v.stir;
+        const swAng = t * (5.5 + v.stir * 6) + baseAng;
+        posX = Math.cos(swAng) * swirlR;
+        posZ = Math.sin(swAng) * swirlR;
+        rotY = swAng;
+      }
+
+      rec.mesh.position.set(posX, posY, posZ);
+      rec.mesh.rotation.set(0, rotY, tiltZ);
+      rec.mesh.visible = true;
+
+      // Material tint + live metallic displacement surface plating (e.g., red Cu on Fe nail, silver Ag on Cu wire!)
+      const coatKey = `${item.color}|${item.coatColor || ''}|${(item.coatProgress || 0).toFixed(2)}`;
+      if (rec.lastKey !== coatKey) {
+        rec.lastKey = coatKey;
+        rec.lastCoat = item.coatProgress || 0;
+        const baseC = new T.Color(item.color || '#d8e0e8');
+        if (item.coatColor && item.coatProgress > 0.01) {
+          baseC.lerp(new T.Color(item.coatColor), clamp(item.coatProgress * 0.94, 0, 0.94));
+        }
+        const isMetallic = METALLIC_FORMS.has(item.form) || (item.coatProgress > 0.1);
+        for (const m of rec.materials) {
+          m.color.copy(baseC);
+          if (isMetallic) {
+            m.metalness = item.coatProgress > 0.08 ? 0.94 : 0.86;
+            m.roughness = item.coatProgress > 0.08 ? 0.16 : 0.27;
+            if (item.coatProgress > 0.12 && item.coatColor) {
+              m.emissive?.set(item.coatColor).multiplyScalar(0.14 * item.coatProgress);
+            } else {
+              m.emissive?.setRGB(0, 0, 0);
+            }
+          } else if (item.form === 'crystal') {
+            m.metalness = 0.04; m.roughness = 0.18;
+          } else if (item.form === 'lump') {
+            m.metalness = 0.04; m.roughness = 0.88;
+          } else {
+            m.metalness = 0.02; m.roughness = 0.84;
+          }
+        }
+      }
+
+      anchors.push({
+        x: posX, y: posY + effH * 0.42, z: posZ,
+        r: Math.max(0.004, pR * finalScale),
+      });
+    }
+    return anchors;
   }
 
   step(dt) {
@@ -851,20 +1209,43 @@ export class SandboxWorld {
           node.gasMesh.material.opacity = opt.gasOpacity;
         }
       }
+      // Geometry-conforming metallic silver mirror (Tollens' reaction!) hugging THIS vessel's exact inner_profile!
       node.mirror.visible = opt.silverMirror > 0.02;
-      if (node.mirror.visible) node.mirror.material.opacity = clamp(opt.silverMirror * 0.92, 0, 0.92);
+      if (node.mirror.visible) {
+        const cap = Math.max(10, v.capacityMl || 100);
+        const hMl = opt.silverHeightMl > 0.5 ? opt.silverHeightMl : Math.max(v.ml, cap * 0.42);
+        const targetTopY = clamp(
+          levelFor(node.profile, 0, clamp(hMl, cap * 0.12, cap * 0.90)),
+          node.profile[0][0] + 0.012,
+          node.profile.at(-1)[0] - 0.003
+        );
+        if (Math.abs(targetTopY - node.mirrorTopY) > 0.0012) {
+          node.mirror.geometry.dispose();
+          node.mirror.geometry = buildProfileLathe(node.profile, node.profile[0][0] + 0.0004, targetTopY, 0.986, true, false, 44);
+          node.mirrorTopY = targetTopY;
+        }
+        node.mirror.material.opacity = clamp(0.18 + opt.silverMirror * 0.78, 0, 0.96);
+        node.mirror.material.roughness = clamp(0.24 - opt.silverMirror * 0.185, 0.05, 0.24);
+      }
 
-      // Update Precipitate / Undissolved Solid Layer at bottom of vessel
-      const hasSolid = opt.totalSolidMol > 1e-7;
-      node.deposit.visible = hasSolid;
-      if (hasSolid) {
-        const maxH = Math.min(0.016, (node.profile.at(-1)[0] - node.profile[0][0]) * 0.22);
-        const hDep = clamp(0.002 + opt.settledRatio * maxH, 0.002, maxH);
-        const rDep = radiusAt(node.profile, node.profile[0][0] + hDep * 0.5) * 0.95;
-        node.deposit.position.set(0, node.profile[0][0] + hDep * 0.5, 0);
-        node.deposit.scale.set(rDep, hDep, rDep);
+      // Update Sculpted Blender 3D Solid Specimens (Nail, Copper Wire, Foil, Charcoal, Crystal, Powder, Granule)
+      const fluidH = Math.max(node.profile[0][0] + 0.008, node.liquid.height || (node.profile[0][0] + 0.02));
+      const solidAnchors = this.syncVesselSolids(node, v, opt, fluidH, t);
+
+      // Geometry-conforming Precipitate Bed settling strictly inside vessel's exact inner_profile!
+      const hasPrecip = opt.precipMol > 1e-7;
+      node.deposit.visible = hasPrecip;
+      if (hasPrecip) {
+        const maxH = Math.min(0.018, (node.profile.at(-1)[0] - node.profile[0][0]) * 0.24);
+        const hDep = clamp(0.0022 + opt.settledRatio * maxH, 0.0022, maxH);
+        const depTopY = node.profile[0][0] + hDep;
+        if (Math.abs(depTopY - node.depositTopY) > 0.0005) {
+          node.deposit.geometry.dispose();
+          node.deposit.geometry = buildProfileLathe(node.profile, node.profile[0][0] + 0.0003, depTopY, 0.974, true, true, 40);
+          node.depositTopY = depTopY;
+        }
         node.deposit.material.color.set(opt.sedimentColor);
-        node.deposit.material.opacity = clamp(0.55 + opt.settledRatio * 0.42, 0.55, 0.97);
+        node.deposit.material.opacity = clamp(0.58 + opt.settledRatio * 0.39, 0.58, 0.97);
       }
 
       // 3D Glass Stirring Rod inside actively stirred vessel
@@ -878,19 +1259,32 @@ export class SandboxWorld {
         this.rod.rotation.x = 0.075 * Math.sin(phi);
       }
 
-      // Spawn rising gas bubbles & suspended precipitate crystal instances for this vessel
-      const fluidH = Math.max(node.profile[0][0] + 0.008, node.liquid.height || (node.profile[0][0] + 0.02));
+      // Spawn rising gas bubbles (nucleating directly off reacting 3D solid surfaces when present!)
       if (v.gasBurst && bubbleIdx < 220) {
-        const cnt = Math.min(48, 220 - bubbleIdx, Math.max(12, Math.round(v.gasBurst.rate * 4000)));
+        const cnt = Math.min(50, 220 - bubbleIdx, Math.max(14, Math.round(v.gasBurst.rate * 4200)));
         const col = v.gasBurst.color.includes('175,75') ? '#b54a18' : v.gasBurst.color.includes('190,220,80') ? '#b8da48' : '#dff5ff';
         for (let i = 0; i < cnt; i++) {
           const j = seed(i, v.id.charCodeAt(1) || 1), rS = seed(i, 7), k = seed(i, 13);
           const prog = frac(j + t * (0.55 + k * 0.85));
-          const py = node.profile[0][0] + 0.002 + prog * (fluidH - node.profile[0][0]);
-          const rad = radiusAt(node.profile, py) * 0.82 * Math.sqrt(rS);
-          const ang = TAU * seed(i, 19) + t * (0.8 + v.stir * 5);
-          this.dummy.position.copy(node.model.position).add(vec(rad * Math.cos(ang), py, rad * Math.sin(ang)));
-          const sz = 0.0005 + 0.0014 * k;
+          let lx, ly, lz;
+          if (solidAnchors.length > 0 && i < cnt * 0.72) {
+            const anc = solidAnchors[i % solidAnchors.length];
+            const ang = TAU * seed(i, 19) + t * (1.2 + v.stir * 5);
+            const spreadR = anc.r * (0.65 + prog * 0.85) * Math.sqrt(rS);
+            const startY = Math.min(anc.y, fluidH - 0.002);
+            ly = startY + prog * Math.max(0.003, fluidH - startY);
+            const maxWallR = Math.max(0.002, radiusAt(node.profile, ly) * 0.86);
+            lx = clamp(anc.x + spreadR * Math.cos(ang), -maxWallR, maxWallR);
+            lz = clamp(anc.z + spreadR * Math.sin(ang), -maxWallR, maxWallR);
+          } else {
+            ly = node.profile[0][0] + 0.002 + prog * (fluidH - node.profile[0][0]);
+            const rad = radiusAt(node.profile, ly) * 0.82 * Math.sqrt(rS);
+            const ang = TAU * seed(i, 19) + t * (0.8 + v.stir * 5);
+            lx = rad * Math.cos(ang);
+            lz = rad * Math.sin(ang);
+          }
+          this.dummy.position.copy(node.model.position).add(vec(lx, ly, lz));
+          const sz = 0.00055 + 0.00145 * k;
           this.dummy.scale.set(sz, sz * 1.25, sz);
           this.dummy.updateMatrix();
           this.bubbles.setMatrixAt(bubbleIdx, this.dummy.matrix);
@@ -898,7 +1292,7 @@ export class SandboxWorld {
           bubbleIdx++;
         }
       }
-      if (hasSolid && opt.cloud > 0.06 && bubbleIdx < 240) {
+      if ((hasPrecip || opt.totalSolidMol > 1e-7) && opt.cloud > 0.06 && bubbleIdx < 240) {
         const cnt = Math.min(52, 240 - bubbleIdx, Math.round(50 * opt.cloud));
         for (let i = 0; i < cnt; i++) {
           const j = seed(i, 31), rS = seed(i, 37), k = seed(i, 41);
@@ -940,7 +1334,7 @@ export class SandboxWorld {
       if (node.labelDom) {
         const pScr = this.project(node.model.position.clone().add(vec(0, -0.008, 0)));
         const lx = clamp(pScr.x, 58, this.base.w - 58);
-        const ly = clamp(pScr.y + (this.base.w < 600 ? 14 : 24), 46, this.base.h - 46);
+        const ly = clamp(pScr.y + (this.base.w < 600 ? 14 : 24), 52, this.base.h - 82);
         node.labelDom.style.transform = `translate3d(${Math.round(lx)}px,${Math.round(ly)}px,0) translateX(-50%)`;
         node.labelDom.classList.toggle('selected', isSelected);
         const idxBadge = this.bench.vessels.indexOf(v);

@@ -240,27 +240,46 @@ export function computeOptics(vessel) {
     }
   }
 
-  // 3. Dominant solid/precipitate visual info
-  let totalSolidMol = 0, totalSolidMg = 0, domSolid = null, maxMol = 0;
+  // 3. Dominant solid/precipitate visual info + individual sculpted 3D solid specimens
+  let totalSolidMol = 0, totalSolidMg = 0, precipMol = 0, domSolid = null, maxMol = 0, domPrecip = null, maxPptMol = 0;
+  const solidItems = [];
   for (const [id, entry] of Object.entries(vessel.solid)) {
     if (!(entry.moles > EPS)) continue;
+    const sp = SPECIES[id];
     totalSolidMol += entry.moles;
-    totalSolidMg += entry.moles * (SPECIES[id]?.mm || 100) * 1000;
+    totalSolidMg += entry.moles * (sp?.mm || 100) * 1000;
+    const curColor = entry.ox && entry.oxProgress > 0
+      ? rgbToHex(...lerpRgb(hexToRgb(entry.color), hexToRgb(entry.ox.color), entry.oxProgress))
+      : (entry.color || '#f1f5f9');
     if (entry.moles > maxMol) {
       maxMol = entry.moles;
-      domSolid = {id, ...entry};
+      domSolid = {id, ...entry, color: curColor};
     }
+    if (entry.isPrecip && !entry.wallPlated) {
+      precipMol += entry.moles;
+      if (entry.moles > maxPptMol) { maxPptMol = entry.moles; domPrecip = {id, ...entry, color: curColor}; }
+    }
+    solidItems.push({
+      id,
+      formula: entry.formula || sp?.formula || id,
+      form: entry.form || sp?.form || 'powder',
+      rho: entry.rho ?? sp?.rho ?? 2.8,
+      moles: entry.moles,
+      initialMoles: Math.max(entry.moles, entry.initialMoles || entry.moles),
+      color: curColor,
+      coatColor: entry.coatColor || null,
+      coatProgress: clamp(entry.coatProgress || 0, 0, 1),
+      dropProgress: clamp(entry.dropProgress ?? 1, 0, 1),
+      isPrecip: Boolean(entry.isPrecip),
+      wallPlated: Boolean(entry.wallPlated),
+      settled: clamp(entry.settled ?? 0.85, 0, 1),
+    });
   }
 
   let sedimentColor = '#f1f5f9';
-  if (domSolid) {
-    if (domSolid.ox && domSolid.oxProgress > 0) {
-      sedimentColor = rgbToHex(...lerpRgb(hexToRgb(domSolid.color), hexToRgb(domSolid.ox.color), domSolid.oxProgress));
-    } else {
-      sedimentColor = domSolid.color || '#f1f5f9';
-    }
-  }
-  const settledRatio = clamp(totalSolidMol * 28, 0, 1);
+  const bedSource = domPrecip || domSolid;
+  if (bedSource) sedimentColor = bedSource.color || '#f1f5f9';
+  const settledRatio = clamp((domPrecip ? precipMol : totalSolidMol) * 28, 0, 1);
 
   // 4. Visible headspace/collected gas tint (e.g. reddish-brown NO2, yellow-green Cl2 inside gas jar!)
   let gasColor = null, gasOpacity = 0, totalGasMol = 0;
@@ -297,10 +316,13 @@ export function computeOptics(vessel) {
     sedimentColor,
     totalSolidMol,
     totalSolidMg,
+    precipMol,
+    solidItems,
     settledRatio,
     dominantSolid: domSolid,
     cloud: clamp(vessel.cloud, 0, 1),
     silverMirror: clamp(vessel.silverMirror, 0, 1),
+    silverHeightMl: vessel.silverHeightMl || 0,
     gasColor,
     gasOpacity,
     totalGasMol,
@@ -429,6 +451,7 @@ export class Vessel {
     this.funnel = Boolean(opts.funnel);
     this.filterResidue = {}; // solids retained on filter paper when funnel is mounted
     this.silverMirror = 0;
+    this.silverHeightMl = 0; // liquid fill mL at which silver mirror plated onto this specific vessel's inner glass wall!
     this.solutionTint = null;
     this.gasBurst = null;
     this.fume = null;
@@ -488,18 +511,30 @@ export class Vessel {
     if (!(moles > EPS)) return;
     const sp = SPECIES[id];
     const col = meta.color || (sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#eef2f6');
+    const isPrecip = Boolean(meta.isPrecip);
+    const form = meta.form || sp?.form || 'powder';
+    const rho = meta.rho ?? sp?.rho ?? 2.8;
     const prev = this.solid[id];
     if (prev) {
       prev.moles += moles;
+      prev.initialMoles = Math.max(prev.initialMoles || prev.moles, prev.moles);
       prev.settled = Math.max(0.15, prev.settled * 0.7);
+      if (meta.dropped) prev.dropProgress = 0;
     } else {
       this.solid[id] = {
         moles,
+        initialMoles: moles,
         formula: meta.formula || sp?.formula || id,
         color: col,
+        form,
+        rho,
+        isPrecip,
+        dropProgress: (meta.dropped && !isPrecip) ? 0 : 1,
+        coatColor: null,
+        coatProgress: 0,
         ox: meta.ox || null,
         oxProgress: 0,
-        settled: 0.2,
+        settled: isPrecip ? 0.18 : 0.92,
       };
     }
   }
@@ -530,6 +565,7 @@ export class Vessel {
     this.unmixed = 0;
     this.cloud = 0;
     this.silverMirror = 0;
+    this.silverHeightMl = 0;
     this.solutionTint = null;
     this.gasBurst = null;
     this.fume = null;
@@ -593,10 +629,10 @@ export function addChemical(vessel, chemId, opts = {}) {
     const grams = opts.grams !== undefined ? validNonNeg(opts.grams) : (opts.moles !== undefined ? validNonNeg(opts.moles) * sp.mm : 2.0);
     const moles = grams / sp.mm;
     if (!(moles > 0)) return {moles: 0};
-    vessel.addSolidMoles(chemId, moles);
-    vessel.wave = Math.min(1, vessel.wave + 0.2);
+    vessel.addSolidMoles(chemId, moles, {dropped: true, isPrecip: false});
+    vessel.wave = Math.min(1, vessel.wave + 0.35);
     // Immediate partial dissolution if water is already present and solid is soluble
-    dissolveSolids(vessel, 0.5);
+    dissolveSolids(vessel, 0.35);
     return {moles, grams};
   }
 
@@ -670,6 +706,7 @@ export function pourBetween(src, dst, requestedMl) {
       ? Math.min(1, frac * 1.15)
       : frac * (0.25 + 0.75 * Math.max(src.stir, src.cloud, frac > 0.85 ? 1 : 0));
     for (const [id, entry] of Object.entries(src.solid)) {
+      if (entry.wallPlated) continue; // Silver mirror plated on inner wall NEVER pours out with solution!
       const d = entry.moles * carryFrac;
       if (d > EPS) {
         if (dst.funnel) {
@@ -677,7 +714,7 @@ export function pourBetween(src, dst, requestedMl) {
           dst.addFilterResidue(id, d, entry);
           filteredSolid += d;
         } else {
-          dst.addSolidMoles(id, d, entry);
+          dst.addSolidMoles(id, d, {...entry, dropped: !entry.isPrecip});
         }
         entry.moles -= d;
         movedSolid += d;
@@ -707,13 +744,14 @@ export function pourBetween(src, dst, requestedMl) {
     let movedSolid = 0, filteredSolid = 0;
     for (const id of solidKeys) {
       const entry = src.solid[id];
+      if (entry.wallPlated) continue; // Wall-plated silver coating remains on src glass wall!
       const d = Math.min(entry.moles, Math.max(entry.moles * frac, Math.min(entry.moles, 0.015)));
       if (d > EPS) {
         if (dst.funnel) {
           dst.addFilterResidue(id, d, entry);
           filteredSolid += d;
         } else {
-          dst.addSolidMoles(id, d, entry);
+          dst.addSolidMoles(id, d, {...entry, dropped: true});
         }
         entry.moles -= d;
         movedSolid += d;
@@ -755,7 +793,7 @@ export function dissolveSolids(vessel, dt) {
   let totalDissolved = 0;
   for (const [id, entry] of Object.entries(vessel.solid)) {
     const sp = SPECIES[id];
-    if (!sp || sp.sol === 0) continue; // insoluble solid/precipitate/metal
+    if (!sp || sp.sol === 0 || sp.group === 'metal') continue; // insoluble solid/precipitate/elemental metal
     // Solubility temperature adjustment (most salts increase solubility with T; Ca(OH)2 slight inverse)
     const solBase = sp.sol ?? 80;
     const tempScale = id.startsWith('Ca(OH)2') ? Math.max(0.5, 1 - 0.006 * (vessel.temp - 25)) : 1 + 0.012 * Math.max(-15, vessel.temp - 25);
@@ -765,7 +803,8 @@ export function dissolveSolids(vessel, dt) {
     const capacity = Math.max(0, maxMol - currentAq);
     const avail = Math.min(entry.moles, capacity);
     if (avail <= EPS) continue;
-    const kRate = (0.45 + 2.2 * vessel.stir) * (1 + Math.max(0, vessel.temp - 25) * 0.025);
+    const formFactor = {powder: 1.35, foil: 1.2, crystal: 1.0, granule: 0.78, wire: 0.65, lump: 0.55, nail: 0.55}[entry.form || sp.form || 'powder'] || 1.0;
+    const kRate = (0.45 + 2.2 * vessel.stir) * (1 + Math.max(0, vessel.temp - 25) * 0.025) * formFactor;
     const dn = C.firstOrder(avail, kRate, dt);
     if (dn > EPS) {
       entry.moles -= dn;
@@ -878,7 +917,13 @@ function consumeMoles(vessel, id, amount) {
     if (need > EPS && vessel.solid[k]?.moles > EPS) {
       const take = Math.min(vessel.solid[k].moles, need);
       vessel.solid[k].moles -= take; need -= take;
-      if (vessel.solid[k].moles <= EPS) delete vessel.solid[k];
+      if (vessel.solid[k].moles <= EPS) {
+        delete vessel.solid[k];
+        if (k === 'Ag' && vessel.silverMirror > 0) {
+          vessel.silverMirror = 0;
+          vessel.silverHeightMl = 0;
+        }
+      }
     }
     if (need > EPS && vessel.gas[k] > EPS) {
       const take = Math.min(vessel.gas[k], need);
@@ -936,6 +981,7 @@ export function evaluateReactions(vessel, dt, context = {}) {
     }
   }
 
+  const kineticFired = new Set();
   for (let pass = 0; pass < 6; pass++) {
     const stock = buildUnifiedStock(vessel);
     let progressed = false;
@@ -943,6 +989,7 @@ export function evaluateReactions(vessel, dt, context = {}) {
     for (const rxn of SORTED_REACTIONS) {
       if (rxn.cat === 'flame') continue; // handled by flame test interaction
       if (rxn.id === 'r16') continue;    // handled continuously above
+      if (kineticFired.has(rxn.id)) continue;
 
       // Check electrochemistry condition
       const isGalv = rxn.cond.includes('galvanic');
@@ -1038,16 +1085,18 @@ export function evaluateReactions(vessel, dt, context = {}) {
       }
 
       // Kinetic pacing for gas-evolving & electrolysis reactions so students can watch bubbles evolve in real time
-      if (effectiveRxn.gas && !effectiveRxn.gas.aerosol && dt > 0 && dt < 5) {
+      const isKinetic = Boolean(effectiveRxn.gas && !effectiveRxn.gas.aerosol && dt > 0 && dt < 5);
+      if (isKinetic) {
         const raw = C.extent(localStock, rMap, pMap, maxExtentCap);
         const k25 = isElec ? 0.35 : 0.65;
-        const kT = C.rateConstant(k25, 28000, vessel.temp);
+        const kT = Math.min(2.6, C.rateConstant(k25, 28000, vessel.temp));
         const stepXi = C.firstOrder(raw.xi, kT * (1 + vessel.stir * 1.4), dt);
         maxExtentCap = Math.min(maxExtentCap, Math.max(stepXi, raw.xi < 1e-5 ? raw.xi : 0));
       }
 
       const res = C.extent(localStock, rMap, pMap, maxExtentCap);
       if (!(res.xi > EPS)) continue;
+      if (isKinetic) kineticFired.add(rxn.id);
 
       // Consume reactants cleanly with conservation
       for (const [k, nu] of Object.entries(rMap)) consumeMoles(vessel, k, res.xi * nu);
@@ -1074,8 +1123,30 @@ export function evaluateReactions(vessel, dt, context = {}) {
           if (onGasEvolved) onGasEvolved(vessel, pid, moles, {formula: gFormula, color: gColor});
         } else if (isSolidProd) {
           const meta = effectiveRxn.ppt && (pid === effectiveRxn.ppt.id || sp?.formula === effectiveRxn.ppt.formula) ? effectiveRxn.ppt : {};
-          vessel.addSolidMoles(pid, moles, meta);
-          vessel.cloud = Math.min(1, vessel.cloud + 0.72);
+          const platedMetal = sp?.group === 'metal';
+          // If a displacement reaction deposits a metal (Cu/Ag/Fe/Pb) onto a remaining solid metal reactant,
+          // visibly plate the metal specimen's surface!
+          let platedHost = false;
+          if (platedMetal && !effectiveRxn.mirror) {
+            const pCol = sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#c86d3b';
+            for (const rk of Object.keys(rMap)) {
+              const host = vessel.solid[rk];
+              if (host && host.moles > EPS && SPECIES[rk]?.group === 'metal') {
+                host.coatColor = pCol;
+                host.coatProgress = clamp((host.coatProgress || 0) + Math.min(0.65, moles * 25), 0.18, 1);
+                platedHost = true;
+              }
+            }
+          }
+          if (!effectiveRxn.mirror) {
+            // Formed solid products settle as conforming sediment; host metal specimen shows the metallic surface plating!
+            vessel.addSolidMoles(pid, moles, {...meta, isPrecip: true});
+            vessel.cloud = Math.min(1, vessel.cloud + (platedHost ? 0.08 : 0.72));
+          } else {
+            // Silver mirror plates tightly onto THIS vessel's inner glass wall (wallPlated = true!)
+            vessel.addSolidMoles(pid, moles, {...meta, isPrecip: true});
+            if (vessel.solid[pid]) vessel.solid[pid].wallPlated = true;
+          }
         } else if (sp?.state === 'l') {
           vessel.liquid[pid] = (vessel.liquid[pid] || 0) + moles;
         } else {
@@ -1096,7 +1167,11 @@ export function evaluateReactions(vessel, dt, context = {}) {
         vessel.solutionTint = [...effectiveRxn.solCol];
       }
       if (effectiveRxn.mirror) {
-        vessel.silverMirror = Math.min(1, vessel.silverMirror + Math.max(0.4, res.xi * 60));
+        // Silver coating coverage scales with moles deposited per vessel inner surface area (proportional to capacity^(2/3))!
+        const areaRef = Math.max(0.0008, ((vessel.capacityMl || 100) / 100) ** 0.67 * 0.004);
+        vessel.silverMirror = Math.min(1, vessel.silverMirror + clamp(res.xi / areaRef, 0.55, 1.0));
+        // Anchor silver coating height to the actual liquid fill level inside THIS specific vessel!
+        vessel.silverHeightMl = Math.max(vessel.silverHeightMl || 0, Math.min(vessel.capacityMl * 0.88, Math.max(vessel.capacityMl * 0.28, vessel.ml)));
       }
 
       // Compute temperature change (exact calorimetry when verified dH exists, bounded qualitative otherwise)
@@ -1142,7 +1217,7 @@ export function evaluateReactions(vessel, dt, context = {}) {
     const nonWater = getReactiveSpeciesIds(vessel);
     if (nonWater.length >= 2) {
       const noRxn = diagnoseNoReaction(nonWater, vessel);
-      if (noRxn) {
+      if (noRxn && !vessel.reactionLog.length) {
         vessel.lastStatus = {kind: 'no_reaction', message: noRxn, missing: []};
       } else if (!vessel.reactionLog.length) {
         vessel.lastStatus = {
@@ -1294,9 +1369,12 @@ export class SandboxBench {
     const idx = this.vessels.length;
     let defaultX = opts.x, defaultZ = opts.z;
     if (defaultX === undefined || defaultZ === undefined) {
+      // 14 spacious non-overlapping bench slots spanning the expanded 1.20 m x 0.46 m lab bench!
       const slots = [
-        [-0.078, 0.005], [0.078, 0.005], [-0.175, -0.018],
-        [0.175, -0.018], [0.0, -0.068], [-0.115, -0.068], [0.115, -0.068],
+        [-0.085, 0.01], [0.085, 0.01], [-0.21, -0.01], [0.21, -0.01],
+        [-0.34, -0.02], [0.34, -0.02], [0.0, -0.10], [-0.14, -0.11],
+        [0.14, -0.11], [-0.28, -0.12], [0.28, -0.12], [-0.46, -0.02],
+        [0.46, -0.02], [0.0, 0.11],
       ];
       let best = slots[idx % slots.length], bestDist = -1;
       for (const s of slots) {
@@ -1897,6 +1975,15 @@ export class SandboxBench {
         v.cloud *= Math.exp(-0.35 * sDt);
         for (const s of Object.values(v.solid)) {
           s.settled = clamp(1 - v.cloud * 0.85, 0.08, 1);
+          // Advance gravity drop animation for freshly dropped solid specimens (faster in air, damped in water!)
+          if ((s.dropProgress ?? 1) < 1) {
+            const dragRate = v.ml > 0 ? 1.55 : 3.2;
+            const prevDrop = s.dropProgress;
+            s.dropProgress = Math.min(1, s.dropProgress + sDt * dragRate);
+            if (prevDrop < 0.45 && s.dropProgress >= 0.45 && v.ml > 0) {
+              v.wave = Math.min(1, v.wave + 0.45); // splash on entering liquid surface!
+            }
+          }
         }
       } else {
         v.cloud *= Math.exp(-2.5 * sDt);
@@ -2048,7 +2135,7 @@ export class SandboxBench {
         ml: v.ml, aq: v.aq, solid: v.solid, gas: v.gas, liquid: v.liquid,
         indicators: [...v.indicators], temp: v.temp, manualTemp: v.manualTemp,
         stopper: v.stopper, funnel: v.funnel, filterResidue: v.filterResidue,
-        silverMirror: v.silverMirror, labelChem: v.labelChem,
+        silverMirror: v.silverMirror, silverHeightMl: v.silverHeightMl, labelChem: v.labelChem,
       })),
       lamps: this.lamps.map(l => ({id: l.id, x: l.x, z: l.z, lit: l.lit, heatLevel: l.heatLevel})),
       tubes: this.tubes.map(t => ({fromId: t.fromId, toId: t.toId})),
@@ -2084,6 +2171,7 @@ export class SandboxBench {
       v.temp = Number.isFinite(item.temp) ? item.temp : 25;
       v.manualTemp = item.manualTemp ?? null;
       v.silverMirror = Number(item.silverMirror) || 0;
+      v.silverHeightMl = Number(item.silverHeightMl) || 0;
       this.recordHistory(v, true);
     }
     this.nextNum = Math.max(this.nextNum, maxN + 1);
