@@ -18,7 +18,9 @@ const tips={
  'gasjar-250':'Bình thu khí miệng loe dày, dùng thu và thử khí dẫn từ ống thủy tinh.',
  'bottle-100':'Chai thuốc thử cổ hẹp có nhãn, giúp bảo quản và rót hóa chất lên bàn thí nghiệm.',
  stopper:'Nút cao su đậy kín miệng bình, có lỗ gắn ống dẫn khí khi điều chế khí.',
- 'dish-50':'Chén/đĩa phản ứng miệng rộng dùng cho chất rắn, phản ứng nhiệt nhôm hoặc cô cạn.'
+ 'dish-50':'Chén/đĩa phản ứng miệng rộng dùng cho chất rắn, phản ứng nhiệt nhôm hoặc cô cạn kết tinh.',
+ 'cylinder-100':'Ống đong chia vạch 100 mL có chân đế rộng và vạch men nung giúp đong thể tích chất lỏng chính xác.',
+ 'funnel-75':'Phễu thủy tinh 60° kèm giấy lọc đặt trên bình hứng để lọc tách kết tủa rắn ra khỏi dịch lọc.'
 };
 export async function showGallery(world,dialog){
  const library=await catalogue();

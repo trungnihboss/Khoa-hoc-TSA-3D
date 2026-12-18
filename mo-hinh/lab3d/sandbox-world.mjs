@@ -119,6 +119,36 @@ export class SandboxWorld {
     this.rod.visible = false;
     this.root.add(this.rod);
 
+    // 3D Litmus Paper Dip-Strip (top violet handle + bottom color-reactive tip)
+    this.litmusStrip = new T.Group();
+    const lTop = new T.Mesh(new T.BoxGeometry(0.008, 0.042, 0.0012), new T.MeshStandardMaterial({color: 0x9b6bc7, roughness: 0.85}));
+    lTop.position.y = 0.036;
+    const lTipMat = new T.MeshStandardMaterial({color: 0x9b6bc7, roughness: 0.85});
+    const lTip = new T.Mesh(new T.BoxGeometry(0.008, 0.030, 0.0013), lTipMat);
+    lTip.position.y = 0.002;
+    this.litmusStrip.add(lTop, lTip);
+    this.litmusStrip.userData = {tipMat: lTipMat};
+    this.litmusStrip.visible = false;
+    this.root.add(this.litmusStrip);
+
+    // 3D Wooden Splint + Glowing Ember / Flame Tip for Gas Tests (O2, H2, CO2, hydrocarbons)
+    this.splintStick = new T.Group();
+    const wood = new T.Mesh(new T.CylinderGeometry(0.0013, 0.0014, 0.088, 8), new T.MeshStandardMaterial({color: 0xc89f68, roughness: 0.88}));
+    wood.position.y = 0.044;
+    const emberMat = new T.MeshBasicMaterial({color: 0xff6d00});
+    const ember = new T.Mesh(new T.SphereGeometry(0.0026, 10, 8), emberMat);
+    ember.position.y = 0.0;
+    const splFlameMat = new T.MeshBasicMaterial({color: 0xffb300, transparent: true, opacity: 0.88, depthWrite: false, blending: T.AdditiveBlending});
+    const splFlameGeo = new T.ConeGeometry(0.007, 0.024, 12);
+    splFlameGeo.translate(0, 0.012, 0);
+    const splFlame = new T.Mesh(splFlameGeo, splFlameMat);
+    splFlame.position.y = -0.004;
+    splFlame.renderOrder = 6;
+    this.splintStick.add(wood, ember, splFlame);
+    this.splintStick.userData = {emberMat, splFlame, splFlameMat};
+    this.splintStick.visible = false;
+    this.root.add(this.splintStick);
+
     // Unified Instanced Particle Systems (only 3 draw calls total across the entire bench!)
     this.bubbles = new T.InstancedMesh(
       new T.IcosahedronGeometry(1, 0),
@@ -249,6 +279,17 @@ export class SandboxWorld {
       mirror.visible = false;
       model.add(mirror);
 
+      // Per-vessel translucent inner gas volume (shows reddish-brown NO2, yellow-green Cl2 inside gasjar/flasks!)
+      const gasR = Math.max(0.005, mirR * 0.92);
+      const gasH = Math.max(0.025, (topY - profile[0][0]) * 0.82);
+      const gasGeo = new T.CylinderGeometry(gasR * 0.96, gasR, gasH, 24);
+      const gasMat = new T.MeshBasicMaterial({color: 0xb94e16, transparent: true, opacity: 0, depthWrite: false});
+      const gasMesh = new T.Mesh(gasGeo, gasMat);
+      gasMesh.position.y = profile[0][0] + gasH * 0.5;
+      gasMesh.renderOrder = 2;
+      gasMesh.visible = false;
+      model.add(gasMesh);
+
       // Rubber stopper fitted cleanly to vessel mouth
       const scaleStop = clamp(topR / 0.0098, 0.72, 2.2);
       stopperG.scale.set(scaleStop, clamp(scaleStop * 0.85, 0.8, 1.35), scaleStop);
@@ -282,7 +323,8 @@ export class SandboxWorld {
 
       this.vesselNodes.set(vessel.id, {
         kind: vessel.kind,
-        wrapper, model, liquid, shadow, ring, deposit, mirror, stopper: stopperG, stand: standG,
+        wrapper, model, liquid, shadow, ring, deposit, mirror, gasMesh, stopper: stopperG, stand: standG,
+        funnelModel: null, residueMesh: null,
         profile, spout, mouth, lift: 0, labelDom,
         valve: model.getObjectByName('Stopcock') || null,
       });
@@ -331,6 +373,33 @@ export class SandboxWorld {
     }
   }
 
+  async ensureFunnelOnNode(vessel) {
+    const node = this.vesselNodes.get(vessel.id);
+    const loadKey = 'fn:' + vessel.id;
+    if (!node || node.funnelModel || this.loadingIds.has(loadKey)) return;
+    this.loadingIds.add(loadKey);
+    try {
+      const fn = treatGlass(await loadGlass('funnel-75'), this.base.film);
+      if (!this.vesselNodes.has(vessel.id)) return;
+      const seatY = fn.getObjectByName('Seat')?.position.y || 0.055;
+      fn.position.set(0, node.mouth.y - seatY + 0.005, 0);
+      // Filtered precipitate cake accumulating visibly inside white filter paper cone!
+      const resGeo = new T.ConeGeometry(0.022, 0.018, 24);
+      resGeo.rotateX(Math.PI);
+      const resMat = new T.MeshStandardMaterial({color: 0xf1f5f9, roughness: 0.72, metalness: 0.02});
+      const resMesh = new T.Mesh(resGeo, resMat);
+      resMesh.position.set(0, 0.094, 0);
+      resMesh.renderOrder = 3;
+      resMesh.visible = false;
+      fn.add(resMesh);
+      node.model.add(fn);
+      node.funnelModel = fn;
+      node.residueMesh = resMesh;
+    } finally {
+      this.loadingIds.delete(loadKey);
+    }
+  }
+
   async syncSceneObjects() {
     if (!this.bench) return;
     // Remove deleted vessels OR vessels whose GLB kind changed after template/reaction reload!
@@ -343,6 +412,8 @@ export class SandboxWorld {
         node.ring.geometry.dispose(); node.ring.material.dispose();
         node.deposit.geometry.dispose(); node.deposit.material.dispose();
         node.mirror.geometry.dispose(); node.mirror.material.dispose();
+        node.gasMesh?.geometry.dispose(); node.gasMesh?.material.dispose();
+        node.residueMesh?.geometry.dispose(); node.residueMesh?.material.dispose();
         node.wrapper.removeFromParent();
         node.labelDom?.remove();
         this.vesselNodes.delete(id);
@@ -350,6 +421,11 @@ export class SandboxWorld {
     }
     const jobs = [];
     for (const v of this.bench.vessels) jobs.push(this.mountVesselNode(v));
+    await Promise.all(jobs);
+    const extraJobs = [];
+    for (const v of this.bench.vessels) {
+      if (v.funnel) extraJobs.push(this.ensureFunnelOnNode(v));
+    }
 
     // Sync lamps
     const validL = new Set(this.bench.lamps.map(l => l.id));
@@ -360,14 +436,14 @@ export class SandboxWorld {
         this.lampNodes.delete(id);
       }
     }
-    for (const l of this.bench.lamps) jobs.push(this.mountLampNode(l));
+    for (const l of this.bench.lamps) extraJobs.push(this.mountLampNode(l));
 
     // Ensure needed auxiliary 3D instruments
-    if (this.bench.sensors.thermometerId) jobs.push(this.ensureInstrument('thermometer'));
-    if (this.bench.sensors.phMeterId) jobs.push(this.ensureInstrument('ph-meter'));
-    if (this.bench.sensors.balanceId) jobs.push(this.ensureInstrument('balance'));
-    if (this.bench.electro.enabled) jobs.push(this.ensureInstrument('daniell'));
-    await Promise.all(jobs);
+    if (this.bench.sensors.thermometerId) extraJobs.push(this.ensureInstrument('thermometer'));
+    if (this.bench.sensors.phMeterId) extraJobs.push(this.ensureInstrument('ph-meter'));
+    if (this.bench.sensors.balanceId) extraJobs.push(this.ensureInstrument('balance'));
+    if (this.bench.electro.enabled) extraJobs.push(this.ensureInstrument('daniell'));
+    await Promise.all(extraJobs);
   }
 
   getProfile(vesselId) {
@@ -386,7 +462,7 @@ export class SandboxWorld {
     return {x: this.base.w * (p.x + 1) * 0.5, y: this.base.h * (1 - p.y) * 0.5};
   }
 
-  pick(clientX, clientY) {
+  pick(clientX, clientY, shiftKey = false) {
     if (!this.bench || !this.active) return false;
     const ray = this.rayAt(clientX, clientY);
     const rect = this.canvas.getBoundingClientRect();
@@ -464,8 +540,8 @@ export class SandboxWorld {
       const plane = new T.Plane(vec(0, 1, 0), 0);
       const pt = ray.ray.intersectPlane(plane, vec());
       this.drag = {
-        type: 'vessel', id: pickedId, plane, startX: clientX, startY: clientY,
-        ox: v.x, oz: v.z, px: pt?.x || v.x, pz: pt?.z || v.z, moved: false, lockedTarget: null,
+        type: shiftKey ? 'rotate' : 'vessel', id: pickedId, plane, startX: clientX, startY: clientY,
+        ox: v.x, oz: v.z, yaw0: v.yaw, px: pt?.x || v.x, pz: pt?.z || v.z, moved: false, lockedTarget: null,
       };
       if (this.bench.pourSourceId === pickedId) this.bench.stopPour();
       return true;
@@ -500,11 +576,28 @@ export class SandboxWorld {
       return;
     }
 
+    if (d.type === 'rotate') {
+      const v = this.bench.getVessel(d.id);
+      if (v) v.yaw = d.yaw0 + (clientX - d.startX) * 0.012;
+      return;
+    }
+
     if (d.type === 'vessel') {
       const v = this.bench.getVessel(d.id);
-      if (!v || v.spec.isBurette) return;
+      if (!v) return;
+      // Burette + stand can be freely positioned anywhere on bench (including right over a receiver flask!)
+      if (v.spec.isBurette) {
+        v.x = nx; v.z = nz;
+        return;
+      }
+      // Pipette hovers and moves freely (use Aspirate/Dispense controls for precise vertical transfer)
+      if (v.spec.isPipette) {
+        v.x = nx; v.z = nz;
+        v.wave = Math.max(v.wave, 0.35);
+        return;
+      }
       // Check proximity to another vessel for automatic drag-to-pour!
-      const nearTarget = this.bench.vessels.find(t => t.id !== v.id && !t.spec.isBurette && Math.hypot(nx - t.x, nz - t.z) < 0.056);
+      const nearTarget = this.bench.vessels.find(t => t.id !== v.id && !t.spec.isBurette && !t.spec.isPipette && Math.hypot(nx - t.x, nz - t.z) < 0.056);
       if (nearTarget && !v.empty && !(v.ml > 0 && nearTarget.full)) {
         if (d.lockedTarget !== nearTarget.id) {
           d.lockedTarget = nearTarget.id;
@@ -636,33 +729,53 @@ export class SandboxWorld {
       if (!node) continue;
       const opt = computeOptics(v);
       const isSelected = v.id === this.bench.selectedId;
-      const isPourSrc = pourSrc && pourSrc.id === v.id && this.bench.pourMode !== 'rest' && !v.spec.isBurette;
+      const isPourSrc = pourSrc && pourSrc.id === v.id && this.bench.pourMode !== 'rest' && !v.spec.isBurette && !v.spec.isPipette;
       const onBalance = this.bench.sensors.balanceId === v.id;
       const underLamp = this.bench.lamps.find(l => Math.hypot(l.x - v.x, l.z - v.z) < 0.052);
-      const baseY = v.spec.isBurette ? 0.127 : onBalance ? 0.036 : underLamp ? 0.098 : 0;
+      const baseY = v.spec.isBurette ? 0.127 : v.spec.isPipette ? 0.024 : onBalance ? 0.036 : underLamp ? 0.098 : 0;
 
-      // Smooth pouring lift & tilt animation
+      // Smooth pouring lift & tilt animation (and vertical hover for Pipette aspirate/dispense!)
       node.lift = eased(node.lift, isPourSrc ? 1 : 0, Math.max(0.008, sDt || 0.016), isPourSrc ? 6 : 8);
       const angle = isPourSrc ? this.bench.pourAngle : 0;
       const home = vec(v.x, baseY, v.z);
 
-      if (node.lift > 0.002 && pourDst && this.vesselNodes.has(pourDst.id)) {
+      if (v.spec.isPipette && this.bench.pipetteAnim?.pipetteId === v.id) {
+        const pAnim = this.bench.pipetteAnim;
+        const tNode = this.vesselNodes.get(pAnim.targetId);
+        if (tNode) {
+          const targetHover = tNode.model.position.clone().add(vec(0, tNode.mouth.y + (pAnim.action === 'aspirate' ? -0.015 : 0.018), 0));
+          node.model.position.lerp(targetHover, 1 - Math.exp(-14 * Math.max(0.016, dt)));
+          node.model.rotation.set(0, v.yaw, 0);
+          if (pAnim.action === 'dispense') {
+            dropShown = true;
+            this.drop.visible = true;
+            const prog = frac(t * 7.5);
+            const endY = tNode.model.position.y + (tNode.liquid.height || tNode.profile[0][0]);
+            this.drop.position.set(targetHover.x, targetHover.y - Math.max(0.003, (targetHover.y - endY) * prog * prog), targetHover.z);
+            this.drop.material.color.set(pAnim.color || opt.color);
+          }
+        }
+      } else if (node.lift > 0.002 && pourDst && this.vesselNodes.has(pourDst.id)) {
         const dstNode = this.vesselNodes.get(pourDst.id);
         const dir = pourDst.x >= v.x ? 1 : -1;
         const turn = node.spout.clone();
         turn.x *= dir;
         turn.applyAxisAngle(vec(0, 0, 1), -dir * angle);
+        const funnelExtraY = pourDst.funnel ? 0.062 : 0;
         const dstMouth = dstNode.model.position.clone().add(dstNode.mouth);
-        const aim = dstMouth.clone().add(vec(-dir * 0.004, 0.036, 0)).sub(turn);
+        const aim = dstMouth.clone().add(vec(-dir * 0.004, 0.036 + funnelExtraY, 0)).sub(turn);
         const pos = home.clone().lerp(aim, node.lift);
         pos.y += Math.sin(Math.PI * node.lift) * 0.065;
         node.model.position.copy(pos);
         node.model.rotation.z = -dir * angle;
+        node.model.rotation.y = eased(node.model.rotation.y, 0, Math.max(0.016, dt), 12);
 
-        // Render parabolic stream from spout into target liquid!
+        // Render parabolic stream from spout into target liquid (or filter paper cone!)
         if (this.bench.pourFlow > 0.01 && node.lift > 0.72) {
           const spoutW = node.model.position.clone().add(turn);
-          const liquidTopY = dstNode.model.position.y + (dstNode.liquid.height || dstNode.profile[0][0]);
+          const liquidTopY = pourDst.funnel
+            ? (dstNode.model.position.y + dstNode.mouth.y + 0.038)
+            : (dstNode.model.position.y + (dstNode.liquid.height || dstNode.profile[0][0]));
           const hit = intercept(spoutW, liquidTopY, dir * 0.042);
           const impact = vec(hit.x, hit.y, hit.z);
           this.stream.show(spoutW, impact, opt.color, this.bench.pourFlow, t);
@@ -672,6 +785,7 @@ export class SandboxWorld {
       } else {
         node.model.position.lerp(home, 1 - Math.exp(-16 * Math.max(0.016, dt)));
         node.model.rotation.z = eased(node.model.rotation.z, 0, Math.max(0.016, dt), 12);
+        node.model.rotation.y = eased(node.model.rotation.y, v.yaw || 0, Math.max(0.016, dt), 12);
       }
 
       if (node.stand) {
@@ -715,8 +829,28 @@ export class SandboxWorld {
         sediment: opt.sedimentColor,
       });
 
-      // Update Stopper & Silver Mirror
+      // Update Stopper, Filtration Funnel + Residue, Colored Gas Fill & Silver Mirror
       node.stopper.visible = v.stopper;
+      if (node.funnelModel) {
+        node.funnelModel.visible = v.funnel;
+        if (node.residueMesh) {
+          const hasRes = v.funnel && opt.residueMol > 1e-7;
+          node.residueMesh.visible = hasRes;
+          if (hasRes) {
+            const sc = clamp(0.42 + opt.residueMol * 18, 0.42, 1.35);
+            node.residueMesh.scale.set(sc, sc, sc);
+            node.residueMesh.material.color.set(opt.residueColor);
+          }
+        }
+      }
+      if (node.gasMesh) {
+        const showGas = Boolean(opt.gasColor && opt.gasOpacity > 0.04);
+        node.gasMesh.visible = showGas;
+        if (showGas) {
+          node.gasMesh.material.color.set(opt.gasColor);
+          node.gasMesh.material.opacity = opt.gasOpacity;
+        }
+      }
       node.mirror.visible = opt.silverMirror > 0.02;
       if (node.mirror.visible) node.mirror.material.opacity = clamp(opt.silverMirror * 0.92, 0, 0.92);
 
@@ -814,8 +948,34 @@ export class SandboxWorld {
         if (node.labelDom.children[0].textContent !== tag) node.labelDom.children[0].textContent = tag;
         const chemTxt = v.primaryLabel;
         if (node.labelDom.children[1].textContent !== chemTxt) node.labelDom.children[1].textContent = chemTxt;
-        const volTxt = v.ml > 0 ? `${fmt(v.ml, 0)} mL · ${fmt(v.temp, 0)}°C` : (opt.totalSolidMg > 0 ? `${fmt(opt.totalSolidMg / 1000, 2)} g rắn` : 'Trống');
+        const volTxt = v.spec.isBurette
+          ? `Đọc ${fmt(v.buretteReadingMl, 1)} mL · Còn ${fmt(v.ml, 1)} mL`
+          : v.ml > 0
+            ? `${fmt(v.ml, 0)} mL · ${fmt(v.temp, 0)}°C`
+            : opt.totalSolidMg > 0
+              ? `${fmt(opt.totalSolidMg / 1000, 2)} g rắn`
+              : opt.totalGasMol > 1e-6
+                ? `${fmt(opt.totalGasMol * 1000, 1)} mmol khí`
+                : 'Trống';
         if (node.labelDom.children[2].textContent !== volTxt) node.labelDom.children[2].textContent = volTxt;
+      }
+    }
+
+    // Animated gas beads travelling along active 3D delivery tubes (reuses bubbles instanced mesh = 0 extra draw calls!)
+    for (const tube of this.bench.tubes) {
+      if (!tube.activeGas || bubbleIdx >= 232) continue;
+      const rec = this.tubeMeshes.get(tube.id);
+      if (!rec?.curve) continue;
+      const col = tube.activeGas === 'NO₂' ? '#b54a18' : tube.activeGas === 'Cl₂' ? '#b8da48' : '#8ef7e8';
+      for (let i = 0; i < 6 && bubbleIdx < 240; i++) {
+        const u = frac(t * 0.85 + i / 6);
+        const pt = rec.curve.getPointAt(u);
+        this.dummy.position.copy(pt);
+        this.dummy.scale.setScalar(0.0021);
+        this.dummy.updateMatrix();
+        this.bubbles.setMatrixAt(bubbleIdx, this.dummy.matrix);
+        this.bubbles.setColorAt(bubbleIdx, this.tmpColor.set(col));
+        bubbleIdx++;
       }
     }
 
@@ -897,7 +1057,7 @@ export class SandboxWorld {
       }
     }
 
-    // Electronic Balance
+    // Electronic Balance (shows gross OR tared net mass!)
     const bal = this.auxModels.balance;
     if (bal) {
       const v = b.getVessel(b.sensors.balanceId);
@@ -906,11 +1066,53 @@ export class SandboxWorld {
         bal.position.set(v.x, 0, v.z);
         this.balLcd.position.set(v.x - 0.012, 0.0305, v.z + 0.055);
         this.balLcd.rotation.x = -Math.PI / 2;
-        this.balLcd.print(`${fmt(v.totalMassG, 1)} g`, '#95f3d8');
+        const dispG = b.balanceDisplayMassG ?? v.totalMassG;
+        const tareSuffix = (b.sensors.balanceTareG || 0) > 0.01 ? ' T' : '';
+        this.balLcd.print(`${fmt(dispG, 1)} g${tareSuffix}`, tareSuffix ? '#ffd43b' : '#95f3d8');
       }
     }
 
-    // Galvanic / Electrolysis Rig
+    // 3D Litmus Paper Dip-Strip & 3D Glowing/Burning Splint Props on actively tested vessel
+    const litV = b.vessels.find(x => x.litmusResult);
+    const litN = litV && this.vesselNodes.get(litV.id);
+    this.litmusStrip.visible = Boolean(litN);
+    if (litN) {
+      this.litmusStrip.position.copy(litN.model.position).add(vec(0.006, litN.mouth.y - 0.014, 0.004));
+      this.litmusStrip.rotation.set(0, 0, -0.14);
+      this.litmusStrip.userData.tipMat.color.set(litV.litmusResult.colorHex);
+    }
+
+    const splV = b.vessels.find(x => x.splintResult);
+    const splN = splV && this.vesselNodes.get(splV.id);
+    this.splintStick.visible = Boolean(splN);
+    if (splN) {
+      const res = splV.splintResult;
+      this.splintStick.position.copy(splN.model.position).add(vec(0, splN.mouth.y + 0.008, 0));
+      this.splintStick.rotation.set(0, 0, -0.22);
+      const {emberMat, splFlame, splFlameMat} = this.splintStick.userData;
+      const flick = 1 + 0.16 * Math.sin(b.time * 28);
+      if (res.outcome === 'reignite' || res.outcome === 'burn') {
+        emberMat.color.set('#fff3bf');
+        splFlame.visible = true;
+        splFlameMat.color.set(res.outcome === 'reignite' ? '#ffe066' : '#ff922b');
+        splFlame.scale.set(1.3, 1.5 * flick, 1.3);
+      } else if (res.outcome === 'pop') {
+        emberMat.color.set('#74c0fc');
+        splFlame.visible = true;
+        splFlameMat.color.set('#4dabf7');
+        splFlame.scale.set(1.6 * flick, 1.3 * flick, 1.6 * flick);
+      } else if (res.outcome === 'extinguish') {
+        emberMat.color.set('#495057');
+        splFlame.visible = false;
+      } else {
+        emberMat.color.set('#ff6d00');
+        splFlame.visible = true;
+        splFlameMat.color.set('#ffa94d');
+        splFlame.scale.set(0.6, 0.65 * flick, 0.6);
+      }
+    }
+
+    // Galvanic / Electrolysis Rig (dynamically adapts span to selected left & right vessels!)
     const dan = this.auxModels.daniell;
     if (dan) {
       const lv = b.getVessel(b.electro.leftId);
@@ -921,11 +1123,13 @@ export class SandboxWorld {
         const cx = lv && rv ? (lv.x + rv.x) * 0.5 : (lv || rv).x;
         const cz = lv && rv ? (lv.z + rv.z) * 0.5 : (lv || rv).z;
         dan.position.set(cx, 0, cz);
+        const spanScale = lv && rv ? clamp(Math.abs(rv.x - lv.x) / 0.152, 0.72, 1.55) : 1;
         const bridge = dan.getObjectByName('SaltBridge');
         const plate = dan.getObjectByName('PlateZn');
         const lead = dan.getObjectByName('LeadZn');
         if (bridge) {
           bridge.visible = b.electro.mode === 'galvanic';
+          bridge.scale.x = spanScale;
           bridge.position.y = b.electro.bridge ? 0 : 0.056;
         }
         if (plate) plate.position.y = b.electro.electrodes ? 0.059 : 0.116;

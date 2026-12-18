@@ -1241,5 +1241,99 @@
    "Borosilicate",
    "VolumeProxy"
   ]
+ },
+ {
+  "id": "cylinder-100",
+  "name_vi": "Ống đong chia vạch 100 mL",
+  "capacity_ml": 100,
+  "inner_profile": [
+   [
+    0.0055,
+    0.012723008
+   ],
+   [
+    0.0065,
+    0.013716993
+   ],
+   [
+    0.0085,
+    0.01391579
+   ],
+   [
+    0.166,
+    0.01391579
+   ],
+   [
+    0.17,
+    0.01391579
+   ]
+  ],
+  "graduations": [
+   {
+    "ml": 10,
+    "y_m": 0.02206296
+   },
+   {
+    "ml": 20,
+    "y_m": 0.03850041
+   },
+   {
+    "ml": 30,
+    "y_m": 0.05493786
+   },
+   {
+    "ml": 40,
+    "y_m": 0.07137531
+   },
+   {
+    "ml": 50,
+    "y_m": 0.08781276
+   },
+   {
+    "ml": 60,
+    "y_m": 0.1042502
+   },
+   {
+    "ml": 70,
+    "y_m": 0.12068765
+   },
+   {
+    "ml": 80,
+    "y_m": 0.1371251
+   },
+   {
+    "ml": 90,
+    "y_m": 0.15356255
+   },
+   {
+    "ml": 100,
+    "y_m": 0.17
+   }
+  ],
+  "thickness_m": 0.0016,
+  "mouth_m": 0.17,
+  "file": "cylinder-100.glb",
+  "triangles": 1860,
+  "bytes": 51140,
+  "materials": [
+   "Borosilicate",
+   "FiredEnamel",
+   "VolumeProxy"
+  ]
+ },
+ {
+  "id": "funnel-75",
+  "name_vi": "Phễu lọc & Giấy lọc 75 mm",
+  "capacity_ml": null,
+  "inner_profile": [],
+  "graduations": [],
+  "thickness_m": 0.0016,
+  "file": "funnel-75.glb",
+  "triangles": 1328,
+  "bytes": 32156,
+  "materials": [
+   "Ceramic",
+   "Borosilicate"
+  ]
  }
 ]

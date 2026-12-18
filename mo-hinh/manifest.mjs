@@ -3,15 +3,15 @@ export const models = [
     "id": "SIM-CHEM-001",
     "title": "Phòng Hóa học 3D Tự Do",
     "subject": "Hóa học",
-    "topic": "Bàn thí nghiệm Sandbox 3D tự do với 121 hóa chất, 198 phản ứng, 18 dụng cụ Blender và chế độ Vi mô đồng bộ.",
+    "topic": "Bàn thí nghiệm Sandbox 3D tự do với 210 hóa chất thực (100% kho 2D), 198 phản ứng, 20 dụng cụ Blender có chức năng thật và chế độ Vi mô đồng bộ.",
     "method": "Khám phá tự do, thay đổi điều kiện, so sánh A/B và đối chiếu vĩ mô – vi mô – đồ thị",
     "kind": "standalone",
     "page": "lab3d/index.html",
     "source": "Mô hình TSA tự dựng bằng Blender 5.3 và Three.js. Kho 198 phản ứng và cân bằng điện tích/nguyên tố kiểm chứng bằng SymPy; tham chiếu OpenStax Chemistry 2e và Chemistry LibreTexts.",
     "status": "verified",
     "added": "2026-12-18",
-    "focus": "Sandbox tự do nhiều bình, 121 hóa chất, 198 phản ứng, chuẩn độ, kết tủa Ksp, nhiệt phân, dẫn khí, thử màu ngọn lửa, pin Nernst, điện phân DC, chế độ vi mô đồng bộ và 36 bài mẫu tùy chọn.",
-    "guide": "Chọn hóa chất, thêm dụng cụ 3D, kéo bình để di chuyển hoặc rót, khuấy, bật đèn cồn, nối ống dẫn khí, chuyển sang Vi mô để xem ion & tinh thể, hoặc mở 36 bài mẫu tùy chọn.",
+    "focus": "Sandbox tự do nhiều bình, 210 hóa chất (9 nhóm + 3 pha), 198 phản ứng, lọc kết tủa, pipet, bình định mức, cô cạn kết tinh, thử khí/quỳ tím, pin Nernst, điện phân DC, chế độ vi mô đồng bộ và 36 bài mẫu tùy chọn.",
+    "guide": "Chọn hóa chất, thêm dụng cụ 3D, kéo di chuyển hoặc xoay 45°, kéo rót qua phễu lọc hoặc bình khác, khuấy, bật đèn cồn cô cạn, nối ống dẫn khí, thử quỳ/que đóm, chuyển sang Vi mô để xem ion & phân tử, hoặc mở 36 bài mẫu tùy chọn.",
     "limits": "Tính theo mô hình tỉ lượng & cân bằng lý tưởng có ghi rõ trạng thái kiểm chứng (SymPy / minh họa) và giới hạn. Tổ hợp ngoài kho 198 phản ứng chỉ trộn vật lý, không tự bịa hiện tượng. Cần WebGL 2, giữ nguyên phòng 2D dự phòng.",
     "parameters": [
       {

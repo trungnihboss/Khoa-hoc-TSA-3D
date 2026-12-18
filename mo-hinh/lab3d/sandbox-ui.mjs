@@ -1,4 +1,5 @@
-// Sandbox UI helpers: 121-chemical Reagent Shelf, 18-apparatus Builder, 198-reaction Encyclopedia,
+// Sandbox UI helpers: 210-chemical Reagent Shelf (100% valid 2D chemicals across 9 classes + 3 phases),
+// 20-GLB Apparatus & Analytical Tools Builder, 198-reaction Encyclopedia,
 // 28 Classic Templates + 8 TSA Labs Chooser, Save/Load Bench Layouts, A/B Factor Comparison Graph & Table.
 import {SPECIES, REACTIONS, TEMPLATES, VESSEL_SPECS, computeOptics, computePH} from '../chem/sandbox.mjs';
 import {activities, fmt} from './protocols.mjs';
@@ -7,16 +8,23 @@ import {icon} from './graphics.mjs';
 const STORAGE_KEY = 'tsa_lab3d_saved_benches_v1';
 
 const GROUP_LABELS = {
-  all: 'Tất cả (121)',
-  acid: 'Axit',
-  base: 'Bazơ',
-  salt: 'Muối & DD',
+  all: 'Tất cả (210)',
   metal: 'Kim loại',
-  solid: 'Rắn vô cơ',
-  gas: 'Khí',
+  nonmetal: 'Phi kim',
+  acid: 'Axit',
+  base: 'Bazơ & Hiđroxit',
+  salt: 'Muối & Phức',
+  oxide: 'Oxit',
   organic: 'Hữu cơ',
   indicator: 'Chỉ thị pH',
   solvent: 'Dung môi',
+};
+
+const STATE_LABELS = {
+  all: 'Mọi pha',
+  s: 'Chất rắn',
+  laq: 'Lỏng & DD',
+  g: 'Chất khí',
 };
 
 const RXN_CAT_LABELS = {
@@ -43,24 +51,29 @@ const TPL_CAT_LABELS = {
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-// 1. Searchable 121-Chemical Reagent Shelf Dialog (with custom mL / g and Molarity M!)
+// 1. Searchable 210-Chemical Reagent Shelf Dialog (100% valid 2D chemicals: 9 classes + physical states + custom mL/M/g!)
 export function openChemicalModal(dialog, bench, onAdded) {
-  const selectable = Object.values(SPECIES).filter(s => s.sel);
+  // Sort core 121 shelf reagents first, then the 89 extended 2D chemicals alphabetically
+  const selectable = Object.values(SPECIES)
+    .filter(s => s.sel)
+    .sort((a, b) => Number(b.core) - Number(a.core));
   const vSel = bench.selected;
   const vesselOptions = bench.vessels.map(v => `<option value="${v.id}" ${v.id === vSel?.id ? 'selected' : ''}>${esc(v.name)} (${fmt(v.ml, 0)}/${v.capacityMl} mL)</option>`).join('');
 
-  dialog('Kho 121 hóa chất', `
+  dialog(`Kho ${selectable.length} hóa chất (100% hóa chất thực từ phòng 2D)`, `
     <div class="sb-modal">
       <div class="sb-toolbar">
-        <input id="chem-search" type="search" placeholder="Tìm tên hoặc công thức (VD: HCl, CuSO4, Glucozơ, BTB...)" autocomplete="off">
+        <input id="chem-search" type="search" placeholder="Tìm tên hoặc công thức (VD: HCl, CuSO4, KNO3, NO2, C, Glucozơ, BTB...)" autocomplete="off">
         <select id="chem-target" aria-label="Bình nhận">${vesselOptions || '<option value="">Tạo cốc mới</option>'}</select>
       </div>
       <div class="sb-chips" id="chem-groups">${Object.entries(GROUP_LABELS).map(([k, l]) => `<button type="button" data-g="${k}" ${k === 'all' ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
+      <div class="sb-chips" id="chem-states" style="margin-top:4px">${Object.entries(STATE_LABELS).map(([k, l]) => `<button type="button" data-st="${k}" ${k === 'all' ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
       <div class="sb-dose-bar">
         <label>Thể tích (mL)<input id="dose-ml" type="number" min="1" max="200" step="5" value="40"></label>
         <label>Nồng độ (M)<input id="dose-m" type="number" min="0.001" max="12" step="0.1" value="0.5"></label>
         <label>Khối lượng rắn (g)<input id="dose-g" type="number" min="0.1" max="50" step="0.5" value="2"></label>
       </div>
+      <div id="chem-count" class="muted" style="margin:4px 0 6px;font-size:12.5px"></div>
       <div class="sb-grid" id="chem-list"></div>
     </div>
   `);
@@ -68,21 +81,29 @@ export function openChemicalModal(dialog, bench, onAdded) {
   const listEl = document.getElementById('chem-list');
   const searchEl = document.getElementById('chem-search');
   const groupsEl = document.getElementById('chem-groups');
+  const statesEl = document.getElementById('chem-states');
+  const countEl = document.getElementById('chem-count');
   let activeGroup = 'all';
+  let activeState = 'all';
 
   const renderList = () => {
     const q = searchEl.value.trim().toLowerCase();
     const filtered = selectable.filter(sp => {
-      if (activeGroup !== 'all' && sp.group !== activeGroup) return false;
+      if (activeGroup !== 'all' && !(sp.tags ? sp.tags.includes(activeGroup) : sp.group === activeGroup)) return false;
+      if (activeState === 's' && sp.state !== 's') return false;
+      if (activeState === 'g' && sp.state !== 'g') return false;
+      if (activeState === 'laq' && sp.state !== 'l' && sp.state !== 'aq') return false;
       if (!q) return true;
       return sp.id.toLowerCase().includes(q) || sp.formula.toLowerCase().includes(q) || sp.vi.toLowerCase().includes(q) || sp.en.toLowerCase().includes(q);
     });
+    countEl.textContent = `Hiển thị ${filtered.length} / ${selectable.length} hóa chất`;
     listEl.innerHTML = filtered.map(sp => {
       const col = `rgb(${sp.color[0]},${sp.color[1]},${sp.color[2]})`;
       const stateTag = sp.ind ? 'Chỉ thị' : sp.state === 's' ? 'Rắn' : sp.state === 'g' ? 'Khí' : sp.state === 'l' ? 'Lỏng' : 'Dung dịch';
+      const mmTxt = sp.mm ? ` · ${fmt(sp.mm, 1)} g/mol` : '';
       return `<div class="chem-card" data-cid="${esc(sp.id)}">
         <div class="chem-head"><i style="background:${col}"></i><strong>${esc(sp.formula)}</strong><span class="badge">${stateTag}</span></div>
-        <div class="chem-name">${esc(sp.vi)}</div>
+        <div class="chem-name">${esc(sp.vi)}<small class="muted">${mmTxt}</small></div>
         <div class="chem-actions">
           <button type="button" class="mini-act" data-act="add">+ Thêm vào bình</button>
           <button type="button" class="mini-line" data-act="bottle" title="Đặt chai thuốc thử riêng lên bàn">Đặt chai</button>
@@ -96,6 +117,13 @@ export function openChemicalModal(dialog, bench, onAdded) {
     if (!btn) return;
     activeGroup = btn.dataset.g;
     for (const b of groupsEl.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === btn));
+    renderList();
+  };
+  statesEl.onclick = e => {
+    const btn = e.target.closest('button[data-st]');
+    if (!btn) return;
+    activeState = btn.dataset.st;
+    for (const b of statesEl.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === btn));
     renderList();
   };
   searchEl.oninput = renderList;
@@ -128,22 +156,38 @@ export function openChemicalModal(dialog, bench, onAdded) {
   searchEl.focus();
 }
 
-// 2. Apparatus Builder Modal (Add any of the 10 vessel types or laboratory instruments to bench)
+// 2. Apparatus Builder Modal (Add any of the 11 3D vessels, filtration funnel, instruments & analytical test tools!)
+const VESSEL_ROLES = {
+  'beaker-250': 'Pha trộn, rót mỏ, đun nóng',
+  'erlenmeyer-250': 'Chuẩn độ, lọc, lắc trộn',
+  'tube-20': 'Thử vi lượng, tráng bạc',
+  'flask-100': 'Nhiệt phân, điều chế khí',
+  'burette-50': 'Khóa xoay, nhỏ 0,05 mL',
+  'pipette-10': 'Hút & nhả thẳng đứng chính xác',
+  'volumetric-100': 'Định mức chuẩn 100,0 mL',
+  'cylinder-100': 'Đo thể tích chia vạch 10–100 mL',
+  'gasjar-250': 'Hứng khí, thử que đóm / quỳ',
+  'bottle-100': 'Chai thuốc thử cầm rót',
+  'dish-50': 'Cô cạn bay hơi & kết tinh rắn',
+};
 export function openApparatusModal(dialog, bench, onAdded) {
   const vessels = Object.entries(VESSEL_SPECS);
-  dialog('Thêm dụng cụ lên bàn 3D', `
+  dialog('Thêm dụng cụ 3D (20 mô hình Blender · Đủ chức năng thật)', `
     <div class="sb-modal">
-      <h3>Dụng cụ chứa chất (Blender 3D)</h3>
+      <h3>Dụng cụ thủy tinh &amp; chứa chất (11 loại)</h3>
       <div class="sb-grid compact" id="app-vessels">
-        ${vessels.map(([id, spec]) => `<button type="button" class="app-btn" data-kind="${id}"><strong>${esc(spec.label)}</strong><span>${spec.capacityMl} mL</span></button>`).join('')}
+        ${vessels.map(([id, spec]) => `<button type="button" class="app-btn" data-kind="${id}"><strong>${esc(spec.label)}</strong><span>${spec.capacityMl} mL · ${esc(VESSEL_ROLES[id] || '')}</span></button>`).join('')}
       </div>
-      <h3 style="margin-top:16px">Thiết bị đo, gia nhiệt & điện hóa</h3>
+      <h3 style="margin-top:16px">Lọc, gia nhiệt, cảm biến &amp; thử định tính</h3>
       <div class="sb-grid compact" id="app-equip">
-        <button type="button" class="app-btn" data-eq="lamp"><strong>Đèn cồn 3D</strong><span>Đun nóng & thử màu lửa</span></button>
+        <button type="button" class="app-btn" data-eq="funnel"><strong>Phễu lọc + Giấy lọc 3D</strong><span>Gắn lên bình chọn để lọc tách kết tủa</span></button>
+        <button type="button" class="app-btn" data-eq="lamp"><strong>Đèn cồn 3D</strong><span>Đun nóng, cô cạn &amp; thử màu lửa</span></button>
         <button type="button" class="app-btn" data-eq="thermometer"><strong>Nhiệt kế 3D</strong><span>Nhúng vào bình đang chọn</span></button>
         <button type="button" class="app-btn" data-eq="ph-meter"><strong>Bút đo pH 3D</strong><span>Đọc pH trực tiếp trên màn LCD</span></button>
-        <button type="button" class="app-btn" data-eq="balance"><strong>Cân điện tử 3D</strong><span>Đặt bình chọn lên đĩa cân (g)</span></button>
-        <button type="button" class="app-btn" data-eq="galvanic"><strong>Pin điện hóa + Cầu muối</strong><span>Đo suất ĐĐ 8 cặp kim loại</span></button>
+        <button type="button" class="app-btn" data-eq="balance"><strong>Cân điện tử 3D (có Trừ bì)</strong><span>Đặt bình chọn lên đĩa cân (g)</span></button>
+        <button type="button" class="app-btn" data-eq="litmus"><strong>Giấy quỳ tím 3D</strong><span>Nhúng dung dịch hoặc thử khí ẩm</span></button>
+        <button type="button" class="app-btn" data-eq="splint"><strong>Que đóm thử khí 3D</strong><span>Nhận biết O₂, H₂, CO₂, khí cháy</span></button>
+        <button type="button" class="app-btn" data-eq="galvanic"><strong>Pin điện hóa + Cầu muối</strong><span>Đo suất ĐĐ 8 cặp kim loại (Nernst)</span></button>
         <button type="button" class="app-btn" data-eq="electrolysis"><strong>Nguồn Điện phân DC</strong><span>Điện phân dung dịch muối/axit</span></button>
       </div>
     </div>
@@ -165,7 +209,9 @@ export function openApparatusModal(dialog, bench, onAdded) {
     if (!btn) return;
     const eq = btn.dataset.eq;
     const v = bench.selected || bench.vessels[0];
-    if (eq === 'lamp') {
+    if (eq === 'funnel' && v) {
+      bench.toggleFunnel(v.id);
+    } else if (eq === 'lamp') {
       bench.addLamp({x: v ? v.x : 0, z: v ? v.z : 0, lit: true});
       bench.log('Đã đặt và châm lửa Đèn cồn 3D.');
     } else if (eq === 'thermometer' && v) {
@@ -174,6 +220,11 @@ export function openApparatusModal(dialog, bench, onAdded) {
       bench.sensors.phMeterId = bench.sensors.phMeterId === v.id ? null : v.id;
     } else if (eq === 'balance' && v) {
       bench.sensors.balanceId = bench.sensors.balanceId === v.id ? null : v.id;
+      bench.sensors.balanceTareG = 0;
+    } else if (eq === 'litmus' && v) {
+      bench.testWithLitmusPaper(v.id);
+    } else if (eq === 'splint' && v) {
+      bench.testGasWithSplint(v.id);
     } else if (eq === 'galvanic' || eq === 'electrolysis') {
       bench.electro.enabled = true;
       bench.electro.mode = eq;
@@ -269,7 +320,7 @@ export function openPresetsModal(dialog, currentMode, currentTsaId, currentTplId
       <div class="sb-chips" id="tpl-cats">${Object.entries(TPL_CAT_LABELS).map(([k, l]) => `<button type="button" data-tc="${k}" ${k === 'all' ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
       <div class="tpl-grid" id="tpl-list"></div>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
-        <button type="button" id="gallery" class="line-btn">${icon('cube')} Xem 18 dụng cụ 3D</button>
+        <button type="button" id="gallery" class="line-btn">${icon('cube')} Xem 20 dụng cụ 3D</button>
         <a class="line-btn" href="../../phong-thi-nghiem-hoa-hoc-ao.html">Mở phòng Hóa 2D cũ ↗</a>
       </div>
     </div>

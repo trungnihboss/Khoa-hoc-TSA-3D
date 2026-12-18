@@ -15,11 +15,12 @@ export const VESSEL_SPECS = Object.freeze({
   'tube-20':        {capacityMl: 20,  tareG: 18,  label: 'Ống nghiệm 20 mL', pourable: true},
   'flask-100':      {capacityMl: 100, tareG: 68,  label: 'Bình cầu 100 mL', pourable: true},
   'burette-50':     {capacityMl: 50,  tareG: 42,  label: 'Buret 50 mL', pourable: false, isBurette: true},
-  'pipette-10':     {capacityMl: 10,  tareG: 16,  label: 'Pipet 10 mL', pourable: true},
-  'volumetric-100': {capacityMl: 100, tareG: 72,  label: 'Bình định mức 100 mL', pourable: true},
+  'pipette-10':     {capacityMl: 10,  tareG: 16,  label: 'Pipet bầu 10 mL', pourable: false, isPipette: true},
+  'volumetric-100': {capacityMl: 100, tareG: 72,  label: 'Bình định mức 100 mL', pourable: true, isVolumetric: true},
+  'cylinder-100':   {capacityMl: 100, tareG: 64,  label: 'Ống đong chia vạch 100 mL', pourable: true, isCylinder: true},
   'gasjar-250':     {capacityMl: 250, tareG: 185, label: 'Bình thu khí 250 mL', pourable: true, isGasJar: true},
   'bottle-100':     {capacityMl: 100, tareG: 94,  label: 'Chai hóa chất 100 mL', pourable: true, isBottle: true},
-  'dish-50':        {capacityMl: 50,  tareG: 54,  label: 'Chén sứ / Đĩa 50 mL', pourable: true},
+  'dish-50':        {capacityMl: 50,  tareG: 54,  label: 'Chén sứ cô cạn 50 mL', pourable: true, isEvapDish: true},
 });
 
 const SORTED_REACTIONS = [...REACTIONS].sort((a, b) => b.prio - a.prio);
@@ -261,6 +262,34 @@ export function computeOptics(vessel) {
   }
   const settledRatio = clamp(totalSolidMol * 28, 0, 1);
 
+  // 4. Visible headspace/collected gas tint (e.g. reddish-brown NO2, yellow-green Cl2 inside gas jar!)
+  let gasColor = null, gasOpacity = 0, totalGasMol = 0;
+  for (const [id, n] of Object.entries(vessel.gas)) {
+    if (!(n > EPS)) continue;
+    totalGasMol += n;
+    const sp = SPECIES[id];
+    if (sp) {
+      const [gr, gg, gb, ga] = sp.color;
+      const sat = Math.max(gr, gg, gb) - Math.min(gr, gg, gb);
+      if (sat > 35 || ga >= 0.45) {
+        gasColor = rgbToHex(gr, gg, gb);
+        gasOpacity = clamp(0.18 + n * 18, 0.18, 0.68);
+      } else if (!gasColor) {
+        gasColor = '#d4eeff';
+        gasOpacity = clamp(0.06 + n * 3, 0.06, 0.16);
+      }
+    }
+  }
+
+  // 5. Filter paper residue summary when funnel is attached
+  let residueMol = 0, residueColor = '#f1f5f9';
+  for (const [id, s] of Object.entries(vessel.filterResidue || {})) {
+    if (s.moles > EPS) {
+      if (s.moles > residueMol) residueColor = s.color || '#f1f5f9';
+      residueMol += s.moles;
+    }
+  }
+
   return {
     color: rgbToHex(...baseRgb),
     density,
@@ -272,6 +301,11 @@ export function computeOptics(vessel) {
     dominantSolid: domSolid,
     cloud: clamp(vessel.cloud, 0, 1),
     silverMirror: clamp(vessel.silverMirror, 0, 1),
+    gasColor,
+    gasOpacity,
+    totalGasMol,
+    residueMol,
+    residueColor,
   };
 }
 
@@ -305,15 +339,15 @@ export function getMicroSnapshot(vessel) {
       const pK = sp.ab?.pKa?.[0] ?? sp.ab?.pKb?.[0] ?? 4.75;
       const alpha = clamp(Math.sqrt(10 ** (-pK) / Math.max(1e-6, c)), 0.04, 0.65);
       for (const [sym, cnt] of sp.ions) addIon(sym, moles * cnt * alpha);
-      molecules[id] = {id, formula: sp.formula, moles: moles * (1 - alpha), color: rgbToHex(sp.color[0], sp.color[1], sp.color[2]), phase: 'aq'};
+      molecules[id] = {id, formula: sp.formula, moles: moles * (1 - alpha), color: rgbToHex(sp.color[0], sp.color[1], sp.color[2]), phase: 'aq', shape: sp.ms || 'mol'};
     } else {
-      molecules[id] = {id, formula: sp.formula, moles, color: rgbToHex(sp.color[0], sp.color[1], sp.color[2]), phase: 'aq'};
+      molecules[id] = {id, formula: sp.formula, moles, color: rgbToHex(sp.color[0], sp.color[1], sp.color[2]), phase: 'aq', shape: sp.ms || 'mol'};
     }
   }
   for (const [id, moles] of Object.entries(vessel.liquid)) {
     if (!(moles > EPS)) continue;
     const sp = SPECIES[id];
-    molecules[id] = {id, formula: sp?.formula || id, moles, color: sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#d0e4f5', phase: 'liquid'};
+    molecules[id] = {id, formula: sp?.formula || id, moles, color: sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#d0e4f5', phase: 'liquid', shape: sp?.ms || 'mol'};
   }
   // Ensure H+ / OH- equilibrium ions reflect pH even when weak acid/base dominates
   if (vessel.ml > 0 && ph !== null) {
@@ -329,18 +363,19 @@ export function getMicroSnapshot(vessel) {
     const col = entry.ox && entry.oxProgress > 0
       ? rgbToHex(...lerpRgb(hexToRgb(entry.color), hexToRgb(entry.ox.color), entry.oxProgress))
       : entry.color || '#eef2f6';
-    solids[id] = {id, formula: entry.formula || sp?.formula || id, moles: entry.moles, color: col, phase: 'solid', settled: entry.settled ?? 0.8};
+    solids[id] = {id, formula: entry.formula || sp?.formula || id, moles: entry.moles, color: col, phase: 'solid', settled: entry.settled ?? 0.8, shape: sp?.ms || 'crystal'};
   }
   for (const [id, moles] of Object.entries(vessel.gas)) {
     if (!(moles > EPS)) continue;
     const sp = SPECIES[id];
-    gases[id] = {id, formula: sp?.formula || id, moles, color: sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#dff2ff', phase: 'gas'};
+    gases[id] = {id, formula: sp?.formula || id, moles, color: sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#dff2ff', phase: 'gas', shape: sp?.ms || 'diatomic'};
   }
   // Also include active evolving gas bubbles so gas evolution is visible live in Micro Mode!
   if (vessel.gasBurst && vessel.gasBurst.rate > 1e-7) {
     const gid = vessel.gasBurst.id || vessel.gasBurst.formula;
+    const spG = SPECIES[gid];
     if (!gases[gid]) {
-      gases[gid] = {id: gid, formula: vessel.gasBurst.formula, moles: Math.max(0.005, vessel.gasBurst.rate * 5), color: '#e6f6ff', phase: 'gas', evolving: true};
+      gases[gid] = {id: gid, formula: vessel.gasBurst.formula, moles: Math.max(0.005, vessel.gasBurst.rate * 5), color: spG ? rgbToHex(spG.color[0], spG.color[1], spG.color[2]) : '#e6f6ff', phase: 'gas', shape: spG?.ms || 'diatomic', evolving: true};
     } else {
       gases[gid].evolving = true;
     }
@@ -375,6 +410,7 @@ export class Vessel {
     this.x = opts.x ?? 0;
     this.z = opts.z ?? 0;
     this.y = opts.y ?? 0;
+    this.yaw = opts.yaw ?? 0;
     this.ml = 0;
     this.aq = {};
     this.solid = {};
@@ -390,11 +426,15 @@ export class Vessel {
     this.wave = 0;
     this.cloud = 0;
     this.stopper = Boolean(opts.stopper);
+    this.funnel = Boolean(opts.funnel);
+    this.filterResidue = {}; // solids retained on filter paper when funnel is mounted
     this.silverMirror = 0;
     this.solutionTint = null;
     this.gasBurst = null;
     this.fume = null;
     this.flame = null;
+    this.litmusResult = null;
+    this.splintResult = null;
     this.valve = 0;
     this.pouredOut = 0;
     this.pouredIn = 0;
@@ -413,12 +453,18 @@ export class Vessel {
     return this.ml >= this.capacityMl - 1e-6;
   }
 
+  get buretteReadingMl() {
+    return this.spec.isBurette ? clamp(this.capacityMl - this.ml, 0, this.capacityMl) : null;
+  }
+
   get totalMassG() {
-    // Glass tare + water (~1 g/mL) + dissolved solutes + solids + pure liquids
+    // Glass tare + water (~1 g/mL) + dissolved solutes + solids + pure liquids + trapped gases + filter residue
     let mass = this.tareG + this.ml;
     for (const [id, n] of Object.entries(this.aq)) mass += n * (SPECIES[id]?.mm || 50);
     for (const [id, s] of Object.entries(this.solid)) mass += s.moles * (SPECIES[id]?.mm || 50);
     for (const [id, n] of Object.entries(this.liquid)) mass += n * (SPECIES[id]?.mm || 50);
+    for (const [id, n] of Object.entries(this.gas)) mass += n * (SPECIES[id]?.mm || 30);
+    for (const [id, s] of Object.entries(this.filterResidue)) mass += s.moles * (SPECIES[id]?.mm || 50);
     return mass;
   }
 
@@ -458,12 +504,24 @@ export class Vessel {
     }
   }
 
+  addFilterResidue(id, moles, meta = {}) {
+    if (!(moles > EPS)) return;
+    const sp = SPECIES[id];
+    const col = meta.color || (sp ? rgbToHex(sp.color[0], sp.color[1], sp.color[2]) : '#eef2f6');
+    if (this.filterResidue[id]) {
+      this.filterResidue[id].moles += moles;
+    } else {
+      this.filterResidue[id] = {moles, formula: meta.formula || sp?.formula || id, color: col};
+    }
+  }
+
   clear() {
     this.ml = 0;
     this.aq = {};
     this.solid = {};
     this.gas = {};
     this.liquid = {};
+    this.filterResidue = {};
     this.indicators.clear();
     this.temp = 25.0;
     this.manualTemp = null;
@@ -476,6 +534,8 @@ export class Vessel {
     this.gasBurst = null;
     this.fume = null;
     this.flame = null;
+    this.litmusResult = null;
+    this.splintResult = null;
     this.pouredOut = 0;
     this.pouredIn = 0;
     this.totalGasEvolved = 0;
@@ -604,13 +664,21 @@ export function pourBetween(src, dst, requestedMl) {
       dst.liquid[id] = (dst.liquid[id] || 0) + d;
       if (frac >= 1 - 1e-12) delete src.liquid[id]; else src.liquid[id] = n - d;
     }
-    // Carry suspended solids if agitated or pouring nearly empty
-    let movedSolid = 0;
-    const carryFrac = frac * (0.25 + 0.75 * Math.max(src.stir, src.cloud, frac > 0.85 ? 1 : 0));
+    // Carry suspended solids if agitated, pouring through a filter funnel, or pouring nearly empty
+    let movedSolid = 0, filteredSolid = 0;
+    const carryFrac = dst.funnel
+      ? Math.min(1, frac * 1.15)
+      : frac * (0.25 + 0.75 * Math.max(src.stir, src.cloud, frac > 0.85 ? 1 : 0));
     for (const [id, entry] of Object.entries(src.solid)) {
       const d = entry.moles * carryFrac;
       if (d > EPS) {
-        dst.addSolidMoles(id, d, entry);
+        if (dst.funnel) {
+          // Real filtration: filter paper retains solid precipitate while clear filtrate enters dst!
+          dst.addFilterResidue(id, d, entry);
+          filteredSolid += d;
+        } else {
+          dst.addSolidMoles(id, d, entry);
+        }
         entry.moles -= d;
         movedSolid += d;
         if (entry.moles <= EPS) delete src.solid[id];
@@ -629,27 +697,32 @@ export function pourBetween(src, dst, requestedMl) {
     dst.unmixed = Math.min(1, dst.unmixed + 2.2 * movedMl / Math.max(10, prevDstMl + movedMl));
     dst.wave = Math.min(0.95, dst.wave + movedMl * 0.08);
     if (src.ml <= 1e-7) { src.ml = 0; src.solutionTint = null; }
-    return {movedMl, movedSolid, movedGas: 0};
+    return {movedMl, movedSolid, filteredSolid, movedGas: 0};
   }
 
   // Case 2: Pouring dry solid from a reagent bottle / beaker / dish into dst!
   const solidKeys = Object.keys(src.solid);
   if (solidKeys.length > 0) {
     const frac = clamp(req / 40, 0.05, 1);
-    let movedSolid = 0;
+    let movedSolid = 0, filteredSolid = 0;
     for (const id of solidKeys) {
       const entry = src.solid[id];
       const d = Math.min(entry.moles, Math.max(entry.moles * frac, Math.min(entry.moles, 0.015)));
       if (d > EPS) {
-        dst.addSolidMoles(id, d, entry);
+        if (dst.funnel) {
+          dst.addFilterResidue(id, d, entry);
+          filteredSolid += d;
+        } else {
+          dst.addSolidMoles(id, d, entry);
+        }
         entry.moles -= d;
         movedSolid += d;
         if (entry.moles <= EPS) delete src.solid[id];
       }
     }
     dst.wave = Math.min(0.9, dst.wave + 0.35);
-    dissolveSolids(dst, 0.5);
-    return {movedMl: 0, movedSolid, movedGas: 0};
+    if (!dst.funnel) dissolveSolids(dst, 0.5);
+    return {movedMl: 0, movedSolid, filteredSolid, movedGas: 0};
   }
 
   // Case 3: Bubbling / pouring gas from a gas bottle or gas jar into dst!
@@ -702,6 +775,55 @@ export function dissolveSolids(vessel, dt) {
     }
   }
   return totalDissolved;
+}
+
+// Evaporate water when boiling in an open vessel (fastest in wide shallow Evaporating Dish)
+// and dynamically crystallize dissolved salts once they exceed real saturation solubility!
+export function evaporateAndCrystallize(vessel, dt) {
+  if (vessel.stopper || !(vessel.ml > 1e-6) || vessel.temp < 95 || !(dt > 0)) return {evapMl: 0, crystallized: 0};
+  const rateScale = vessel.spec.isEvapDish ? 3.4 : 1.05;
+  const evapMl = Math.min(vessel.ml, rateScale * Math.max(0.25, (vessel.temp - 94) / 6) * dt);
+  vessel.ml = Math.max(0, vessel.ml - evapMl);
+  if (evapMl > 1e-5) {
+    vessel.fume = {formula: 'H₂O(g)', color: 'rgba(235,245,255,0.68)', intensity: clamp(0.45 + evapMl * 0.4, 0.45, 0.95)};
+  }
+  let crystallized = 0;
+  const dry = vessel.ml <= 0.05;
+  if (dry) vessel.ml = 0;
+  for (const [id, moles] of Object.entries(vessel.aq)) {
+    if (!(moles > EPS)) continue;
+    const sp = SPECIES[id];
+    if (!sp || sp.ind || sp.state === 'g') {
+      if (dry) delete vessel.aq[id];
+      continue;
+    }
+    // Volatile aqueous acids/ammonia evaporate with steam when boiled to dryness
+    if (dry && (id === 'HCl' || id === 'NH3' || id === 'HBr' || id === 'CH3COOH' || id === 'HCOOH')) {
+      delete vessel.aq[id];
+      continue;
+    }
+    const solG = typeof sp.sol === 'number' && sp.sol > 0 ? sp.sol * 1.45 : 40.0; // hotter water holds ~1.45x salt before crystallization
+    const maxMol = dry ? 0 : (solG * (vessel.ml / 100)) / (sp.mm || 58.44);
+    if (moles > maxMol + EPS) {
+      const excess = moles - maxMol;
+      vessel.aq[id] = maxMol;
+      if (vessel.aq[id] <= EPS) delete vessel.aq[id];
+      vessel.addSolidMoles(id, excess);
+      crystallized += excess;
+    }
+  }
+  if (crystallized > EPS) {
+    vessel.lastStatus = {
+      kind: 'occurred',
+      message: dry
+        ? 'Đã cô cạn dung môi H₂O — thu được tinh thể chất rắn kết tinh ở đáy dụng cụ.'
+        : 'Dung dịch sôi bay hơi đạt quá bão hòa — tinh thể chất tan bắt đầu kết tinh.',
+      reactions: [],
+      missing: [],
+      preserveUntil: Infinity,
+    };
+  }
+  return {evapMl, crystallized};
 }
 
 // Build combined accessible reactant stock (respecting phase aliases)
@@ -869,6 +991,12 @@ export function evaluateReactions(vessel, dt, context = {}) {
         }
       }
 
+      // Guard: CaCO3 + CO2 + H2O -> Ca(HCO3)2 cannot occur in acidic solution (HCO3- decomposes immediately to CO2!)
+      if (rxn.id === 'r31') {
+        const curPh = computePH(vessel);
+        if (curPh !== null && curPh < 5.5) continue;
+      }
+
       // Two-stage carbonate reaction: Na2CO3 + HCl -> NaHCO3 + NaCl first if HCl < 2 * Na2CO3
       let rMap = rxn.r;
       let pMap = rxn.p;
@@ -1009,7 +1137,7 @@ export function evaluateReactions(vessel, dt, context = {}) {
       message: missingConditions[0].reason,
       missing: missingConditions,
     };
-  } else {
+  } else if (!(vessel.litmusResult || vessel.splintResult || (vessel.lastStatus?.preserveUntil && time < vessel.lastStatus.preserveUntil))) {
     // Check explicit NO_REACTION_RULES or out-of-scope combination
     const nonWater = getReactiveSpeciesIds(vessel);
     if (nonWater.length >= 2) {
@@ -1123,7 +1251,9 @@ export class SandboxBench {
       thermometerId: null,  // vesselId with dipped 3D thermometer
       phMeterId: null,      // vesselId with dipped 3D pH meter
       balanceId: null,      // vesselId sitting on 3D electronic balance
+      balanceTareG: 0,      // electronic balance tare offset (g)
     };
+    this.pipetteAnim = null; // { pipetteId, targetId, action: 'aspirate'|'dispense', color, timer }
     this.electro = {
       enabled: false,
       mode: 'galvanic',     // 'galvanic' | 'electrolysis'
@@ -1162,8 +1292,22 @@ export class SandboxBench {
   addVessel(kind = 'beaker-250', opts = {}) {
     const id = opts.id || `v${this.nextNum++}`;
     const idx = this.vessels.length;
-    const defaultX = opts.x ?? (idx === 0 ? -0.075 : idx === 1 ? 0.075 : clamp((idx - 1) * 0.085 - 0.12, -0.22, 0.22));
-    const defaultZ = opts.z ?? (idx >= 3 ? -0.045 : 0);
+    let defaultX = opts.x, defaultZ = opts.z;
+    if (defaultX === undefined || defaultZ === undefined) {
+      const slots = [
+        [-0.078, 0.005], [0.078, 0.005], [-0.175, -0.018],
+        [0.175, -0.018], [0.0, -0.068], [-0.115, -0.068], [0.115, -0.068],
+      ];
+      let best = slots[idx % slots.length], bestDist = -1;
+      for (const s of slots) {
+        const minD = this.vessels.length
+          ? Math.min(...this.vessels.map(u => Math.hypot(u.x - s[0], u.z - s[1])))
+          : (s === slots[0] ? 1 : 0);
+        if (minD > bestDist) { bestDist = minD; best = s; }
+      }
+      if (defaultX === undefined) defaultX = best[0];
+      if (defaultZ === undefined) defaultZ = best[1];
+    }
     const v = new Vessel(id, kind, {...opts, x: defaultX, z: defaultZ});
     this.vessels.push(v);
     if (!this.selectedId) this.selectedId = v.id;
@@ -1176,11 +1320,258 @@ export class SandboxBench {
     this.tubes = this.tubes.filter(t => t.fromId !== id && t.toId !== id);
     if (this.sensors.thermometerId === id) this.sensors.thermometerId = null;
     if (this.sensors.phMeterId === id) this.sensors.phMeterId = null;
-    if (this.sensors.balanceId === id) this.sensors.balanceId = null;
+    if (this.sensors.balanceId === id) { this.sensors.balanceId = null; this.sensors.balanceTareG = 0; }
     if (this.electro.leftId === id) this.electro.leftId = null;
     if (this.electro.rightId === id) this.electro.rightId = null;
     if (this.pourSourceId === id || this.pourTargetId === id) this.stopPour();
     if (this.selectedId === id) this.selectedId = this.vessels[0]?.id || null;
+  }
+
+  get balanceDisplayMassG() {
+    const v = this.getVessel(this.sensors.balanceId);
+    if (!v) return null;
+    return v.totalMassG - (this.sensors.balanceTareG || 0);
+  }
+
+  tareBalance() {
+    const v = this.getVessel(this.sensors.balanceId);
+    if (!v) return 0;
+    if (Math.abs((this.sensors.balanceTareG || 0) - v.totalMassG) < 0.05) {
+      this.sensors.balanceTareG = 0;
+      this.log('Đã hủy trừ bì cân điện tử (hiển thị khối lượng tổng).');
+    } else {
+      this.sensors.balanceTareG = v.totalMassG;
+      this.log(`Đã trừ bì cân điện tử về 0,0 g (bì = ${v.totalMassG.toFixed(1)} g).`);
+    }
+    return this.sensors.balanceTareG;
+  }
+
+  rotateVessel(vesselId, deltaDeg = 45) {
+    const v = this.getVessel(vesselId);
+    if (!v) return 0;
+    v.yaw = (v.yaw + (deltaDeg * Math.PI / 180)) % (Math.PI * 2);
+    return v.yaw;
+  }
+
+  toggleStopper(vesselId) {
+    const v = this.getVessel(vesselId);
+    if (!v) return false;
+    if (!v.stopper && v.funnel) {
+      v.funnel = false; // remove funnel before stoppering
+    }
+    v.stopper = !v.stopper;
+    if (!v.stopper && Object.keys(v.gas).length > 0) {
+      // Unstopping releases trapped non-condensed gas into room air -> balance mass visibly drops!
+      let released = [];
+      for (const [gid, n] of Object.entries(v.gas)) {
+        if (n > EPS) released.push(SPECIES[gid]?.formula || gid);
+      }
+      v.gas = {};
+      v.fume = {formula: released[0] || 'Khí', color: 'rgba(220,242,255,0.7)', intensity: 0.75};
+      this.recordHistory(v, true);
+      this.log(`Mở nút ${v.name}: khí nén (${released.join(', ')}) thoát ra ngoài.`);
+    }
+    return v.stopper;
+  }
+
+  toggleFunnel(vesselId) {
+    const v = this.getVessel(vesselId);
+    if (!v || v.spec.isBurette || v.spec.isPipette) return false;
+    if (!v.funnel && v.stopper) v.stopper = false;
+    v.funnel = !v.funnel;
+    this.log(v.funnel ? `Đã đặt Phễu lọc + Giấy lọc lên miệng ${v.name}. Rót hỗn hợp có kết tủa vào để tách dịch lọc và bã rắn.` : `Đã tháo Phễu lọc khỏi ${v.name}.`);
+    return v.funnel;
+  }
+
+  washFilterResidue(vesselId) {
+    const v = this.getVessel(vesselId);
+    if (!v || !v.funnel || !Object.keys(v.filterResidue).length) return 0;
+    const addMl = Math.min(Math.max(0, v.capacityMl - v.ml), 10);
+    if (addMl > 0) v.ml += addMl;
+    let dissolved = 0;
+    for (const [id, entry] of Object.entries(v.filterResidue)) {
+      const sp = SPECIES[id];
+      if (sp && sp.sol !== 0 && addMl > 0) {
+        const key = sp.aqId || id;
+        v.aq[key] = (v.aq[key] || 0) + entry.moles;
+        dissolved += entry.moles;
+        delete v.filterResidue[id];
+      }
+    }
+    this.recordHistory(v, true);
+    this.log(`Rửa bã lọc trên ${v.name} bằng ${addMl.toFixed(0)} mL H₂O cất${dissolved > 0 ? ' (muối tan đã theo dịch lọc xuống bình).' : ' (kết tủa không tan giữ nguyên trên giấy lọc).'}`);
+    return dissolved;
+  }
+
+  recoverFilterResidue(vesselId, targetId = null) {
+    const v = this.getVessel(vesselId);
+    if (!v || !Object.keys(v.filterResidue).length) return 0;
+    const dst = targetId ? this.getVessel(targetId) : null;
+    let moved = 0;
+    const names = [];
+    for (const [id, entry] of Object.entries(v.filterResidue)) {
+      if (entry.moles > EPS) {
+        if (dst) dst.addSolidMoles(id, entry.moles, entry);
+        moved += entry.moles;
+        names.push(entry.formula || id);
+      }
+    }
+    v.filterResidue = {};
+    if (dst) {
+      dissolveSolids(dst, 0.35);
+      evaluateReactions(dst, 0.2, {time: this.time, onGasEvolved: (s, gid, n, g) => this.routeGas(s, gid, n, g)});
+      this.recordHistory(dst, true);
+      this.log(`Đã chuyển bã lọc (${names.join(', ')}) từ giấy lọc sang ${dst.name}.`);
+    } else {
+      this.log(`Đã dọn giấy lọc (${names.join(', ')}) trên ${v.name}.`);
+    }
+    this.recordHistory(v, true);
+    return moved;
+  }
+
+  // Real Pipette function: draw exact liquid volume from source vessel into pipette
+  aspiratePipette(pipetteId, sourceId, requestedMl = 5) {
+    const pip = this.getVessel(pipetteId);
+    const src = this.getVessel(sourceId);
+    if (!pip || !src || pip === src || !pip.spec.isPipette || !(src.ml > 1e-6)) return {movedMl: 0};
+    const room = Math.max(0, pip.capacityMl - pip.ml);
+    const movedMl = Math.min(src.ml, room, validNonNeg(requestedMl));
+    if (!(movedMl > 1e-6)) return {movedMl: 0};
+    const frac = movedMl / src.ml;
+    const opt = computeOptics(src);
+    for (const [id, n] of Object.entries(src.aq)) {
+      const d = n * frac;
+      pip.aq[id] = (pip.aq[id] || 0) + d;
+      if (frac >= 1 - 1e-12) delete src.aq[id]; else src.aq[id] = n - d;
+    }
+    for (const [id, n] of Object.entries(src.liquid)) {
+      const d = n * frac;
+      pip.liquid[id] = (pip.liquid[id] || 0) + d;
+      if (frac >= 1 - 1e-12) delete src.liquid[id]; else src.liquid[id] = n - d;
+    }
+    for (const ind of src.indicators) pip.indicators.add(ind);
+    const prevMl = pip.ml;
+    pip.temp = (prevMl * pip.temp + movedMl * src.temp) / (prevMl + movedMl);
+    src.ml = Math.max(0, src.ml - movedMl);
+    pip.ml += movedMl;
+    pip.wave = 0.5;
+    src.wave = 0.35;
+    this.pipetteAnim = {pipetteId: pip.id, targetId: src.id, action: 'aspirate', color: opt.color, timer: 1.1};
+    this.recordHistory(pip, true);
+    this.recordHistory(src, true);
+    this.log(`Pipet hút ${movedMl.toFixed(1)} mL từ ${src.name} (trong pipet: ${pip.ml.toFixed(1)}/${pip.capacityMl} mL).`);
+    return {movedMl};
+  }
+
+  // Real Pipette function: vertically dispense exact volume from pipette into target vessel
+  dispensePipette(pipetteId, targetId, requestedMl = 1) {
+    const pip = this.getVessel(pipetteId);
+    const dst = this.getVessel(targetId);
+    if (!pip || !dst || pip === dst || !pip.spec.isPipette || !(pip.ml > 1e-6) || dst.full) return {movedMl: 0};
+    const opt = computeOptics(pip);
+    const moved = pourBetween(pip, dst, requestedMl);
+    if (moved.movedMl > 0) {
+      evaluateReactions(dst, 0.2, {time: this.time, onGasEvolved: (s, gid, n, g) => this.routeGas(s, gid, n, g)});
+      this.pipetteAnim = {pipetteId: pip.id, targetId: dst.id, action: 'dispense', color: opt.color, timer: 1.0};
+      this.recordHistory(pip, true);
+      this.recordHistory(dst, true);
+      this.log(`Pipet nhả ${moved.movedMl.toFixed(2)} mL vào ${dst.name}.`);
+    }
+    return moved;
+  }
+
+  // Real Volumetric Flask function: top up with distilled H2O to exact 100.0 mL calibration mark!
+  topUpVolumetric(vesselId) {
+    const v = this.getVessel(vesselId);
+    if (!v || !v.spec.isVolumetric) return {addedMl: 0};
+    const need = Math.max(0, v.capacityMl - v.ml);
+    if (need > 1e-4) {
+      addChemical(v, 'H2O', {ml: need});
+    }
+    // Thoroughly swirl & dissolve soluble solids to saturation for calibrated standard solution
+    v.stir = 1.0;
+    dissolveSolids(v, 60.0);
+    evaluateReactions(v, 0.2, {time: this.time, onGasEvolved: (s, gid, n, g) => this.routeGas(s, gid, n, g)});
+    const V = v.ml / 1000;
+    const summary = Object.entries(v.aq)
+      .filter(([, n]) => n > EPS)
+      .map(([id, n]) => `${SPECIES[id]?.formula || id} = ${(n / V).toFixed(3)} M`);
+    v.lastStatus = {
+      kind: 'occurred',
+      message: `Đã định mức H₂O tới đúng vạch ${v.capacityMl} mL${summary.length ? ': ' + summary.join(', ') : ' (nước cất nguyên chất)'}.`,
+      reactions: [],
+      missing: [],
+      preserveUntil: this.time + 8,
+    };
+    this.recordHistory(v, true);
+    this.log(`Định mức ${v.name} tới vạch ${v.capacityMl} mL (+${need.toFixed(1)} mL H₂O).`);
+    return {addedMl: need, summary};
+  }
+
+  // Real Litmus Paper Dip Test (works on aqueous solutions AND moist-litmus gas testing!)
+  testWithLitmusPaper(vesselId) {
+    const v = this.getVessel(vesselId);
+    if (!v) return null;
+    if (v.ml > 1e-6) {
+      const ph = computePH(v);
+      let colorHex = '#9b6bc7', label = 'Tím (trung tính)';
+      if (ph !== null && ph < 4.5) { colorHex = '#e63946'; label = 'Đỏ (môi trường axit)'; }
+      else if (ph !== null && ph < 6.5) { colorHex = '#d45d79'; label = 'Hồng đỏ (axit yếu)'; }
+      else if (ph !== null && ph > 8.3) { colorHex = '#2574f4'; label = 'Xanh lam (môi trường kiềm)'; }
+      else if (ph !== null && ph > 7.5) { colorHex = '#5c7ce8'; label = 'Xanh tím nhạt (kiềm yếu)'; }
+      v.litmusResult = {colorHex, label, ph, gas: null, timer: 6.0};
+      v.lastStatus = {kind: 'occurred', message: `Giấy quỳ tím nhúng dung dịch: chuyển màu ${label} (pH = ${ph === null ? '—' : ph.toFixed(2)}).`, reactions: [], missing: []};
+      this.log(`Thử giấy quỳ ${v.name}: ${label} (pH ${ph === null ? '—' : ph.toFixed(2)}).`);
+      return v.litmusResult;
+    }
+    // Check gases inside gas jar or active gas evolution (moist litmus paper!)
+    const gases = new Set(Object.keys(v.gas).filter(k => v.gas[k] > EPS));
+    if (v.gasBurst?.id) gases.add(v.gasBurst.id);
+    if (gases.has('NH3_g') || gases.has('NH3')) {
+      v.litmusResult = {colorHex: '#2574f4', label: 'Xanh lam (khí NH₃ có tính bazơ)', ph: 11.2, gas: 'NH₃', timer: 6.0};
+    } else if (gases.has('Cl2')) {
+      v.litmusResult = {colorHex: '#eef2f6', label: 'Đỏ rồi mất màu trắng (Cl₂ + H₂O → HCl + HClO tẩy màu)', ph: 2.5, gas: 'Cl₂', timer: 6.0};
+    } else if (gases.has('HBr') || gases.has('SO2') || gases.has('NO2') || gases.has('H2S') || gases.has('CO2')) {
+      const g = ['HBr', 'NO2', 'SO2', 'H2S', 'CO2'].find(x => gases.has(x));
+      v.litmusResult = {colorHex: '#e63946', label: `Đỏ (khí axit ${SPECIES[g]?.formula || g} gặp giấy quỳ ẩm)`, ph: 3.5, gas: g, timer: 6.0};
+    } else if (gases.size > 0) {
+      const g = [...gases][0];
+      v.litmusResult = {colorHex: '#9b6bc7', label: `Không đổi màu (khí trung tính ${SPECIES[g]?.formula || g})`, ph: 7.0, gas: g, timer: 6.0};
+    } else {
+      v.litmusResult = {colorHex: '#9b6bc7', label: 'Không đổi màu (bình không có dung dịch/khí)', ph: null, gas: null, timer: 4.0};
+    }
+    v.lastStatus = {kind: 'occurred', message: `Giấy quỳ ẩm tại ${v.name}: ${v.litmusResult.label}.`, reactions: [], missing: []};
+    this.log(`Thử giấy quỳ ẩm ${v.name}: ${v.litmusResult.label}.`);
+    return v.litmusResult;
+  }
+
+  // Real Glowing / Burning Splint Test for Gas Jars & Gas-Evolving Vessels!
+  testGasWithSplint(vesselId) {
+    const v = this.getVessel(vesselId);
+    if (!v) return null;
+    const gases = new Set(Object.keys(v.gas).filter(k => v.gas[k] > EPS));
+    if (v.gasBurst?.id) gases.add(v.gasBurst.id);
+    let res;
+    if (gases.has('O2')) {
+      res = {outcome: 'reignite', gas: 'O₂', message: 'Que đóm còn tàn đỏ bùng cháy sáng rực! (Xác nhận có khí O₂ duy trì sự cháy.)', timer: 5.0};
+    } else if (gases.has('H2')) {
+      res = {outcome: 'pop', gas: 'H₂', message: 'Cháy với ngọn lửa xanh nhạt kèm tiếng nổ lách tách nhẹ! (Nhận biết khí H₂: 2H₂ + O₂ → 2H₂O.)', timer: 5.0};
+    } else if (gases.has('CH4') || gases.has('C2H4') || gases.has('C2H2')) {
+      const g = ['C2H2', 'C2H4', 'CH4'].find(x => gases.has(x));
+      res = {outcome: 'burn', gas: SPECIES[g]?.formula || g, message: `Khí ${SPECIES[g]?.formula || g} bắt lửa cháy sáng tỏa nhiệt mạnh!`, timer: 5.0};
+    } else if (gases.has('CO2') || gases.has('SO2')) {
+      const g = gases.has('CO2') ? 'CO₂' : 'SO₂';
+      res = {outcome: 'extinguish', gas: g, message: `Que đóm đang cháy tắt ngay lập tức! (Khí ${g} không duy trì sự cháy.)`, timer: 5.0};
+    } else if (gases.has('Cl2') || gases.has('NO2') || gases.has('H2S')) {
+      const g = ['Cl2', 'NO2', 'H2S'].find(x => gases.has(x));
+      res = {outcome: 'extinguish', gas: SPECIES[g]?.formula || g, message: `Cảnh báo khí độc ${SPECIES[g]?.formula || g}: không thử cháy hở trong phòng thí nghiệm.`, timer: 5.0};
+    } else {
+      res = {outcome: 'none', gas: null, message: 'Không phát hiện hiện tượng đặc trưng với que đóm (chưa có khí O₂, H₂, CO₂ hay hiđrocacbon trong bình).', timer: 4.0};
+    }
+    v.splintResult = res;
+    v.lastStatus = {kind: res.outcome === 'none' ? 'no_reaction' : 'occurred', message: `Thử que đóm: ${res.message}`, reactions: [], missing: []};
+    this.log(`Thử que đóm tại ${v.name}: ${res.message}`);
+    return res;
   }
 
   addLamp(opts = {}) {
@@ -1492,8 +1883,9 @@ export class SandboxBench {
         v.temp = Math.max(25.0, v.temp - 1.6 * sDt);
       }
 
-      // Dissolution & continuous reactions
+      // Dissolution, boiling evaporation/crystallization & continuous reactions
       dissolveSolids(v, sDt);
+      evaporateAndCrystallize(v, sDt);
       evaluateReactions(v, sDt, {time: this.time, onGasEvolved: (s, g, n, m) => this.routeGas(s, g, n, m)});
 
       // Decay dynamic visual scalars cleanly
@@ -1521,9 +1913,21 @@ export class SandboxBench {
         v.flame.timer -= sDt;
         if (v.flame.timer <= 0) v.flame = null;
       }
+      if (v.litmusResult) {
+        v.litmusResult.timer -= sDt;
+        if (v.litmusResult.timer <= 0) v.litmusResult = null;
+      }
+      if (v.splintResult) {
+        v.splintResult.timer -= sDt;
+        if (v.splintResult.timer <= 0) v.splintResult = null;
+      }
       if (v.id === this.selectedId && (v.gasBurst || underLamp || v.stir > 0.05 || this.pourFlow > 0)) {
         this.recordHistory(v, false);
       }
+    }
+    if (this.pipetteAnim) {
+      this.pipetteAnim.timer -= sDt;
+      if (this.pipetteAnim.timer <= 0) this.pipetteAnim = null;
     }
   }
 
@@ -1538,7 +1942,7 @@ export class SandboxBench {
     this.sensors.phMeterId = v2.id;
     this.recordHistory(v1, true);
     this.recordHistory(v2, true);
-    this.log('Sẵn sàng ở chế độ Sandbox Tự do — tự do chọn 121 hóa chất, 18 dụng cụ và pha trộn.');
+    this.log('Sẵn sàng ở chế độ Sandbox Tự do — tự do chọn 210 hóa chất, 20 dụng cụ 3D và pha trộn.');
   }
 
   clearAll() {
@@ -1547,7 +1951,8 @@ export class SandboxBench {
     this.vessels = [];
     this.lamps = [];
     this.tubes = [];
-    this.sensors = {thermometerId: null, phMeterId: null, balanceId: null};
+    this.sensors = {thermometerId: null, phMeterId: null, balanceId: null, balanceTareG: 0};
+    this.pipetteAnim = null;
     this.electro = {enabled: false, mode: 'galvanic', leftId: null, rightId: null, bridge: true, electrodes: true, emf: null, rxn: null, reason: ''};
     this.selectedId = null;
     this.stopPour();
@@ -1636,13 +2041,14 @@ export class SandboxBench {
 
   serialize() {
     return JSON.stringify({
-      version: 5,
+      version: 6,
       savedAt: new Date().toISOString(),
       vessels: this.vessels.map(v => ({
-        id: v.id, kind: v.kind, name: v.name, x: v.x, z: v.z,
+        id: v.id, kind: v.kind, name: v.name, x: v.x, z: v.z, yaw: v.yaw,
         ml: v.ml, aq: v.aq, solid: v.solid, gas: v.gas, liquid: v.liquid,
         indicators: [...v.indicators], temp: v.temp, manualTemp: v.manualTemp,
-        stopper: v.stopper, silverMirror: v.silverMirror, labelChem: v.labelChem,
+        stopper: v.stopper, funnel: v.funnel, filterResidue: v.filterResidue,
+        silverMirror: v.silverMirror, labelChem: v.labelChem,
       })),
       lamps: this.lamps.map(l => ({id: l.id, x: l.x, z: l.z, lit: l.lit, heatLevel: l.heatLevel})),
       tubes: this.tubes.map(t => ({fromId: t.fromId, toId: t.toId})),
@@ -1664,12 +2070,16 @@ export class SandboxBench {
     for (const item of data.vessels) {
       const m = /^v(\d+)$/.exec(item.id || '');
       if (m) maxN = Math.max(maxN, Number(m[1]));
-      const v = this.addVessel(item.kind || 'beaker-250', {id: item.id, name: item.name, x: item.x, z: item.z, stopper: item.stopper, chemId: item.labelChem});
+      const v = this.addVessel(item.kind || 'beaker-250', {
+        id: item.id, name: item.name, x: item.x, z: item.z, yaw: item.yaw || 0,
+        stopper: item.stopper, funnel: item.funnel, chemId: item.labelChem,
+      });
       v.ml = clamp(Number(item.ml) || 0, 0, v.capacityMl);
       v.aq = {...(item.aq || {})};
       v.solid = {...(item.solid || {})};
       v.gas = {...(item.gas || {})};
       v.liquid = {...(item.liquid || {})};
+      v.filterResidue = {...(item.filterResidue || {})};
       v.indicators = new Set(item.indicators || []);
       v.temp = Number.isFinite(item.temp) ? item.temp : 25;
       v.manualTemp = item.manualTemp ?? null;

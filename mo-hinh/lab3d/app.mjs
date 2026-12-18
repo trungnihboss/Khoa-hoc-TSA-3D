@@ -261,9 +261,9 @@ $('choose').onclick = () => {
 
 $('help').onclick = () => dialog('Cách sử dụng Phòng Hóa học 3D Tự Do', `
   <h3>1. Khám phá tự do (Chế độ chính)</h3>
-  <p>Bấm <strong>Hóa chất (121)</strong> để thêm dung dịch, chất rắn, khí hoặc chỉ thị pH với thể tích, khối lượng và nồng độ M tùy ý. Bấm <strong>Dụng cụ</strong> để thêm nhiều cốc, bình tam giác, ống nghiệm, buret, bình cầu, đèn cồn, nhiệt kế, bút pH, cân hoặc bộ điện hóa.</p>
+  <p>Bấm <strong>Hóa chất (210)</strong> để thêm toàn bộ hóa chất thực của phòng 2D (kim loại, phi kim, axit, bazơ, muối, oxit, hữu cơ, chỉ thị, dung môi; rắn/lỏng/khí) với thể tích, khối lượng và nồng độ M tùy ý. Bấm <strong>Dụng cụ (20)</strong> để thêm cốc, bình tam giác, ống nghiệm, ống đong, buret, pipet, bình định mức, bình thu khí, chén cô cạn, phễu lọc, đèn cồn, cảm biến và bộ điện hóa.</p>
   <h3>2. Thao tác trực tiếp trên bàn 3D</h3>
-  <p><strong>Kéo dụng cụ</strong> để di chuyển vị trí. <strong>Kéo bình A sát miệng bình B</strong> để nghiêng rót tự động (hoặc dùng nút Rót sang). <strong>Chạm Đèn cồn</strong> để bật/tắt lửa. <strong>Kéo vùng nền</strong> để xoay góc nhìn 3D, cuộn chuột để phóng to/thu nhỏ.</p>
+  <p><strong>Kéo dụng cụ</strong> để di chuyển (kể cả buret). <strong>Shift+Kéo</strong> hoặc nút <strong>Xoay 45° (phím Q / E)</strong> để xoay dụng cụ. <strong>Kéo bình A sát bình B</strong> để rót tự động (nếu bình B có <strong>Phễu lọc</strong> sẽ tách riêng dịch lọc và bã rắn). <strong>Chạm Đèn cồn</strong> để bật/tắt lửa. <strong>Kéo vùng nền</strong> để xoay góc nhìn 3D, cuộn chuột để phóng to/thu nhỏ.</p>
   <h3>3. Chế độ Vi mô &amp; So sánh yếu tố</h3>
   <p>Bấm <strong>Vi mô</strong> để quan sát ion, phân tử, sự điện ly, mạng tinh thể kết tủa và tốc độ chuyển động nhiệt đồng bộ trực tiếp từ bình đang chọn. Bấm <strong>So sánh</strong> để ghim đường cong Lượt A và so sánh khi bạn đổi nhiệt độ, nồng độ hay khuấy trộn.</p>
   <p><a href="../../phong-thi-nghiem-hoa-hoc-ao.html">Mở phòng Hóa học 2D cũ →</a></p>
@@ -278,7 +278,7 @@ async function enterSandbox(resetBench = false) {
   sbWorld.setVisible(true);
   if (resetBench || bench.vessels.length === 0) bench.resetDefaultSandbox();
   text('title', bench.activeTemplate ? bench.activeTemplate.vi : 'Bàn thí nghiệm Hóa học 3D Tự Do');
-  text('family', 'Sandbox tự do · 121 hóa chất · 198 phản ứng');
+  text('family', 'Sandbox tự do · 210 hóa chất · 198 phản ứng');
   document.title = 'Phòng Hóa học 3D Tự Do · TSA Interactive Lab';
   $('tpl-banner').hidden = !bench.activeTemplate;
   if (bench.activeTemplate) {
@@ -315,7 +315,8 @@ $('sb-pour').onclick = () => {
   if (bench.pourMode !== 'rest') {
     bench.stopPour();
   } else if (dstId && dstId !== src.id) {
-    bench.startPour(src.id, dstId, src.spec.isBurette ? 'valve' : 'pour', src.spec.isBurette ? 70 : 96);
+    if (src.spec.isPipette) bench.dispensePipette(src.id, dstId, src.ml);
+    else bench.startPour(src.id, dstId, src.spec.isBurette ? 'valve' : 'pour', src.spec.isBurette ? 70 : 96);
   }
   refreshSandbox(true);
   changed();
@@ -328,6 +329,77 @@ $('sb-burette-drop').onclick = () => {
 $('sb-burette-1ml').onclick = () => {
   const src = bench.selected, dstId = $('sb-pour-dst').value;
   if (src && dstId) bench.doseBurette(src.id, dstId, 1.0);
+  changed();
+};
+$('sb-pip-asp').onclick = () => {
+  const pip = bench.selected, srcId = $('sb-pour-dst').value;
+  if (pip?.spec.isPipette && srcId) {
+    bench.aspiratePipette(pip.id, srcId, 5.0);
+    refreshSandbox(true);
+    changed();
+  }
+};
+$('sb-pip-disp').onclick = () => {
+  const pip = bench.selected, dstId = $('sb-pour-dst').value;
+  if (pip?.spec.isPipette && dstId) {
+    bench.dispensePipette(pip.id, dstId, 1.0);
+    refreshSandbox(true);
+    changed();
+  }
+};
+$('sb-vol-top').onclick = () => {
+  if (bench.selected?.spec.isVolumetric) {
+    bench.topUpVolumetric(bench.selected.id);
+    refreshSandbox(true);
+    changed();
+  }
+};
+$('sb-funnel').onclick = () => {
+  if (!bench.selected) return;
+  bench.toggleFunnel(bench.selected.id);
+  refreshSandbox(true);
+  changed();
+};
+$('sb-flt-wash').onclick = () => {
+  if (!bench.selected) return;
+  bench.washFilterResidue(bench.selected.id);
+  refreshSandbox(true);
+  changed();
+};
+$('sb-flt-rec').onclick = () => {
+  if (!bench.selected) return;
+  const dstId = $('sb-pour-dst').value || null;
+  bench.recoverFilterResidue(bench.selected.id, dstId);
+  refreshSandbox(true);
+  changed();
+};
+$('sb-litmus').onclick = () => {
+  if (!bench.selected) return;
+  bench.testWithLitmusPaper(bench.selected.id);
+  refreshSandbox(true);
+  changed();
+};
+$('sb-splint').onclick = () => {
+  if (!bench.selected) return;
+  bench.testGasWithSplint(bench.selected.id);
+  refreshSandbox(true);
+  changed();
+};
+$('sb-rotate').onclick = () => {
+  if (!bench.selected) return;
+  bench.rotateVessel(bench.selected.id, 45);
+  changed();
+};
+$('sb-tare').onclick = () => {
+  bench.tareBalance();
+  refreshSandbox(true);
+  changed();
+};
+$('sb-lamp-lvl').onclick = () => {
+  const lamp = bench.lamps.find(l => l.lit) || bench.lamps[0];
+  if (!lamp) return;
+  lamp.heatLevel = lamp.heatLevel >= 3 ? 1 : lamp.heatLevel + 1;
+  refreshSandbox(true);
   changed();
 };
 $('sb-stir').onclick = () => { if (bench.selected) bench.stirVessel(bench.selected.id); changed(); };
@@ -386,7 +458,7 @@ $('sb-tube').onclick = () => {
 };
 $('sb-stopper').onclick = () => {
   if (!bench.selected) return;
-  bench.selected.stopper = !bench.selected.stopper;
+  bench.toggleStopper(bench.selected.id);
   refreshSandbox(true);
   changed();
 };
@@ -405,6 +477,7 @@ $('sb-thermo').onclick = () => {
 $('sb-balance').onclick = () => {
   if (!bench.selected) return;
   bench.sensors.balanceId = bench.sensors.balanceId === bench.selected.id ? null : bench.selected.id;
+  bench.sensors.balanceTareG = 0;
   refreshSandbox(true);
   changed();
 };
@@ -487,22 +560,34 @@ function refreshSandbox(force = false) {
 
   // Console button states
   const pouring = bench.pourMode !== 'rest';
-  text('sb-pour-txt', pouring ? 'Dừng rót' : (v?.spec.isBurette ? 'Mở khóa' : 'Rót sang'));
+  const isPip = Boolean(v?.spec.isPipette);
+  const isVol = Boolean(v?.spec.isVolumetric);
+  const hasResidue = Boolean(v && Object.keys(v.filterResidue || {}).length > 0);
+  const onBal = Boolean(v && bench.sensors.balanceId === v.id);
+  text('sb-pour-txt', pouring ? 'Dừng rót' : (v?.spec.isBurette ? 'Mở khóa' : isPip ? 'Nhả hết' : 'Rót sang'));
   $('sb-pour').disabled = bench.paused || !v || (!pouring && (v.empty || !others.length));
   $('sb-burette-drop').hidden = $('sb-burette-1ml').hidden = !(v?.spec.isBurette && others.length);
+  $('sb-pip-asp').hidden = $('sb-pip-disp').hidden = !(isPip && others.length);
+  $('sb-vol-top').hidden = !isVol;
+  $('sb-flt-wash').hidden = $('sb-flt-rec').hidden = !hasResidue;
+  $('sb-tare').hidden = !onBal;
   text('sb-speed', bench.speed === 1 ? '1×' : bench.speed === 0.5 ? '½×' : '¼×');
   setIcon('sb-pause', bench.paused ? 'play' : 'pause', bench.paused ? 'Tiếp tục' : 'Tạm dừng');
   text('status', bench.paused ? 'Tạm dừng' : 'Trực tiếp');
   $('status').classList.toggle('hold', bench.paused);
   $('paused').hidden = !bench.paused;
 
-  const lampOn = bench.lamps.some(l => l.lit);
-  pressed('sb-lamp', lampOn);
+  const activeLamp = bench.lamps.find(l => l.lit);
+  pressed('sb-lamp', Boolean(activeLamp));
+  $('sb-lamp-lvl').hidden = !activeLamp;
+  if (activeLamp) text('sb-lamp-lvl', `Lửa mức ${activeLamp.heatLevel}`);
+  pressed('sb-funnel', Boolean(v?.funnel));
   pressed('sb-tube', Boolean(v && bench.tubes.some(t => t.fromId === v.id)));
   pressed('sb-stopper', Boolean(v?.stopper));
   pressed('sb-ph', Boolean(v && bench.sensors.phMeterId === v.id));
   pressed('sb-thermo', Boolean(v && bench.sensors.thermometerId === v.id));
-  pressed('sb-balance', Boolean(v && bench.sensors.balanceId === v.id));
+  pressed('sb-balance', onBal);
+  pressed('sb-tare', onBal && (bench.sensors.balanceTareG || 0) > 0.01);
   pressed('sb-electro', bench.electro.enabled);
   pressed('sb-compare', Boolean(bench.comparison));
   $('sb-del-v').disabled = bench.vessels.length <= 1;
@@ -513,18 +598,20 @@ function refreshSandbox(force = false) {
   text('primary-label', 'pH');
   text('primary', opt.ph === null ? '—' : fmt(opt.ph, 2));
   text('unit', '');
-  text('volume-label', 'Thể tích');
-  text('volume', fmt(v.ml, 1));
+  text('volume-label', v.spec.isBurette ? 'Buret đọc' : 'Thể tích');
+  text('volume', fmt(v.spec.isBurette ? v.buretteReadingMl : v.ml, 1));
   text('volunit', 'mL');
   text('temperature', fmt(v.temp, 1));
-  text('mass-val', fmt(v.totalMassG, 1));
+  const dispMass = onBal ? (bench.balanceDisplayMassG ?? v.totalMassG) : v.totalMassG;
+  text('mass-label', onBal && (bench.sensors.balanceTareG || 0) > 0.01 ? 'Khối lượng (T)' : 'Khối lượng');
+  text('mass-val', fmt(dispMass, 1));
 
   const tVal = Math.round(v.temp);
   if (document.activeElement !== $('sb-temp')) $('sb-temp').value = String(Math.min(220, Math.max(5, tVal)));
   text('sb-temp-out', `${fmt(v.temp, 1)} °C`);
   pressed('sb-temp-auto', v.manualTemp === null);
 
-  // Electrochemistry status bar
+  // Electrochemistry status bar (with selectable half-cell vessels!)
   const er = $('electro-readout');
   er.hidden = !bench.electro.enabled;
   if (bench.electro.enabled) {
@@ -532,16 +619,27 @@ function refreshSandbox(force = false) {
     const emfTxt = bench.electro.mode === 'galvanic'
       ? (bench.electro.emf === null ? 'Mạch hở' : `E = ${fmt(bench.electro.emf, 3)} V`)
       : 'Đang điện phân';
-    er.innerHTML = `<span><strong>${modeLabel}:</strong> ${emfTxt}${bench.electro.rxn ? ' · ' + bench.electro.rxn.eq : ''}</span>
-      <button type="button" id="sb-bridge-btn" class="mini-line">${bench.electro.mode === 'galvanic' ? (bench.electro.bridge ? 'Nhấc cầu muối' : 'Nối cầu muối') : (bench.electro.electrodes ? 'Tắt điện cực' : 'Bật điện cực')}</button>`;
-    const bb = $('sb-bridge-btn');
-    if (bb) bb.onclick = () => {
-      if (bench.electro.mode === 'galvanic') bench.electro.bridge = !bench.electro.bridge;
-      else bench.electro.electrodes = !bench.electro.electrodes;
-      bench.step(0.016);
-      refreshSandbox(true);
-      changed();
-    };
+    const vOpts = curId => bench.vessels.map(x => `<option value="${x.id}" ${x.id === curId ? 'selected' : ''}>${x.name}</option>`).join('');
+    const eSig = `${bench.electro.mode}|${emfTxt}|${bench.electro.rxn?.eq || ''}|${bench.electro.bridge}|${bench.electro.electrodes}|${bench.electro.leftId}|${bench.electro.rightId}|${vSig}`;
+    if (er.dataset.sig !== eSig) {
+      er.dataset.sig = eSig;
+      const cellSel = bench.electro.mode === 'galvanic' && bench.vessels.length >= 2
+        ? `<select id="sb-el-l" class="compact-sel" aria-label="Bình trái">${vOpts(bench.electro.leftId)}</select><select id="sb-el-r" class="compact-sel" aria-label="Bình phải">${vOpts(bench.electro.rightId)}</select>`
+        : `<select id="sb-el-l" class="compact-sel" aria-label="Bình điện phân">${vOpts(bench.electro.leftId)}</select>`;
+      er.innerHTML = `<span><strong>${modeLabel}:</strong> ${emfTxt}${bench.electro.rxn ? ' · ' + bench.electro.rxn.eq : ''}</span>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">${cellSel}
+        <button type="button" id="sb-bridge-btn" class="mini-line">${bench.electro.mode === 'galvanic' ? (bench.electro.bridge ? 'Nhấc cầu muối' : 'Nối cầu muối') : (bench.electro.electrodes ? 'Tắt điện cực' : 'Bật điện cực')}</button></div>`;
+      const sl = $('sb-el-l'), sr = $('sb-el-r'), bb = $('sb-bridge-btn');
+      if (sl) sl.onchange = () => { bench.electro.leftId = sl.value; bench.step(0.016); refreshSandbox(true); changed(); };
+      if (sr) sr.onchange = () => { bench.electro.rightId = sr.value; bench.step(0.016); refreshSandbox(true); changed(); };
+      if (bb) bb.onclick = () => {
+        if (bench.electro.mode === 'galvanic') bench.electro.bridge = !bench.electro.bridge;
+        else bench.electro.electrodes = !bench.electro.electrodes;
+        bench.step(0.016);
+        refreshSandbox(true);
+        changed();
+      };
+    }
   }
 
   // Composition inventory chips
@@ -565,10 +663,15 @@ function refreshSandbox(force = false) {
     const sp = SPECIES[id];
     invItems.push(`<span class="inv-pill"><i style="background:#c5f0ff"></i><strong>${sp?.formula || id}(g)</strong><small>${fmt(n * 1000, 2)} mmol</small></span>`);
   }
+  for (const [id, s] of Object.entries(v.filterResidue || {})) {
+    const sp = SPECIES[id];
+    const g = s.moles * (sp?.mm || 100);
+    invItems.push(`<span class="inv-pill"><i style="background:${s.color}"></i><strong>Bã lọc ${s.formula}</strong><small>${fmt(g, 3)} g</small></span>`);
+  }
   for (const ind of v.indicators) {
     invItems.push(`<span class="inv-pill"><i style="background:#e863b8"></i><strong>Chỉ thị ${ind}</strong></span>`);
   }
-  const invHtml = invItems.join('') || (v.ml > 0 ? '<span class="inv-pill"><i style="background:#74c0fc"></i><strong>H₂O (Nước cất)</strong></span>' : '<span class="muted" style="font-size:12.5px">Bình rỗng — bấm "+ Hóa chất (121)" để thêm chất.</span>');
+  const invHtml = invItems.join('') || (v.ml > 0 ? '<span class="inv-pill"><i style="background:#74c0fc"></i><strong>H₂O (Nước cất)</strong></span>' : '<span class="muted" style="font-size:12.5px">Bình rỗng — bấm "+ Hóa chất (210)" để thêm chất.</span>');
   if ($('sb-inventory').innerHTML !== invHtml) $('sb-inventory').innerHTML = invHtml;
   text('sb-phase-summary', `Rắn: ${fmt(opt.totalSolidMg, 1)} mg · Khí: ${fmt(v.totalGasEvolved * 1000, 2)} mmol`);
 
@@ -599,7 +702,7 @@ function refreshSandbox(force = false) {
   } else {
     text('mechanism', st.message);
     text('amounts', `Thể tích: ${fmt(v.ml, 1)} mL · Khối lượng chứa: ${fmt(v.contentsMassG, 2)} g · Nhiệt độ: ${fmt(v.temp, 1)} °C.`);
-    text('limits', 'Kho gồm 121 hóa chất và 198 phản ứng đã kiểm chứng SymPy. Các tổ hợp ngoài phạm vi không tự bịa hiện tượng.');
+    text('limits', 'Kho gồm 210 hóa chất thực (100% kho 2D hợp lệ) và 198 phản ứng đã kiểm chứng SymPy. Các tổ hợp ngoài phạm vi không tự bịa hiện tượng.');
     $('sources').innerHTML = '';
   }
 
@@ -745,7 +848,7 @@ $('table').onclick = () => {
 const canvas = $('canvas');
 canvas.onpointerdown = e => {
   if (loading || microscopic || !e.isPrimary || e.button !== 0) return;
-  const ok = mode === 'sandbox' ? sbWorld.pick(e.clientX, e.clientY) : world.pick(e.clientX, e.clientY);
+  const ok = mode === 'sandbox' ? sbWorld.pick(e.clientX, e.clientY, e.shiftKey) : world.pick(e.clientX, e.clientY);
   if (ok) { canvas.setPointerCapture(e.pointerId); changed(); }
 };
 canvas.onpointermove = e => {
@@ -766,9 +869,14 @@ canvas.addEventListener('wheel', e => {
   }
 }, {passive: false});
 canvas.onkeydown = e => {
-  if (!loading && (e.code === 'Space' || e.key === 'Enter')) {
+  if (loading) return;
+  if (e.code === 'Space' || e.key === 'Enter') {
     e.preventDefault();
     (mode === 'sandbox' ? $('sb-pour') : $('pour')).click();
+  } else if (mode === 'sandbox' && bench.selected && (e.key === 'q' || e.key === 'Q' || e.key === 'e' || e.key === 'E')) {
+    e.preventDefault();
+    bench.rotateVessel(bench.selected.id, (e.key === 'q' || e.key === 'Q') ? -45 : 45);
+    changed();
   }
 };
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); loading = true; fail(Error('WebGL context lost')); });

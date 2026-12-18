@@ -87,18 +87,20 @@ export class MicroSimulator {
         radius: 15,
         moles: mol.moles,
         phase: mol.phase || 'aq',
+        shape: mol.shape || 'mol',
         concM: snap.ml > 0 ? (mol.moles * 1000 / snap.ml) : null,
       });
     }
     for (const sol of snap.solids || []) {
       allGroups.push({
         key: 'sol:' + sol.id,
-        label: sol.formula + '↓',
+        label: sol.formula + (sol.shape === 'metal' ? '' : '↓'),
         charge: 0,
         color: sol.color || '#e9ecef',
-        radius: 11.5,
+        radius: 11.8,
         moles: sol.moles,
         phase: 'solid',
+        shape: sol.shape || 'crystal',
         settled: sol.settled ?? 0.85,
         concM: null,
       });
@@ -109,9 +111,10 @@ export class MicroSimulator {
         label: gas.formula + '↑',
         charge: 0,
         color: gas.color || '#d8f3ff',
-        radius: 12,
+        radius: 12.2,
         moles: gas.moles,
         phase: 'gas',
+        shape: gas.shape || 'diatomic',
         concM: null,
       });
     }
@@ -146,6 +149,7 @@ export class MicroSimulator {
         p.moles = q.group.moles;
         p.concM = q.group.concM;
         p.settled = q.group.settled ?? 0;
+        p.shape = q.group.shape || p.shape || 'mol';
         list.push(p);
         byKey.set(p.key, list);
         kept.push(p);
@@ -175,6 +179,7 @@ export class MicroSimulator {
           color: group.color,
           radius: group.radius,
           phase: group.phase,
+          shape: group.shape || 'mol',
           moles: group.moles,
           concM: group.concM,
           settled: group.settled ?? 0.85,
@@ -182,6 +187,8 @@ export class MicroSimulator {
           y: spawnY,
           vx: Math.cos(angle) * spd,
           vy: isGas ? -Math.abs(spd) : Math.sin(angle) * spd,
+          ang: Math.random() * TAU,
+          vang: (Math.random() - 0.5) * 1.8,
           latSlot: latticeIdx++,
           pulse: 1.0,
         });
@@ -261,6 +268,7 @@ export class MicroSimulator {
       const p = this.particles[i];
       if (dt > 0) {
         p.pulse = Math.max(0, p.pulse - dt * 1.6);
+        p.ang = (p.ang || 0) + (p.vang || 0.7) * thermalScale * dt;
         if (p.phase === 'solid') {
           // Ordered crystal lattice at bottom when settled; dislodged & agitated during stirring/dissolution!
           const sIdx = solidParticles.indexOf(p);
@@ -441,17 +449,78 @@ export class MicroSimulator {
         ctx.setLineDash([]);
       }
 
-      // Main particle sphere / crystal diamond
-      if (p.phase === 'solid') {
+      // Main particle geometry reflecting real chemical class across ALL 213 species!
+      if (p.phase === 'solid' && p.shape === 'metal') {
+        // Metallic crystal atom sphere with specular metallic sheen + delocalized electron halo
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.strokeStyle = 'rgba(180,235,255,0.28)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(0, 0, r + 2.5, 0, TAU); ctx.stroke();
+        const mg = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r);
+        mg.addColorStop(0, '#ffffff');
+        mg.addColorStop(0.45, p.color);
+        mg.addColorStop(1, '#2d3748');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+        ctx.restore();
+      } else if (p.phase === 'solid') {
+        // Ordered ionic / oxide / precipitate crystal unit
         ctx.save();
         ctx.translate(px, py);
         ctx.fillStyle = p.color;
-        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.58)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
         ctx.roundRect(-r * 0.9, -r * 0.85, r * 1.8, r * 1.7, 4);
         ctx.fill();
         ctx.stroke();
+        ctx.restore();
+      } else if (p.phase !== 'ion' && (p.shape === 'diatomic' || p.shape === 'linear3' || p.shape === 'bent3' || p.shape === 'trigonal' || p.shape === 'ring')) {
+        // Multi-atom covalent molecular geometry glyph!
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(p.ang || 0);
+        const subR = r * 0.54;
+        const drawAtom = (ax, ay, ar, col) => {
+          const ag = ctx.createRadialGradient(ax - ar * 0.3, ay - ar * 0.3, ar * 0.1, ax, ay, ar);
+          ag.addColorStop(0, '#f8feff');
+          ag.addColorStop(0.45, col);
+          ag.addColorStop(1, hexAlpha(col, 0.78));
+          ctx.fillStyle = ag;
+          ctx.beginPath(); ctx.arc(ax, ay, ar, 0, TAU); ctx.fill();
+        };
+        if (p.shape === 'diatomic') {
+          drawAtom(-r * 0.44, 0, subR * 1.08, p.color);
+          drawAtom(r * 0.44, 0, subR * 1.08, p.color);
+        } else if (p.shape === 'linear3') {
+          drawAtom(-r * 0.72, 0, subR * 0.85, '#ff8787');
+          drawAtom(r * 0.72, 0, subR * 0.85, '#ff8787');
+          drawAtom(0, 0, subR * 1.05, p.color);
+        } else if (p.shape === 'bent3') {
+          drawAtom(-r * 0.56, r * 0.40, subR * 0.82, '#ffd43b');
+          drawAtom(r * 0.56, r * 0.40, subR * 0.82, '#ffd43b');
+          drawAtom(0, -r * 0.18, subR * 1.05, p.color);
+        } else if (p.shape === 'trigonal') {
+          for (let k = 0; k < 3; k++) {
+            const a = k * TAU / 3;
+            drawAtom(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, subR * 0.72, '#e3fafc');
+          }
+          drawAtom(0, 0, subR * 1.02, p.color);
+        } else if (p.shape === 'ring') {
+          ctx.fillStyle = hexAlpha(p.color, 0.82);
+          ctx.strokeStyle = '#e6f7ff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = k * TAU / 6;
+            const hx = Math.cos(a) * r, hy = Math.sin(a) * r;
+            if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
         ctx.restore();
       } else {
         const g = ctx.createRadialGradient(px - r * 0.3, py - r * 0.35, r * 0.1, px, py, r);
@@ -469,7 +538,7 @@ export class MicroSimulator {
         }
       }
 
-      // Chemical symbol label inside particle
+      // Chemical symbol label inside particle (high-contrast pill backdrop for multi-atom shapes)
       const txt = p.label.replace(/[↓↑]$/, '');
       const fontSize = clamp(r * (txt.length > 5 ? 0.44 : txt.length > 3 ? 0.56 : 0.76), 7.5, 13);
       ctx.fillStyle = '#071726';
@@ -485,7 +554,9 @@ export class MicroSimulator {
     this.hovered = bestHover;
     if (this.tooltipEl) {
       if (bestHover) {
-        const phaseVi = {ion: 'Ion tự do (điện ly)', aq: 'Phân tử hòa tan', liquid: 'Chất lỏng', solid: 'Mạng tinh thể / Kết tủa', gas: 'Phân tử khí'}[bestHover.phase] || '';
+        const phaseVi = bestHover.shape === 'metal'
+          ? 'Mạng tinh thể kim loại'
+          : ({ion: 'Ion tự do (điện ly)', aq: 'Phân tử hòa tan', liquid: 'Phân tử chất lỏng', solid: 'Mạng tinh thể / Kết tủa', gas: 'Phân tử khí'}[bestHover.phase] || '');
         const amt = bestHover.concM !== null ? `${bestHover.concM.toFixed(3).replace('.', ',')} M` : `${(bestHover.moles * 1000).toFixed(2).replace('.', ',')} mmol`;
         this.tooltipEl.textContent = `${bestHover.label} · ${phaseVi} · ${amt}`;
         this.tooltipEl.style.left = `${clamp(this.pointer.x + 12, 10, w - 210)}px`;

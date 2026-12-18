@@ -15,7 +15,7 @@
 <main class="wrap" id="lab">
  <div class="lab-heading">
   <div class="title">
-   <div class="over"><span data-icon="flask"></span> Phòng Hóa học 3D <i></i><span id="family">Sandbox tự do · 121 hóa chất · 198 phản ứng</span></div>
+   <div class="over"><span data-icon="flask"></span> Phòng Hóa học 3D <i></i><span id="family">Sandbox tự do · 210 hóa chất · 198 phản ứng</span></div>
    <h1 id="title">Bàn thí nghiệm Hóa học 3D Tự Do</h1>
   </div>
   <div class="heading-actions">
@@ -80,8 +80,8 @@
    <!-- SANDBOX CONSOLE (PRIMARY DEFAULT) -->
    <div class="console" id="sandbox-console">
     <div class="control sb-row">
-     <button class="action" id="sb-add-chem"><span data-icon="plus"></span><span>Hóa chất (121)</span></button>
-     <button class="line-btn" id="sb-add-app"><span data-icon="flask"></span><span>Dụng cụ</span></button>
+     <button class="action" id="sb-add-chem"><span data-icon="plus"></span><span>Hóa chất (210)</span></button>
+     <button class="line-btn" id="sb-add-app"><span data-icon="flask"></span><span>Dụng cụ (20)</span></button>
      <button class="line-btn" id="sb-pour"><span data-icon="pour"></span><span id="sb-pour-txt">Rót sang</span></button>
      <select id="sb-pour-dst" class="compact-sel" aria-label="Bình đích để rót"></select>
      <button class="line-btn" id="sb-stir"><span data-icon="stir"></span><span>Khuấy</span></button>
@@ -103,15 +103,26 @@
 
     <div class="sb-tools">
      <button type="button" class="chip-btn" id="sb-lamp"><span data-icon="flame"></span>Đèn cồn</button>
+     <button type="button" class="chip-btn" id="sb-lamp-lvl" hidden>Lửa mức 2</button>
      <button type="button" class="chip-btn" id="sb-flame"><span data-icon="flame"></span>Thử màu lửa</button>
+     <button type="button" class="chip-btn" id="sb-funnel">Phễu lọc</button>
+     <button type="button" class="chip-btn" id="sb-flt-wash" hidden>Rửa bã lọc</button>
+     <button type="button" class="chip-btn" id="sb-flt-rec" hidden>Thu hồi bã</button>
      <button type="button" class="chip-btn" id="sb-tube"><span data-icon="tube"></span>Ống dẫn khí</button>
      <button type="button" class="chip-btn" id="sb-stopper">Nút cao su</button>
+     <button type="button" class="chip-btn" id="sb-litmus">Giấy quỳ</button>
+     <button type="button" class="chip-btn" id="sb-splint">Que đóm</button>
+     <button type="button" class="chip-btn" id="sb-rotate" title="Xoay dụng cụ đang chọn 45° (hoặc phím Q / E, Shift+kéo)">Xoay 45°</button>
      <button type="button" class="chip-btn" id="sb-ph">Bút pH 3D</button>
      <button type="button" class="chip-btn" id="sb-thermo">Nhiệt kế 3D</button>
      <button type="button" class="chip-btn" id="sb-balance">Cân 3D</button>
+     <button type="button" class="chip-btn" id="sb-tare" hidden>Trừ bì (0 g)</button>
      <button type="button" class="chip-btn" id="sb-electro"><span data-icon="bolt"></span>Pin / Điện phân</button>
      <button type="button" class="chip-btn" id="sb-burette-drop" hidden>+ 0,05 mL</button>
      <button type="button" class="chip-btn" id="sb-burette-1ml" hidden>+ 1 mL</button>
+     <button type="button" class="chip-btn" id="sb-pip-asp" hidden>Hút 5 mL</button>
+     <button type="button" class="chip-btn" id="sb-pip-disp" hidden>Nhả 1 mL</button>
+     <button type="button" class="chip-btn" id="sb-vol-top" hidden>Định mức 100 mL</button>
      <button type="button" class="chip-btn warn-chip" id="sb-clear-v">Đổ sạch bình</button>
      <button type="button" class="chip-btn warn-chip" id="sb-del-v"><span data-icon="trash"></span>Xóa bình</button>
     </div>
@@ -210,7 +221,7 @@
  </div>
 
  <div class="footrow">
-  <span>Mô phỏng học tập TSA · 121 hóa chất &amp; 198 phản ứng kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.</span>
+  <span>Mô phỏng học tập TSA · 210 hóa chất, 20 dụng cụ 3D &amp; 198 phản ứng kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.</span>
   <span id="connection" aria-live="polite"></span>
   <button id="help"><span data-icon="help"></span>Cách sử dụng</button>
  </div>
