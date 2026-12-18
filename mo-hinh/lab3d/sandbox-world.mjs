@@ -175,11 +175,12 @@ export class SandboxWorld {
     if (!visible) this.drag = null;
   }
 
-  attach(bench, callbacks = {}) {
+  async attach(bench, callbacks = {}) {
     this.bench = bench;
     this.onSelect = callbacks.onSelect || null;
     this.onMutate = callbacks.onMutate || null;
-    this.syncSceneObjects();
+    await this.syncSceneObjects();
+    this.step(0);
   }
 
   resetCamera() {
@@ -330,7 +331,7 @@ export class SandboxWorld {
     }
   }
 
-  syncSceneObjects() {
+  async syncSceneObjects() {
     if (!this.bench) return;
     // Remove deleted vessels OR vessels whose GLB kind changed after template/reaction reload!
     const validV = new Map(this.bench.vessels.map(v => [v.id, v]));
@@ -347,7 +348,8 @@ export class SandboxWorld {
         this.vesselNodes.delete(id);
       }
     }
-    for (const v of this.bench.vessels) this.mountVesselNode(v);
+    const jobs = [];
+    for (const v of this.bench.vessels) jobs.push(this.mountVesselNode(v));
 
     // Sync lamps
     const validL = new Set(this.bench.lamps.map(l => l.id));
@@ -358,13 +360,14 @@ export class SandboxWorld {
         this.lampNodes.delete(id);
       }
     }
-    for (const l of this.bench.lamps) this.mountLampNode(l);
+    for (const l of this.bench.lamps) jobs.push(this.mountLampNode(l));
 
     // Ensure needed auxiliary 3D instruments
-    if (this.bench.sensors.thermometerId) this.ensureInstrument('thermometer');
-    if (this.bench.sensors.phMeterId) this.ensureInstrument('ph-meter');
-    if (this.bench.sensors.balanceId) this.ensureInstrument('balance');
-    if (this.bench.electro.enabled) this.ensureInstrument('daniell');
+    if (this.bench.sensors.thermometerId) jobs.push(this.ensureInstrument('thermometer'));
+    if (this.bench.sensors.phMeterId) jobs.push(this.ensureInstrument('ph-meter'));
+    if (this.bench.sensors.balanceId) jobs.push(this.ensureInstrument('balance'));
+    if (this.bench.electro.enabled) jobs.push(this.ensureInstrument('daniell'));
+    await Promise.all(jobs);
   }
 
   getProfile(vesselId) {

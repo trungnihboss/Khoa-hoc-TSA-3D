@@ -272,15 +272,11 @@ $('help').onclick = () => dialog('Cách sử dụng Phòng Hóa học 3D Tự Do
 // =========================================================================
 // SANDBOX MODE CONTROLS & REFRESH
 // =========================================================================
-function enterSandbox(resetBench = false) {
+async function enterSandbox(resetBench = false) {
   mode = 'sandbox';
   setGuidedVisibility(false);
   sbWorld.setVisible(true);
   if (resetBench || bench.vessels.length === 0) bench.resetDefaultSandbox();
-  sbWorld.attach(bench, {
-    onSelect: () => { refreshSandbox(true); changed(); },
-    onMutate: () => { refreshSandbox(true); changed(); },
-  });
   text('title', bench.activeTemplate ? bench.activeTemplate.vi : 'Bàn thí nghiệm Hóa học 3D Tự Do');
   text('family', 'Sandbox tự do · 121 hóa chất · 198 phản ứng');
   document.title = 'Phòng Hóa học 3D Tự Do · TSA Interactive Lab';
@@ -289,6 +285,10 @@ function enterSandbox(resetBench = false) {
     text('tpl-title', `Bố trí mẫu tùy chọn: ${bench.activeTemplate.vi} (${bench.activeTemplate.eq})`);
     text('tpl-steps', bench.activeTemplate.steps.join(' '));
   }
+  await sbWorld.attach(bench, {
+    onSelect: () => { refreshSandbox(true); changed(); },
+    onMutate: () => { refreshSandbox(true); changed(); },
+  });
   $('boot').hidden = true;
   setLoading(false);
   sbPlotKey = '';
@@ -301,7 +301,7 @@ function openTemplate(tplId) {
   setGuidedVisibility(false);
   sbWorld.setVisible(true);
   bench.loadTemplate(tplId);
-  enterSandbox(false);
+  return enterSandbox(false);
 }
 
 $('tpl-dismiss').onclick = () => { $('tpl-banner').hidden = true; };
@@ -784,7 +784,7 @@ function render(now) {
       if (microscopic && bench.selected) {
         microSim.stepAndRender(getMicroSnapshot(bench.selected), dt);
       }
-      if (now - lastPaint > 65 || active || bench.pourFlow > 0) {
+      if (now - lastPaint > 48 || active || bench.pourFlow > 0 || bench.pourMode !== 'rest' || (bench.selected?.stir > 0.02)) {
         lastPaint = now;
         refreshSandbox(active);
       }
