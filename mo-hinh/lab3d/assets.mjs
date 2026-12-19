@@ -98,7 +98,7 @@ export async function studio(renderer,scene){
  }
  const normalMap=new THREE.DataTexture(noise,128,128);
  normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;
- normalMap.repeat.set(34,26);
+ normalMap.repeat.set(48,34);
  normalMap.minFilter=THREE.LinearMipmapLinearFilter;normalMap.magFilter=THREE.LinearFilter;
  normalMap.generateMipmaps=true;normalMap.needsUpdate=true;
  const ceramic=new THREE.MeshStandardMaterial({color:0x708e9c,roughness:.33,metalness:.14,normalMap,normalScale:new THREE.Vector2(.22,.22)});
@@ -107,24 +107,24 @@ export async function studio(renderer,scene){
    '#include <begin_vertex>\n benchWorld=(modelMatrix*vec4(position,1.)).xyz;');
    shader.fragmentShader='varying vec3 benchWorld;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     float bx=benchWorld.x-.31*benchWorld.z;
-    float winMask=1.-smoothstep(.62,1.35,abs(benchWorld.x));
+    float winMask=1.-smoothstep(.88,1.95,abs(benchWorld.x));
     float pane=smoothstep(.08,.32,bx)*(.64+.36*cos(bx*63.0))*winMask;
-    float rim=1.-smoothstep(-.38,-.22,benchWorld.z);
+    float rim=1.-smoothstep(-.48,-.28,benchWorld.z);
     float glow=.28*exp(-pow(abs(bx+.205)*16.,2.))*winMask;
-    // Subtle 10 cm laboratory ceramic workspace grid inside the active bench area
-    float inZone=step(abs(benchWorld.x),.64)*step(-.29,benchWorld.z)*step(benchWorld.z,.25);
+    // Subtle 10 cm laboratory ceramic workspace grid inside the expanded 1.88 m x 0.74 m bench area
+    float inZone=step(abs(benchWorld.x),.94)*step(-.40,benchWorld.z)*step(benchWorld.z,.34);
     vec2 gUV=abs(fract(benchWorld.xz*10.+.5)-.5);
     float gLine=(1.-smoothstep(.0,.018,min(gUV.x,gUV.y)))*inZone;
-    float borderX=1.-smoothstep(.0,.008,abs(abs(benchWorld.x)-.64));
-    float borderZ=1.-smoothstep(.0,.008,min(abs(benchWorld.z+.29),abs(benchWorld.z-.25)));
-    float edgeLine=max(borderX*step(-.295,benchWorld.z)*step(benchWorld.z,.255),borderZ*step(abs(benchWorld.x),.645));
-    outgoingLight*=.91-.14*smoothstep(.01,.42,benchWorld.z)+.14*rim;
+    float borderX=1.-smoothstep(.0,.009,abs(abs(benchWorld.x)-.94));
+    float borderZ=1.-smoothstep(.0,.009,min(abs(benchWorld.z+.40),abs(benchWorld.z-.34)));
+    float edgeLine=max(borderX*step(-.405,benchWorld.z)*step(benchWorld.z,.345),borderZ*step(abs(benchWorld.x),.945));
+    outgoingLight*=.91-.14*smoothstep(.01,.55,benchWorld.z)+.14*rim;
     outgoingLight+=vec3(.38,.52,.58)*pane+vec3(.68,.80,.92)*glow;
     outgoingLight=mix(outgoingLight,outgoingLight*1.12+vec3(.04,.09,.11),gLine*.28);
-    outgoingLight=mix(outgoingLight,vec3(.42,.82,.78),edgeLine*.26);
+    outgoingLight=mix(outgoingLight,vec3(.42,.82,.78),edgeLine*.28);
     #include <opaque_fragment>`);
  };
- const surface=new THREE.Mesh(new THREE.PlaneGeometry(4.8,3.6),ceramic);
+ const surface=new THREE.Mesh(new THREE.PlaneGeometry(6.8,4.8),ceramic);
  surface.rotation.x=-Math.PI/2;surface.position.set(0,-.0002,.12);
  scene.add(surface);
  return {env,surface,sky,back,normalMap};

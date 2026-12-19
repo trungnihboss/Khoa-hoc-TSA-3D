@@ -1338,21 +1338,23 @@
  },
  {
   "id": "solid-forms",
-  "name_vi": "Bộ 7 hình thái chất rắn (Đinh, Dây, Lá, Than, Tinh thể, Bột, Hạt)",
+  "name_vi": "Bộ 9 hình thái chất rắn & polymer (Đinh, Dây, Lá, Than, Tinh thể, Bột, Hạt, Sợi, Màng)",
   "capacity_ml": null,
   "inner_profile": [],
   "graduations": [],
   "file": "solid-forms.glb",
-  "triangles": 2524,
-  "bytes": 87568,
+  "triangles": 3876,
+  "bytes": 113856,
   "materials": [
    "CharcoalMat",
    "CopperMetal",
-   "IronSteel",
+   "CrystalMat",
    "FoilMetal",
    "GranuleMetal",
-   "PowderMat",
-   "CrystalMat"
+   "IronSteel",
+   "PolymerFiberMat",
+   "PolymerFilmMat",
+   "PowderMat"
   ]
  }
 ]

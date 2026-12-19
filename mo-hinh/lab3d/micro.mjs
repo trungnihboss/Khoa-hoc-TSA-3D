@@ -25,6 +25,8 @@ export class MicroSimulator {
     this.slowMo = 1.0;
     this.paused = false;
     this.showWater = true;
+    this.alignFibers = true;
+    this.animT = 0;
     this.lastKey = '';
     this.lastEventTime = -1;
     this.hovered = null;
@@ -218,13 +220,178 @@ export class MicroSimulator {
       if (this.legendEl.innerHTML !== legendHtml) this.legendEl.innerHTML = legendHtml;
     }
 
-    // Clear scientific disclaimer with exact dynamic state readout
+    // Clear scientific disclaimer with exact dynamic state readout (special polymer note when polymers present!)
     if (this.noteEl) {
       const tempTxt = `${(snap.temp ?? 25).toFixed(1).replace('.', ',')} °C`;
-      const scaleTxt = totalMoles > 0 ? `1 hạt minh họa ≈ ${this.unitMmol.toFixed(2).replace('.', ',')} mmol` : 'Bình hiện chưa có chất tan/rắn';
-      const note = `${snap.vesselName || 'Bình đang chọn'} · T = ${tempTxt} · ${scaleTxt} · Kích thước, màu sắc & số hạt là biểu diễn trực quan không theo tỉ lệ Avogadro.`;
-      if (this.noteEl.textContent !== note) this.noteEl.textContent = note;
+      if (snap.polymers?.length > 0) {
+        const p0 = snap.polymers[0];
+        const mTxt = p0.mech === 'condensation' ? `Trùng ngưng (tách ${p0.byproduct || 'H₂O/HCl'})`
+          : p0.mech === 'ring_opening' ? 'Trùng hợp mở vòng (0 sản phẩm phụ)'
+          : p0.mech === 'regenerated' ? 'Tái sinh / bán tổng hợp từ xenlulozơ'
+          : p0.mech === 'natural' ? 'Polymer thiên nhiên'
+          : 'Trùng hợp cộng (0 sản phẩm phụ)';
+        const note = `${p0.label} · ${mTxt} · Cơ chế & tỉ lượng mắt xích đã kiểm chứng; số mắt xích trên hình là minh họa rút gọn.`;
+        if (this.noteEl.textContent !== note) this.noteEl.textContent = note;
+      } else {
+        const scaleTxt = totalMoles > 0 ? `1 hạt minh họa ≈ ${this.unitMmol.toFixed(2).replace('.', ',')} mmol` : 'Bình hiện chưa có chất tan/rắn';
+        const note = `${snap.vesselName || 'Bình đang chọn'} · T = ${tempTxt} · ${scaleTxt} · Kích thước, màu sắc & số hạt là biểu diễn trực quan không theo tỉ lệ Avogadro.`;
+        if (this.noteEl.textContent !== note) this.noteEl.textContent = note;
+      }
     }
+  }
+
+  drawPolymerChains(ctx, snap, w, h) {
+    const polys = snap.polymers;
+    if (!polys?.length) return;
+    const poly = polys[0];
+    const isFiber = Boolean(poly.fiber);
+    const aligned = isFiber && this.alignFibers;
+    const nChains = w < 460 ? 3 : 4;
+    const nLinks = w < 460 ? 6 : 8;
+    const isCopoly = poly.mech === 'condensation' && (poly.id === 'Nylon66' || poly.id === 'PET');
+    const padX = w * 0.14;
+    const spanX = w - padX * 2;
+    const stepX = spanX / Math.max(1, nLinks - 1);
+    const hdrY = w < 460 ? 78 : 96;
+    const topY = hdrY + (w < 460 ? 44 : 52);
+    const footY = h - (w < 460 ? 68 : 88);
+    const rowGap = Math.max(26, Math.min(52, (footY - topY - 22) / Math.max(1, nChains - 1)));
+    const beadR = clamp(w * 0.016, 7, 12);
+
+    ctx.save();
+    // Subtle mechanism header badge inside micro view (drawn in screen space so zoom never clips it!)
+    const mechVi = poly.mech === 'condensation' ? `TRÙNG NGƯNG · tách ${poly.byproduct || 'H₂O/HCl'}`
+      : poly.mech === 'ring_opening' ? 'TRÙNG HỢP MỞ VÒNG · không tách phụ'
+      : poly.mech === 'regenerated' ? 'TÁI SINH / BÁN TỔNG HỢP XENLULOZƠ'
+      : poly.mech === 'natural' ? 'MẠCH POLYMER THIÊN NHIÊN'
+      : 'TRÙNG HỢP CỘNG · không tách phụ';
+    const hdrTxt = `${poly.label}  ·  ${mechVi}  ·  ${poly.bond || ''}`;
+    ctx.font = `650 ${w < 460 ? 9.5 : 11.5}px "Segoe UI", system-ui, sans-serif`;
+    const hw = Math.min(w - 28, ctx.measureText(hdrTxt).width + 24);
+    ctx.fillStyle = 'rgba(7,24,42,0.88)';
+    ctx.strokeStyle = 'rgba(106,230,212,0.62)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect((w - hw) * 0.5, hdrY, hw, 24, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#a6f4ea';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hdrTxt, w * 0.5, hdrY + 12, hw - 12);
+
+    // Build repeating unit coordinates for each chain
+    const chains = [];
+    for (let c = 0; c < nChains; c++) {
+      const pts = [];
+      const cyBase = topY + c * rowGap;
+      for (let i = 0; i < nLinks; i++) {
+        const phase = this.animT * 1.4 + c * 1.35 + i * 0.7;
+        const x = padX + i * stepX + (aligned ? 0 : Math.sin(phase * 0.65) * 7);
+        const y = aligned
+          ? cyBase + Math.sin(this.animT * 1.8 + i * 0.8 + c) * 2.5
+          : cyBase + Math.sin(i * 1.15 + c * 2.1 + this.animT * 0.9) * (rowGap * 0.36);
+        pts.push({x, y});
+      }
+      chains.push(pts);
+    }
+
+    // Draw dashed inter-chain hydrogen bonds / dipole attractions for aligned fibers!
+    if (poly.hbond && aligned && chains.length > 1) {
+      ctx.strokeStyle = 'rgba(255,212,102,0.52)';
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      for (let c = 0; c < chains.length - 1; c++) {
+        for (let i = 1; i < nLinks; i += 2) {
+          ctx.moveTo(chains[c][i].x, chains[c][i].y);
+          ctx.lineTo(chains[c + 1][i].x, chains[c + 1][i].y);
+        }
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Draw polymer backbone bonds + repeating monomer units
+    for (let c = 0; c < chains.length; c++) {
+      const pts = chains[c];
+      // Covalent backbone bar
+      ctx.strokeStyle = 'rgba(224,244,255,0.88)';
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
+
+      // Draw monomer beads / glucopyranose rings
+      for (let i = 0; i < pts.length; i++) {
+        const pt = pts[i];
+        const col = isCopoly ? (i % 2 === 0 ? poly.unitA : poly.unitB) : (i % 2 === 0 ? poly.unitA : (poly.unitB || poly.unitA));
+        if (poly.rings) {
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#102437';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = k * TAU / 6;
+            const hx = pt.x + Math.cos(a) * (beadR * 1.15);
+            const hy = pt.y + Math.sin(a) * (beadR * 1.15);
+            if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = col;
+          ctx.strokeStyle = '#092030';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, beadR, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+        }
+        // Unit label A / B on copolymers or M on homopolymers
+        ctx.fillStyle = '#071a26';
+        ctx.font = `700 ${Math.max(8, beadR * 0.85)}px "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isCopoly ? (i % 2 === 0 ? 'A' : 'B') : (poly.rings ? 'G' : 'M'), pt.x, pt.y);
+      }
+
+      // Drifting condensation byproduct badges (H₂O / HCl) right beside amide/ester linkages!
+      if (poly.mech === 'condensation' && poly.byproduct) {
+        const bpLbl = poly.byproduct.includes('HCl') ? 'HCl' : 'H₂O';
+        for (let i = 1; i < pts.length - 1; i += 3) {
+          const drift = ((this.animT * 0.55 + i * 0.37 + c * 0.21) % 1);
+          const bx = (pts[i].x + pts[i + 1].x) * 0.5;
+          const by = (pts[i].y + pts[i + 1].y) * 0.5 - 12 - drift * 18;
+          ctx.globalAlpha = Math.max(0.12, 1 - drift);
+          ctx.fillStyle = bpLbl === 'HCl' ? '#ff922b' : '#74c0fc';
+          ctx.beginPath(); ctx.arc(bx, by, 5, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#e7f5ff';
+          ctx.font = '650 9px "Segoe UI", system-ui, sans-serif';
+          ctx.fillText(bpLbl, bx + 14, by);
+          ctx.globalAlpha = 1;
+        }
+      }
+    }
+
+    // Bottom repeat-unit formula legend strip (crisp pill above micro-bar!)
+    const footTxt = `Mắt xích lặp: ${poly.repeat || poly.formula}  ·  ${poly.fiber ? (aligned ? 'Xếp song song tạo cấu trúc sợi bền kéo' : 'Trạng thái cuộn rối (chưa kéo dãn)') : 'Mạng mạch vô định hình (nhựa / đàn hồi)'}`;
+    ctx.font = `600 ${w < 460 ? 9.5 : 11}px "Segoe UI", system-ui, sans-serif`;
+    const fw = Math.min(w - 24, ctx.measureText(footTxt).width + 22);
+    ctx.fillStyle = 'rgba(7,24,42,0.84)';
+    ctx.strokeStyle = 'rgba(140,212,240,0.42)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect((w - fw) * 0.5, footY - 11, fw, 22, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(224,244,255,0.95)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(footTxt, w * 0.5, footY, fw - 12);
+    ctx.restore();
   }
 
   stepAndRender(snap, dtRaw) {
@@ -241,6 +408,7 @@ export class MicroSimulator {
     this.syncSnapshot(snap);
 
     const dt = this.paused ? 0 : Math.min(0.05, dtRaw || 0.016) * this.slowMo;
+    this.animT += dt;
     // Thermal speed scaling: Maxwell-Boltzmann v_rms ~ sqrt(T_K / 298.15)
     const tempK = Math.max(250, (snap.temp ?? 25) + 273.15);
     const thermalScale = Math.sqrt(tempK / 298.15) * (1 + (tempK - 298.15) / 160);
@@ -429,8 +597,10 @@ export class MicroSimulator {
     const ptrY = (this.pointer.y - h * 0.54) / this.zoom + h * 0.54;
     let bestHover = null, bestDist = 26;
 
-    // Draw all chemical particles
+    // Draw all chemical particles (hide duplicate square crystal beads for polymers drawn as linked chains!)
+    const polySolKeys = new Set((snap.polymers || []).map(q => 'sol:' + q.id));
     for (const p of this.particles) {
+      if (p.phase === 'solid' && polySolKeys.has(p.key)) continue;
       const px = p.x * w, py = p.y * h;
       const r = clamp(p.radius * (w < 460 ? 0.78 : 1.0), 8, 20);
       if (this.pointer.active) {
@@ -549,6 +719,11 @@ export class MicroSimulator {
     }
 
     ctx.restore();
+
+    // Draw synchronized Polymer Chains, Repeat Units, Byproducts & Parallel Fiber Alignment in crisp screen space!
+    if (snap.polymers?.length > 0) {
+      this.drawPolymerChains(ctx, snap, w, h);
+    }
 
     // Update hover tooltip cleanly
     this.hovered = bestHover;

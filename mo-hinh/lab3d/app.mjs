@@ -7,7 +7,7 @@ import {Bench, activities, fmt} from './protocols.mjs';
 import {icon, plot} from './graphics.mjs';
 import {reactions} from '../chem/engine.mjs';
 import {
-  SandboxBench, SPECIES, ION_STYLE, computeOptics, getMicroSnapshot,
+  SandboxBench, SPECIES, REACTIONS, TEMPLATES, ION_STYLE, computeOptics, getMicroSnapshot,
 } from '../chem/sandbox.mjs';
 import {
   openChemicalModal, openApparatusModal, openEncyclopediaModal,
@@ -30,6 +30,18 @@ const setIcon = (id, name, label) => {
 mountHeader('library');
 bookmark($('pin'), 'SIM-CHEM-001', 'Phòng Hóa học 3D');
 for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
+
+const CHEM_TOTAL = Object.values(SPECIES).filter(s => s.sel).length;
+const RXN_TOTAL = REACTIONS.length;
+const TPL_TOTAL = TEMPLATES.length + Object.keys(activities).length;
+const syncStaticCounts = () => {
+  text('enc-btn-txt', `${RXN_TOTAL} Phản ứng`);
+  text('chem-btn-txt', `Hóa chất (${CHEM_TOTAL})`);
+  text('choose-label', `Bài mẫu (${TPL_TOTAL})`);
+  text('family', `Sandbox tự do · ${CHEM_TOTAL} hóa chất · ${RXN_TOTAL} phản ứng`);
+  text('foot-summary', `Mô phỏng học tập TSA · ${CHEM_TOTAL} hóa chất, 21 gói 3D Blender (7 dạng rắn + sợi/màng polymer) & ${RXN_TOTAL} phản ứng kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.`);
+};
+syncStaticCounts();
 
 let mode = 'sandbox'; // 'sandbox' (PRIMARY) | 'guided' (optional 8 TSA labs)
 let bench = new SandboxBench();
@@ -187,6 +199,108 @@ $('micro-water').onclick = () => {
   $('micro-water').textContent = microSim.showWater ? 'Hiện H₂O' : 'Ẩn H₂O';
   changed();
 };
+$('micro-align').onclick = () => {
+  if (!microSim) return;
+  microSim.alignFibers = !microSim.alignFibers;
+  pressed('micro-align', microSim.alignFibers);
+  $('micro-align').textContent = microSim.alignFibers ? 'Xếp sợi' : 'Ngẫu nhiên';
+  changed();
+};
+
+// Mobile Portrait ↔ Landscape adaptive layout (zero reload, preserves 100% of experiment state!)
+let autoCollapsedForLandscape = false;
+let userToggledPanelInLandscape = false;
+function syncViewportLayout() {
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const isLandMobile = vw > vh && vh <= 560;
+  const isPortMobile = vw <= 640 && vh > vw;
+  document.body.classList.toggle('landscape-mobile', isLandMobile);
+  document.body.classList.toggle('portrait-mobile', isPortMobile);
+  if (isLandMobile && !autoCollapsedForLandscape && !userToggledPanelInLandscape) {
+    autoCollapsedForLandscape = true;
+    document.body.classList.add('panel-collapsed');
+    pressed('toggle-panel', true);
+    document.body.classList.add('console-collapsed');
+    pressed('toggle-console', true);
+  } else if (!isLandMobile && autoCollapsedForLandscape) {
+    autoCollapsedForLandscape = false;
+    userToggledPanelInLandscape = false;
+    document.body.classList.remove('panel-collapsed');
+    pressed('toggle-panel', false);
+    document.body.classList.remove('console-collapsed');
+    pressed('toggle-console', false);
+  }
+  world?.size();
+  if (mode === 'sandbox' && sbWorld) {
+    sbWorld.updateCamera(0.016);
+  }
+  if (microscopic && microSim) {
+    const snap = mode === 'sandbox' ? (bench.selected ? getMicroSnapshot(bench.selected) : null) : (b ? guidedMicroSnapshot(b) : null);
+    if (snap) microSim.stepAndRender(snap, 0);
+  }
+  changed();
+}
+window.addEventListener('resize', () => { syncViewportLayout(); });
+window.addEventListener('orientationchange', () => {
+  syncViewportLayout();
+  requestAnimationFrame(syncViewportLayout);
+  setTimeout(syncViewportLayout, 180);
+});
+screen.orientation?.addEventListener?.('change', () => {
+  syncViewportLayout();
+  setTimeout(syncViewportLayout, 140);
+});
+window.visualViewport?.addEventListener?.('resize', () => {
+  syncViewportLayout();
+});
+
+// Draggable splitter handles to resize the 3D practice area dynamically on desktop
+const wsResizer = $('ws-resizer');
+if (wsResizer) {
+  let wsDrag = null;
+  wsResizer.onpointerdown = e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    wsResizer.setPointerCapture(e.pointerId);
+    wsResizer.classList.add('dragging');
+    wsDrag = {startX: e.clientX, startPanelW: $('workspace').querySelector('.panel').getBoundingClientRect().width};
+  };
+  wsResizer.onpointermove = e => {
+    if (!wsDrag) return;
+    const nw = Math.max(270, Math.min(540, Math.round(wsDrag.startPanelW - (e.clientX - wsDrag.startX))));
+    document.documentElement.style.setProperty('--panel-w', `${nw}px`);
+    world?.size();
+    changed();
+  };
+  wsResizer.onpointerup = wsResizer.onpointercancel = () => {
+    wsDrag = null;
+    wsResizer.classList.remove('dragging');
+    world?.size();
+  };
+}
+const vpResizer = $('vp-resizer');
+if (vpResizer) {
+  let vpDrag = null;
+  vpResizer.onpointerdown = e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    vpResizer.setPointerCapture(e.pointerId);
+    vpResizer.classList.add('dragging');
+    vpDrag = {startY: e.clientY, startH: $('viewport').getBoundingClientRect().height};
+  };
+  vpResizer.onpointermove = e => {
+    if (!vpDrag) return;
+    const nh = Math.max(300, Math.min(Math.round(window.innerHeight * 0.9), Math.round(vpDrag.startH + (e.clientY - vpDrag.startY))));
+    document.documentElement.style.setProperty('--vp-h', `${nh}px`);
+    world?.size();
+    changed();
+  };
+  vpResizer.onpointerup = vpResizer.onpointercancel = () => {
+    vpDrag = null;
+    vpResizer.classList.remove('dragging');
+    world?.size();
+  };
+}
 
 function syncCameraUi() {
   if (!sbWorld) return;
@@ -227,6 +341,7 @@ $('cam-zoom-in').onclick = () => { if (mode === 'sandbox' && sbWorld) { sbWorld.
 $('cam-zoom-out').onclick = () => { if (mode === 'sandbox' && sbWorld) { sbWorld.zoomBy(0.84); changed(); } };
 
 $('toggle-panel').onclick = () => {
+  if (document.body.classList.contains('landscape-mobile')) userToggledPanelInLandscape = true;
   const on = document.body.classList.toggle('panel-collapsed');
   pressed('toggle-panel', on);
   $('toggle-panel').title = on ? 'Hiện bảng thông số' : 'Ẩn bảng thông số';
@@ -264,6 +379,9 @@ $('fullscreen').onclick = async () => {
     pressed('fullscreen', true);
     if (docEl.requestFullscreen) {
       try { await docEl.requestFullscreen(); } catch {}
+    }
+    if (window.innerWidth <= 920 && screen.orientation?.lock) {
+      try { await screen.orientation.lock('landscape'); } catch {}
     }
   }
   world?.size();
@@ -373,7 +491,7 @@ async function enterSandbox(resetBench = false) {
   sbWorld.setVisible(true);
   if (resetBench || bench.vessels.length === 0) bench.resetDefaultSandbox();
   text('title', bench.activeTemplate ? bench.activeTemplate.vi : 'Bàn thí nghiệm Hóa học 3D Tự Do');
-  text('family', 'Sandbox tự do · 210 hóa chất · 198 phản ứng');
+  text('family', `Sandbox tự do · ${CHEM_TOTAL} hóa chất · ${RXN_TOTAL} phản ứng`);
   document.title = 'Phòng Hóa học 3D Tự Do · TSA Interactive Lab';
   $('tpl-banner').hidden = !bench.activeTemplate;
   if (bench.activeTemplate) {
@@ -407,11 +525,11 @@ $('sb-pour').onclick = () => {
   const src = bench.selected;
   const dstId = $('sb-pour-dst').value;
   if (!src) return;
-  if (bench.pourMode !== 'rest') {
+  if (bench.pourMode !== 'rest' && bench.pourSourceId === bench.selected?.id) {
     bench.stopPour();
   } else if (dstId && dstId !== src.id) {
     if (src.spec.isPipette) bench.dispensePipette(src.id, dstId, src.ml);
-    else bench.startPour(src.id, dstId, src.spec.isBurette ? 'valve' : 'pour', src.spec.isBurette ? 70 : 96);
+    else bench.startPour(src.id, dstId, src.spec.isBurette ? 'valve' : 'pour', src.spec.isBurette ? 70 : 96, 'button');
   }
   refreshSandbox(true);
   changed();
@@ -654,13 +772,21 @@ function refreshSandbox(force = false) {
   }
 
   // Console button states
-  const pouring = bench.pourMode !== 'rest';
+  const pouring = bench.pourMode !== 'rest' || ['TARGET_LOCKED', 'ALIGNING', 'TILTING', 'POURING', 'FINISHING', 'RETURNING'].includes(bench.pourState);
   const isPip = Boolean(v?.spec.isPipette);
   const isVol = Boolean(v?.spec.isVolumetric);
   const hasResidue = Boolean(v && Object.keys(v.filterResidue || {}).length > 0);
   const onBal = Boolean(v && bench.sensors.balanceId === v.id);
-  text('sb-pour-txt', pouring ? 'Dừng rót' : (v?.spec.isBurette ? 'Mở khóa' : isPip ? 'Nhả hết' : 'Rót sang'));
+  const pourLabel = pouring
+    ? (bench.pourState === 'ALIGNING' ? 'Đang căn…' : bench.pourState === 'FINISHING' ? 'Nhỏ cuối…' : bench.pourState === 'RETURNING' ? 'Hạ bình…' : 'Dừng rót')
+    : (v?.spec.isBurette ? 'Mở khóa' : isPip ? 'Nhả hết' : 'Rót sang');
+  text('sb-pour-txt', pourLabel);
+  $('sb-pour').classList.toggle('running', pouring);
   $('sb-pour').disabled = bench.paused || !v || (!pouring && (v.empty || !others.length));
+  if ($('micro-align') && v) {
+    const hasPoly = Object.keys(v.solid || {}).some(k => SPECIES[k]?.poly) || Object.keys(v.aq || {}).some(k => SPECIES[k]?.poly) || Object.keys(v.liquid || {}).some(k => SPECIES[k]?.poly);
+    $('micro-align').hidden = !hasPoly;
+  }
   $('sb-burette-drop').hidden = $('sb-burette-1ml').hidden = !(v?.spec.isBurette && others.length);
   $('sb-pip-asp').hidden = $('sb-pip-disp').hidden = !(isPip && others.length);
   $('sb-vol-top').hidden = !isVol;
@@ -766,7 +892,7 @@ function refreshSandbox(force = false) {
   for (const ind of v.indicators) {
     invItems.push(`<span class="inv-pill"><i style="background:#e863b8"></i><strong>Chỉ thị ${ind}</strong></span>`);
   }
-  const invHtml = invItems.join('') || (v.ml > 0 ? '<span class="inv-pill"><i style="background:#74c0fc"></i><strong>H₂O (Nước cất)</strong></span>' : '<span class="muted" style="font-size:12.5px">Bình rỗng — bấm "+ Hóa chất (210)" để thêm chất.</span>');
+  const invHtml = invItems.join('') || (v.ml > 0 ? '<span class="inv-pill"><i style="background:#74c0fc"></i><strong>H₂O (Nước cất)</strong></span>' : `<span class="muted" style="font-size:12.5px">Bình rỗng — bấm "+ Hóa chất (${CHEM_TOTAL})" để thêm chất.</span>`);
   if ($('sb-inventory').innerHTML !== invHtml) $('sb-inventory').innerHTML = invHtml;
   text('sb-phase-summary', `Rắn: ${fmt(opt.totalSolidMg, 1)} mg · Khí: ${fmt(v.totalGasEvolved * 1000, 2)} mmol`);
 
@@ -776,7 +902,7 @@ function refreshSandbox(force = false) {
     occurred: ['ok', 'Phản ứng xảy ra theo mô hình'],
     condition_not_met: ['warn', 'Chưa đủ điều kiện phản ứng'],
     no_reaction: ['warn', 'Không xảy ra phản ứng'],
-    out_of_scope: ['', 'Ngoài phạm vi kho 198 phản ứng'],
+    out_of_scope: ['', `Ngoài phạm vi kho ${RXN_TOTAL} phản ứng`],
     idle: ['', 'Sẵn sàng khám phá'],
   };
   const [cls, label] = badgeMap[st.kind] || ['', 'Trạng thái'];
@@ -1105,6 +1231,7 @@ async function start() {
   sbWorld = new SandboxWorld(world, $('vlabels'));
   microSim = new MicroSimulator($('particles'), $('species'), $('micronote'), $('microtip'));
   await routeFromUrl();
+  syncViewportLayout();
   if (['127.0.0.1', 'localhost'].includes(location.hostname)) {
     Object.defineProperty(window, 'labCheck', {
       get: () => ({mode, bench, sbWorld, b, world, microSim, frame, avg}),

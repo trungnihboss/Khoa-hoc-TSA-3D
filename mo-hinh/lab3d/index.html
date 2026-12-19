@@ -20,7 +20,7 @@
   </div>
   <div class="heading-actions">
    <a class="linky" href="../../phong-thi-nghiem-hoa-hoc-ao.html">Phòng 2D <span data-icon="arrow"></span></a>
-   <button id="btn-encyclopedia" class="line-btn" title="Tra cứu 198 phản ứng"><span data-icon="book"></span><span>198 Phản ứng</span></button>
+   <button id="btn-encyclopedia" class="line-btn" title="Tra cứu phản ứng hóa học"><span data-icon="book"></span><span id="enc-btn-txt">198 Phản ứng</span></button>
    <button id="btn-saveload" class="sq" title="Lưu / Mở bố trí & Xuất báo cáo" aria-label="Lưu hoặc mở bố trí"><span data-icon="save"></span></button>
    <button id="pin" class="sq" aria-label="Lưu mô hình"></button>
    <button id="choose" class="line-btn"><span data-icon="grid"></span><span id="choose-label">Bài mẫu (36)</span><span data-icon="down"></span></button>
@@ -93,20 +93,22 @@
       <button type="button" id="micro-slow" class="mini-line" title="Đổi tốc độ vi mô">1×</button>
       <label class="micro-zoom-lbl">Thu phóng <input id="micro-zoom" type="range" min="1" max="2.6" step="0.1" value="1"></label>
       <button type="button" id="micro-water" class="mini-line" aria-pressed="true">Hiện H₂O</button>
+      <button type="button" id="micro-align" class="mini-line" aria-pressed="true" hidden title="Xếp song song chuỗi polymer để quan sát cấu trúc sợi">Xếp sợi</button>
      </div>
      <div id="microtip" class="microtip" hidden></div>
      <div id="micronote"></div>
     </div>
 
     <div id="paused" hidden>Tạm dừng</div>
-    <div id="boot" role="status"><span class="spin"></span><b>Đang chuẩn bị bàn thí nghiệm 3D…</b>
+     <div id="boot" role="status"><span class="spin"></span><b>Đang chuẩn bị bàn thí nghiệm 3D…</b>
      <a href="../../phong-thi-nghiem-hoa-hoc-ao.html">Mở phòng 2D</a></div>
    </div>
+   <div id="vp-resizer" class="vp-resizer" role="separator" aria-orientation="horizontal" aria-label="Kéo để thay đổi chiều cao vùng 3D" title="Kéo lên/xuống để mở rộng bàn 3D"></div>
 
    <!-- SANDBOX CONSOLE (PRIMARY DEFAULT) -->
    <div class="console" id="sandbox-console">
     <div class="control sb-row">
-     <button class="action" id="sb-add-chem"><span data-icon="plus"></span><span>Hóa chất (210)</span></button>
+     <button class="action" id="sb-add-chem"><span data-icon="plus"></span><span id="chem-btn-txt">Hóa chất (210)</span></button>
      <button class="line-btn" id="sb-add-app"><span data-icon="flask"></span><span>Dụng cụ (20)</span></button>
      <button class="line-btn" id="sb-pour"><span data-icon="pour"></span><span id="sb-pour-txt">Rót sang</span></button>
      <select id="sb-pour-dst" class="compact-sel" aria-label="Bình đích để rót"></select>
@@ -173,6 +175,8 @@
 
    <div class="instruction"><span data-icon="hand"></span><span id="note">Kéo dụng cụ để bố trí/rót · Kéo nền để xoay 360° · Chuột phải hoặc chế độ Dịch để trượt dọc bàn · Góc Trên 90° để sắp xếp nhiều bình.</span></div>
   </section>
+
+  <div id="ws-resizer" class="ws-resizer" role="separator" aria-orientation="vertical" aria-label="Kéo để thay đổi độ rộng khu vực thực hành" title="Kéo trái/phải để mở rộng bàn 3D"></div>
 
   <aside class="panel">
     <!-- SHARED METRICS & LIVE GRAPH CARD -->
@@ -247,7 +251,7 @@
  </div>
 
  <div class="footrow">
-  <span>Mô phỏng học tập TSA · 210 hóa chất, 21 gói 3D Blender (7 dạng rắn thực) &amp; 198 phản ứng kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.</span>
+  <span id="foot-summary">Mô phỏng học tập TSA · 21 gói 3D Blender (7 dạng rắn + sợi/màng polymer) &amp; động cơ hóa học kiểm chứng SymPy · Không dùng làm hướng dẫn thực hành.</span>
   <span id="connection" aria-live="polite"></span>
   <button id="help"><span data-icon="help"></span>Cách sử dụng</button>
  </div>

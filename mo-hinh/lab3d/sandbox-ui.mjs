@@ -7,8 +7,11 @@ import {icon} from './graphics.mjs';
 
 const STORAGE_KEY = 'tsa_lab3d_saved_benches_v1';
 
+const SEL_COUNT = Object.values(SPECIES).filter(s => s.sel).length;
+const rxnCount = cat => REACTIONS.filter(r => r.cat === cat).length;
+
 const GROUP_LABELS = {
-  all: 'Tất cả (210)',
+  all: `Tất cả (${SEL_COUNT})`,
   metal: 'Kim loại',
   nonmetal: 'Phi kim',
   acid: 'Axit',
@@ -16,6 +19,7 @@ const GROUP_LABELS = {
   salt: 'Muối & Phức',
   oxide: 'Oxit',
   organic: 'Hữu cơ',
+  polymer: 'Monomer & Polymer',
   indicator: 'Chỉ thị pH',
   solvent: 'Dung môi',
 };
@@ -28,18 +32,19 @@ const STATE_LABELS = {
 };
 
 const RXN_CAT_LABELS = {
-  all: 'Tất cả (198)',
-  acidBase: 'Axit – Bazơ (27)',
-  precip: 'Kết tủa (35)',
-  redox: 'Oxi hóa – Khử & Phức (60)',
-  gas: 'Khí & Nhiệt phân (16)',
-  flame: 'Màu ngọn lửa (7)',
-  electro: 'Pin & Điện phân (15)',
-  organic: 'Hóa hữu cơ (38)',
+  all: `Tất cả (${REACTIONS.length})`,
+  acidBase: `Axit – Bazơ (${rxnCount('acidBase')})`,
+  precip: `Kết tủa (${rxnCount('precip')})`,
+  redox: `Oxi hóa – Khử & Phức (${rxnCount('redox')})`,
+  gas: `Khí & Nhiệt phân (${rxnCount('gas')})`,
+  flame: `Màu ngọn lửa (${rxnCount('flame')})`,
+  electro: `Pin & Điện phân (${rxnCount('electro')})`,
+  organic: `Hóa hữu cơ (${rxnCount('organic')})`,
+  polymer: `Polymer & Tơ sợi (${rxnCount('polymer')})`,
 };
 
 const TPL_CAT_LABELS = {
-  all: 'Tất cả (28)',
+  all: `Tất cả (${TEMPLATES.length})`,
   acidBase: 'Axit – Bazơ',
   precip: 'Kết tủa',
   redox: 'Oxi hóa – Khử',
@@ -47,6 +52,7 @@ const TPL_CAT_LABELS = {
   flame: 'Màu ngọn lửa',
   electro: 'Điện hóa',
   organic: 'Hữu cơ',
+  polymer: 'Polymer & Tơ sợi',
 };
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -60,7 +66,7 @@ export function openChemicalModal(dialog, bench, onAdded) {
   const vSel = bench.selected;
   const vesselOptions = bench.vessels.map(v => `<option value="${v.id}" ${v.id === vSel?.id ? 'selected' : ''}>${esc(v.name)} (${fmt(v.ml, 0)}/${v.capacityMl} mL)</option>`).join('');
 
-  dialog(`Kho ${selectable.length} hóa chất (100% hóa chất thực từ phòng 2D)`, `
+  dialog(`Kho ${selectable.length} hóa chất (210 kho 2D + mở rộng hữu cơ/polymer/vô cơ)`, `
     <div class="sb-modal">
       <div class="sb-toolbar">
         <input id="chem-search" type="search" placeholder="Tìm tên hoặc công thức (VD: HCl, CuSO4, KNO3, NO2, C, Glucozơ, BTB...)" autocomplete="off">
@@ -97,7 +103,7 @@ export function openChemicalModal(dialog, bench, onAdded) {
       return sp.id.toLowerCase().includes(q) || sp.formula.toLowerCase().includes(q) || sp.vi.toLowerCase().includes(q) || sp.en.toLowerCase().includes(q);
     });
     countEl.textContent = `Hiển thị ${filtered.length} / ${selectable.length} hóa chất`;
-    const FORM_VI = {nail: 'Đinh', wire: 'Dây', foil: 'Lá', lump: 'Cục', crystal: 'Tinh thể', powder: 'Bột', granule: 'Hạt'};
+    const FORM_VI = {nail: 'Đinh', wire: 'Dây', foil: 'Lá', lump: 'Cục', crystal: 'Tinh thể', powder: 'Bột', granule: 'Hạt', fiber: 'Sợi', film: 'Màng'};
     listEl.innerHTML = filtered.map(sp => {
       const col = `rgb(${sp.color[0]},${sp.color[1]},${sp.color[2]})`;
       const stateTag = sp.ind ? 'Chỉ thị' : sp.state === 's' ? `Rắn · ${FORM_VI[sp.form] || 'Bột'}` : sp.state === 'g' ? 'Khí' : sp.state === 'l' ? 'Lỏng' : 'Dung dịch';
@@ -241,7 +247,7 @@ export function openApparatusModal(dialog, bench, onAdded) {
 
 // 3. Searchable 198-Reaction Encyclopedia Modal with 1-Click "Thử trên bàn 3D"!
 export function openEncyclopediaModal(dialog, bench, onSpawnReaction) {
-  dialog('Bách khoa 198 phản ứng hóa học (SymPy đã kiểm chứng)', `
+  dialog(`Bách khoa ${REACTIONS.length} phản ứng hóa học (SymPy đã kiểm chứng)`, `
     <div class="sb-modal">
       <div class="sb-toolbar">
         <input id="rxn-search" type="search" placeholder="Tìm phương trình, chất, kết tủa, khí (VD: AgCl, KMnO4, tráng bạc, PbI2...)" autocomplete="off">
@@ -317,7 +323,7 @@ export function openPresetsModal(dialog, currentMode, currentTsaId, currentTplId
       <div id="menu" class="preset-grid">
         ${Object.entries(activities).map(([id, p]) => `<button type="button" data-id="${id}" data-tsa="${id}" ${currentMode === 'guided' && currentTsaId === id ? 'aria-current="true"' : ''}>${icon(p.icon)}<span>${esc(p.short)}</span></button>`).join('')}
       </div>
-      <h3 style="margin-top:16px">28 thí nghiệm mẫu (từ phòng 2D · Mở thẳng trên bàn 3D Sandbox)</h3>
+      <h3 style="margin-top:16px">${TEMPLATES.length} thí nghiệm mẫu (2D &amp; Polymer · Mở thẳng trên bàn 3D Sandbox)</h3>
       <div class="sb-chips" id="tpl-cats">${Object.entries(TPL_CAT_LABELS).map(([k, l]) => `<button type="button" data-tc="${k}" ${k === 'all' ? 'aria-pressed="true"' : ''}>${l}</button>`).join('')}</div>
       <div class="tpl-grid" id="tpl-list"></div>
       <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">

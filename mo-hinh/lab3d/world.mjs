@@ -45,7 +45,7 @@ export class World {
    this.canvas=canvas;
    this.renderer=makeRenderer(canvas);
    this.scene=new T.Scene();
-   this.cam=new T.PerspectiveCamera(23,1,.002,12);
+   this.cam=new T.PerspectiveCamera(23,1,.002,18);
    this.ray=new T.Raycaster();this.pointer=new T.Vector2();
    this.stream=new Stream(this.scene);
    this.spray=new Droplets(this.scene);
@@ -68,6 +68,7 @@ export class World {
    const {width,height}=this.canvas.getBoundingClientRect();
    if(!width||!height)return;
    this.w=width;this.h=height;
+   this.quality=clamp(Math.min(1.65,window.devicePixelRatio||1),.8,1.65);
    this.cam.aspect=width/height;this.cam.updateProjectionMatrix();
    this.renderer.setPixelRatio(this.quality);
    this.renderer.setSize(width,height,false);

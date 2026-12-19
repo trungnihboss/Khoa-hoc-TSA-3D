@@ -22,6 +22,8 @@ const FORM_TO_GLB = {
   crystal: 'SaltCrystal',
   powder: 'PowderMound',
   granule: 'MetalGranule',
+  fiber: 'PolymerFiber',
+  film: 'PolymerFilm',
 };
 const METALLIC_FORMS = new Set(['nail', 'wire', 'foil', 'granule']);
 
@@ -305,16 +307,16 @@ export class SandboxWorld {
 
   panBy(dxScreen, dzScreen) {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
-    const scale = 1 / Math.max(0.5, this.zoom);
+    const scale = 1 / Math.max(0.42, this.zoom);
     const wx = (dxScreen * c + dzScreen * s) * scale;
     const wz = (-dxScreen * s + dzScreen * c) * scale;
     this.focusMode = 'overview';
-    this.panTargetX = clamp(this.panTargetX + wx, -0.58, 0.58);
-    this.panTargetZ = clamp(this.panTargetZ + wz, -0.26, 0.22);
+    this.panTargetX = clamp(this.panTargetX + wx, -0.88, 0.88);
+    this.panTargetZ = clamp(this.panTargetZ + wz, -0.34, 0.28);
   }
 
   zoomBy(factor) {
-    this.zoom = clamp(this.zoom * factor, 0.45, 3.2);
+    this.zoom = clamp(this.zoom * factor, 0.34, 3.6);
   }
 
   // Diagnostic helper used by automated QA to prove 0% geometry protrusion outside any vessel's inner wall
@@ -346,6 +348,7 @@ export class SandboxWorld {
       mirror: checkGeo(node.mirror),
       deposit: checkGeo(node.deposit),
       gasMesh: checkGeo(node.gasMesh),
+      polymerStrand: {visible: Boolean(node.polyRig?.visible)},
       solids,
     };
   }
@@ -417,9 +420,24 @@ export class SandboxWorld {
       gasMesh.visible = false;
       model.add(gasMesh);
 
-      // Container for sculpted Blender 3D solid specimens (IronNail, CopperWire, MetalFoil, CharcoalLump, SaltCrystal, PowderMound, MetalGranule)
+      // Container for sculpted Blender 3D solid & polymer specimens (9 morphologies in solid-forms.glb)
       const solidGroup = new T.Group();
       model.add(solidGroup);
+
+      // Per-vessel interfacial polymer film + drawn silky fiber strand (Nylon-6,6 / Cuprammonium Rayon!)
+      const polyRig = new T.Group();
+      const polyFilmGeo = new T.CylinderGeometry(1, 1, 0.0022, 32);
+      const polyFilmMat = new T.MeshStandardMaterial({color: 0xf4f8fc, roughness: 0.34, metalness: 0.04, transparent: true, opacity: 0.82});
+      const polyFilm = new T.Mesh(polyFilmGeo, polyFilmMat);
+      polyFilm.renderOrder = 3;
+      const polyStrandCurve = new T.CatmullRomCurve3([vec(0, 0, 0), vec(0.002, 0.03, 0.001), vec(-0.0015, 0.06, -0.001), vec(0.001, 0.09, 0)]);
+      const polyStrandGeo = new T.TubeGeometry(polyStrandCurve, 18, 0.0014, 8, false);
+      const polyStrandMat = new T.MeshStandardMaterial({color: 0xffffff, roughness: 0.28, metalness: 0.08, transparent: true, opacity: 0.94});
+      const polyStrand = new T.Mesh(polyStrandGeo, polyStrandMat);
+      polyStrand.renderOrder = 4;
+      polyRig.add(polyFilm, polyStrand);
+      polyRig.visible = false;
+      model.add(polyRig);
 
       // Rubber stopper fitted cleanly to vessel mouth
       const scaleStop = clamp(topR / 0.0098, 0.72, 2.2);
@@ -456,6 +474,7 @@ export class SandboxWorld {
         kind: vessel.kind,
         wrapper, model, liquid, shadow, ring, deposit, mirror, gasMesh, stopper: stopperG, stand: standG,
         solidGroup, solidMeshes: new Map(),
+        polyRig, polyFilm, polyStrand,
         depositTopY: initDepTop, mirrorTopY: initMirTop,
         funnelModel: null, residueMesh: null,
         profile, spout, mouth, lift: 0, labelDom,
@@ -551,6 +570,8 @@ export class SandboxWorld {
         node.mirror.geometry.dispose(); node.mirror.material.dispose();
         node.gasMesh?.geometry.dispose(); node.gasMesh?.material.dispose();
         node.residueMesh?.geometry.dispose(); node.residueMesh?.material.dispose();
+        node.polyFilm?.geometry.dispose(); node.polyFilm?.material.dispose();
+        node.polyStrand?.geometry.dispose(); node.polyStrand?.material.dispose();
         for (const rec of node.solidMeshes.values()) {
           rec.mesh.traverse(o => { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
         }
@@ -692,9 +713,12 @@ export class SandboxWorld {
       const pt = ray.ray.intersectPlane(plane, vec());
       this.drag = {
         type: shiftKey ? 'rotate' : 'vessel', id: pickedId, plane, startX: clientX, startY: clientY,
-        ox: v.x, oz: v.z, yaw0: v.yaw, px: pt?.x || v.x, pz: pt?.z || v.z, moved: false, lockedTarget: null,
+        ox: v.x, oz: v.z, yaw0: v.yaw, px: pt?.x || v.x, pz: pt?.z || v.z, moved: false,
+        lockedTarget: null, homeBeforeLock: null, disengaged: false,
       };
-      if (this.bench.pourSourceId === pickedId) this.bench.stopPour();
+      if (this.bench.pourSourceId === pickedId && ['TARGET_LOCKED', 'ALIGNING', 'TILTING', 'POURING'].includes(this.bench.pourState)) {
+        this.bench.stopPour(false);
+      }
       return true;
     }
 
@@ -733,8 +757,8 @@ export class SandboxWorld {
 
     const pt = this.rayAt(clientX, clientY).ray.intersectPlane(d.plane, vec());
     if (!pt) return;
-    const nx = clamp(d.ox + (pt.x - d.px), -0.58, 0.58);
-    const nz = clamp(d.oz + (pt.z - d.pz), -0.25, 0.21);
+    const nx = clamp(d.ox + (pt.x - d.px), -0.90, 0.90);
+    const nz = clamp(d.oz + (pt.z - d.pz), -0.36, 0.30);
 
     if (d.type === 'lamp') {
       const lamp = this.bench.lamps.find(l => l.id === d.id);
@@ -762,25 +786,58 @@ export class SandboxWorld {
         v.wave = Math.max(v.wave, 0.35);
         return;
       }
-      // In 90° Top-Down layout mode, use tighter pour trigger so users can easily place vessels close together!
-      const pourProx = this.pitch > 1.15 ? 0.032 : 0.056;
-      const nearTarget = this.bench.vessels.find(t => t.id !== v.id && !t.spec.isBurette && !t.spec.isPipette && Math.hypot(nx - t.x, nz - t.z) < pourProx);
-      if (nearTarget && !v.empty && !(v.ml > 0 && nearTarget.full)) {
-        if (d.lockedTarget !== nearTarget.id) {
-          d.lockedTarget = nearTarget.id;
-          this.bench.startPour(v.id, nearTarget.id, 'pour', 96);
-          this.onMutate?.();
-        }
-      } else {
-        if (d.lockedTarget) {
-          this.bench.stopPour();
+
+      // Hysteresis thresholds (EXIT ≈ 2× ENTER) prevent boundary jitter & lift/drop bounce!
+      const enterR = this.pitch > 1.15 ? 0.046 : 0.068;
+      const exitR = this.pitch > 1.15 ? 0.098 : 0.132;
+
+      if (d.lockedTarget) {
+        const locked = this.bench.getVessel(d.lockedTarget);
+        const distLocked = locked ? Math.hypot(nx - locked.x, nz - locked.z) : Infinity;
+        const autoEnded = ['IDLE', 'FINISHING', 'RETURNING'].includes(this.bench.pourState);
+        if (!locked || distLocked > exitR || autoEnded) {
+          if (['TARGET_LOCKED', 'ALIGNING', 'TILTING', 'POURING'].includes(this.bench.pourState)) {
+            this.bench.stopPour(false);
+          }
           d.lockedTarget = null;
+          d.disengaged = true;
           this.onMutate?.();
+        } else {
+          // Stay HARD-LOCKED! Never re-trigger startPour() or drift vessel home while pouring!
+          return;
+        }
+      }
+
+      // Avoid re-locking right after a deliberate withdraw until pointer leaves the exit zone
+      if (d.disengaged) {
+        const stillNearAny = this.bench.vessels.some(t => t.id !== v.id && !t.spec.isBurette && !t.spec.isPipette && Math.hypot(nx - t.x, nz - t.z) < enterR * 1.15);
+        if (!stillNearAny) d.disengaged = false;
+      }
+
+      const nearTarget = (!d.disengaged && this.bench.time >= this.bench.pourCooldownUntil && this.bench.pourState !== 'FINISHING' && this.bench.pourState !== 'RETURNING')
+        ? this.bench.vessels.find(t => t.id !== v.id && !t.spec.isBurette && !t.spec.isPipette && Math.hypot(nx - t.x, nz - t.z) < enterR)
+        : null;
+
+      if (nearTarget && !v.empty && !(v.ml > 0 && nearTarget.full) && this.bench.pourState !== 'POURING' && this.bench.pourState !== 'ALIGNING' && this.bench.pourState !== 'TILTING') {
+        // Place vessel's bench rest position neatly beside target (~0.095 m) and lock pour!
+        const side = nx <= nearTarget.x ? -1 : 1;
+        v.x = clamp(nearTarget.x + side * 0.095, -0.88, 0.88);
+        v.z = nearTarget.z;
+        d.lockedTarget = nearTarget.id;
+        this.bench.pourState = 'TARGET_DETECTED';
+        const started = this.bench.startPour(v.id, nearTarget.id, 'pour', 94, 'drag');
+        if (!started) d.lockedTarget = null;
+        this.onMutate?.();
+      } else {
+        if (this.bench.pourSourceId === v.id && this.bench.pourState !== 'IDLE') {
+          // Wait smoothly for FINISHING/RETURNING before sliding home spot
+          return;
         }
         v.x = nx; v.z = nz;
-        v.wave = Math.max(v.wave, 0.55);
+        v.wave = Math.max(v.wave, 0.42);
+        if (this.bench.pourState === 'IDLE') this.bench.pourState = 'MOVING';
         // Check proximity to lit alcohol lamp for flame test!
-        const litLamp = this.bench.lamps.find(l => l.lit && Math.hypot(nx - l.x, nz - l.z) < 0.042);
+        const litLamp = this.bench.lamps.find(l => l.lit && Math.hypot(nx - l.x, nz - l.z) < 0.044);
         if (litLamp && !v.flame) {
           this.bench.triggerFlameTest(v.id, litLamp.id);
           this.onMutate?.();
@@ -809,15 +866,18 @@ export class SandboxWorld {
         this.onMutate?.();
       }
     }
-    if (d.type === 'vessel' && d.lockedTarget) {
-      this.bench.stopPour();
-      this.onMutate?.();
+    if (d.type === 'vessel') {
+      if (this.bench.pourState === 'MOVING') this.bench.pourState = 'IDLE';
+      if (d.lockedTarget && ['TARGET_LOCKED', 'TARGET_DETECTED', 'ALIGNING', 'TILTING', 'POURING'].includes(this.bench.pourState)) {
+        this.bench.stopPour(false);
+        this.onMutate?.();
+      }
     }
     this.drag = null;
   }
 
   wheelZoom(deltaY) {
-    this.zoom = clamp(this.zoom * (deltaY > 0 ? 0.91 : 1.09), 0.45, 3.2);
+    this.zoom = clamp(this.zoom * (deltaY > 0 ? 0.90 : 1.11), 0.34, 3.6);
   }
 
   syncTubes(time) {
@@ -858,8 +918,9 @@ export class SandboxWorld {
 
   updateCamera(dt) {
     const vSel = this.bench?.selected;
-    const activePourLift = this.bench?.pourMode !== 'rest' ? 1 : 0;
-    this.camLift = eased(this.camLift || 0, activePourLift, dt, 8);
+    // CRITICAL: Never lift/zoom camera while user is dragging a vessel — eliminates raycast feedback bounce!
+    const activePourLift = (this.bench?.pourMode !== 'rest' && this.drag?.type !== 'vessel') ? 1 : 0;
+    this.camLift = eased(this.camLift || 0, activePourLift, dt, 6);
     const txTarget = this.focusMode === 'selected' && vSel ? vSel.x : this.panTargetX;
     const tzTarget = this.focusMode === 'selected' && vSel ? vSel.z : this.panTargetZ;
     const tyTarget = (this.focusMode === 'selected' && vSel ? 0.062 : (this.pitch > 1.25 ? 0.03 : 0.072)) + this.camLift * 0.044;
@@ -867,7 +928,7 @@ export class SandboxWorld {
     this.targetY = eased(this.targetY, tyTarget, dt, 8);
     this.targetZ = eased(this.targetZ, tzTarget, dt, 8);
 
-    // Dynamically frame wide multi-vessel layouts across the expanded bench!
+    // Dynamically frame wide multi-vessel layouts across the expanded 1.88 m x 0.74 m bench!
     let spanX = 0.25, spanZ = 0.16;
     if (this.bench && this.bench.vessels.length > 0) {
       let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
@@ -889,7 +950,7 @@ export class SandboxWorld {
       0.31 / Math.max(0.55, aspect)
     );
     const baseHeight = neededV / (this.focusMode === 'selected' ? this.zoom * 1.48 : this.zoom);
-    const dist = clamp(baseHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360)), 0.16, 2.25);
+    const dist = clamp(baseHeight / (2 * Math.tan(this.cam.fov * Math.PI / 360)), 0.16, 3.2);
     const cx = this.targetX + dist * Math.sin(this.yaw) * Math.cos(this.pitch);
     const cy = this.targetY + dist * Math.sin(this.pitch);
     const cz = this.targetZ + dist * Math.cos(this.yaw) * Math.cos(this.pitch);
@@ -1092,8 +1153,10 @@ export class SandboxWorld {
       const underLamp = this.bench.lamps.find(l => Math.hypot(l.x - v.x, l.z - v.z) < 0.052);
       const baseY = v.spec.isBurette ? 0.127 : v.spec.isPipette ? 0.024 : onBalance ? 0.036 : underLamp ? 0.098 : 0;
 
-      // Smooth pouring lift & tilt animation (and vertical hover for Pipette aspirate/dispense!)
-      node.lift = eased(node.lift, isPourSrc ? 1 : 0, Math.max(0.008, sDt || 0.016), isPourSrc ? 6 : 8);
+      // Smooth pouring animation driven strictly by the Chemistry Engine's 8-state machine!
+      const rawLift = isPourSrc ? clamp(this.bench.pourLift || 0, 0, 1) : 0;
+      const smoothLift = rawLift * rawLift * (3 - 2 * rawLift);
+      node.lift = isPourSrc ? smoothLift : eased(node.lift, 0, Math.max(0.016, dt), 10);
       const angle = isPourSrc ? this.bench.pourAngle : 0;
       const home = vec(v.x, baseY, v.z);
 
@@ -1121,26 +1184,40 @@ export class SandboxWorld {
         turn.applyAxisAngle(vec(0, 0, 1), -dir * angle);
         const funnelExtraY = pourDst.funnel ? 0.062 : 0;
         const dstMouth = dstNode.model.position.clone().add(dstNode.mouth);
-        const aim = dstMouth.clone().add(vec(-dir * 0.004, 0.036 + funnelExtraY, 0)).sub(turn);
+        const aim = dstMouth.clone().add(vec(-dir * 0.003, 0.036 + funnelExtraY, 0)).sub(turn);
         const pos = home.clone().lerp(aim, node.lift);
-        pos.y += Math.sin(Math.PI * node.lift) * 0.065;
+        pos.y += Math.sin(Math.PI * node.lift) * 0.052;
         node.model.position.copy(pos);
         node.model.rotation.z = -dir * angle;
         node.model.rotation.y = eased(node.model.rotation.y, 0, Math.max(0.016, dt), 12);
 
-        // Render parabolic stream from spout into target liquid (or filter paper cone!)
-        if (this.bench.pourFlow > 0.01 && node.lift > 0.72) {
-          const spoutW = node.model.position.clone().add(turn);
-          const liquidTopY = pourDst.funnel
-            ? (dstNode.model.position.y + dstNode.mouth.y + 0.038)
-            : (dstNode.model.position.y + (dstNode.liquid.height || dstNode.profile[0][0]));
-          const hit = intercept(spoutW, liquidTopY, dir * 0.042);
+        const spoutW = node.model.position.clone().add(turn);
+        const liquidTopY = pourDst.funnel
+          ? (dstNode.model.position.y + dstNode.mouth.y + 0.038)
+          : (dstNode.model.position.y + (dstNode.liquid.height || dstNode.profile[0][0]));
+
+        // Damped continuous parabolic stream while pouring!
+        this.visFlow = eased(this.visFlow || 0, this.bench.pourFlow, Math.max(0.016, dt), 14);
+        if (this.visFlow > 0.06 && node.lift > 0.85 && ['POURING', 'FINISHING'].includes(this.bench.pourState)) {
+          const hit = intercept(spoutW, liquidTopY, dir * 0.032);
           const impact = vec(hit.x, hit.y, hit.z);
-          this.stream.show(spoutW, impact, opt.color, this.bench.pourFlow, t);
+          this.stream.show(spoutW, impact, opt.color, this.visFlow, t);
           streamShown = true;
-          this.stepDroplets(sDt, this.bench.pourFlow, impact, opt.color);
+          this.stepDroplets(sDt, this.visFlow, impact, opt.color);
+        } else if (this.bench.pourState === 'FINISHING' && !dropShown) {
+          // Final trailing droplet(s) falling cleanly from spout lip into receiver surface!
+          const prog = clamp(this.bench.pourLastDropProgress, 0, 1);
+          if (prog > 0.02 && prog < 0.99) {
+            dropShown = true;
+            this.drop.visible = true;
+            const dropX = spoutW.x + dir * 0.008 * prog;
+            const dropY = spoutW.y - Math.max(0.002, (spoutW.y - liquidTopY) * prog * prog);
+            this.drop.position.set(dropX, dropY, spoutW.z);
+            this.drop.material.color.set(this.bench.pourLastDropColor || opt.color);
+          }
         }
       } else {
+        this.visFlow = eased(this.visFlow || 0, 0, Math.max(0.016, dt), 16);
         node.model.position.lerp(home, 1 - Math.exp(-16 * Math.max(0.016, dt)));
         node.model.rotation.z = eased(node.model.rotation.z, 0, Math.max(0.016, dt), 12);
         node.model.rotation.y = eased(node.model.rotation.y, v.yaw || 0, Math.max(0.016, dt), 12);
@@ -1228,9 +1305,28 @@ export class SandboxWorld {
         node.mirror.material.roughness = clamp(0.24 - opt.silverMirror * 0.185, 0.05, 0.24);
       }
 
-      // Update Sculpted Blender 3D Solid Specimens (Nail, Copper Wire, Foil, Charcoal, Crystal, Powder, Granule)
+      // Update Sculpted Blender 3D Solid & Polymer Specimens (9 morphologies: Nail, Wire, Foil, Charcoal, Crystal, Powder, Granule, Fiber, Film)
       const fluidH = Math.max(node.profile[0][0] + 0.008, node.liquid.height || (node.profile[0][0] + 0.02));
       const solidAnchors = this.syncVesselSolids(node, v, opt, fluidH, t);
+
+      // Update interfacial polymer membrane + drawn silky filament (Nylon-6,6 / Cuprammonium Rayon!)
+      if (node.polyRig) {
+        const showPoly = opt.polymerStrand > 0.05;
+        node.polyRig.visible = showPoly;
+        if (showPoly) {
+          const ifaceY = v.ml > 0.5 ? fluidH : (node.profile[0][0] + 0.008);
+          const filmR = Math.max(0.005, radiusAt(node.profile, ifaceY) * 0.90);
+          node.polyFilm.position.set(0, ifaceY - 0.0005, 0);
+          node.polyFilm.scale.set(filmR, 1, filmR);
+          node.polyFilm.material.color.set(opt.polymerColor || '#f4f8fc');
+          const strandTop = node.mouth.y + 0.022 * opt.polymerStrand;
+          const spanY = Math.max(0.02, strandTop - ifaceY);
+          node.polyStrand.position.set(0, ifaceY, 0);
+          node.polyStrand.scale.set(1, spanY / 0.09, 1);
+          node.polyStrand.rotation.y = Math.sin(t * 0.8) * 0.14;
+          node.polyStrand.material.color.set(opt.polymerColor || '#ffffff');
+        }
+      }
 
       // Geometry-conforming Precipitate Bed settling strictly inside vessel's exact inner_profile!
       const hasPrecip = opt.precipMol > 1e-7;

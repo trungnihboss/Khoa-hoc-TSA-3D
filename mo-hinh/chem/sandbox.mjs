@@ -165,6 +165,21 @@ function indicatorColor(ind, ph) {
     const rgb = t < 0.5 ? lerpRgb([232, 46, 62], mid, t * 2) : lerpRgb(mid, [36, 118, 238], t * 2 - 1);
     return {rgb, density: 0.62};
   }
+  if (ind === 'methylred') {
+    const f = 1 / (1 + 10 ** (5.1 - ph));
+    const mid = [252, 138, 22];
+    const rgb = f < 0.5 ? lerpRgb([224, 34, 48], mid, f * 2) : lerpRgb(mid, [252, 220, 44], f * 2 - 1);
+    return {rgb, density: 0.66};
+  }
+  if (ind === 'thymolblue') {
+    if (ph < 2.8) {
+      const t = clamp((ph - 1.2) / 1.6, 0, 1);
+      return {rgb: lerpRgb([228, 36, 56], [248, 212, 42], t), density: 0.68};
+    }
+    if (ph < 8.0) return {rgb: [248, 212, 42], density: 0.64};
+    const t = clamp((ph - 8.0) / 1.6, 0, 1);
+    return {rgb: lerpRgb([248, 212, 42], [28, 108, 232], t), density: 0.68};
+  }
   if (ind === 'universal') {
     // 14-point smooth rainbow spectrum (pH 1 -> 14)
     const stops = [
@@ -323,6 +338,9 @@ export function computeOptics(vessel) {
     cloud: clamp(vessel.cloud, 0, 1),
     silverMirror: clamp(vessel.silverMirror, 0, 1),
     silverHeightMl: vessel.silverHeightMl || 0,
+    polymerStrand: clamp(vessel.polymerStrand || 0, 0, 1),
+    polymerColor: vessel.polymerColor || '#f4f7fb',
+    polymerLabel: vessel.polymerLabel || null,
     gasColor,
     gasOpacity,
     totalGasMol,
@@ -403,6 +421,29 @@ export function getMicroSnapshot(vessel) {
     }
   }
 
+  // Collect polymer species & active monomer metadata for synchronized Polymer Micro simulation
+  const polymers = [];
+  for (const [id, entry] of Object.entries(vessel.solid || {})) {
+    const sp = SPECIES[id];
+    if (sp?.poly && entry.moles > EPS) {
+      polymers.push({id, formula: sp.formula, moles: entry.moles, isProduct: true, ...sp.poly});
+    }
+  }
+  for (const [id, moles] of Object.entries(vessel.aq || {})) {
+    const sp = SPECIES[id];
+    if (sp?.poly && moles > EPS) {
+      polymers.push({id, formula: sp.formula, moles, isProduct: true, ...sp.poly});
+    }
+  }
+  const monomerHintIds = ['C2H4', 'C3H6', 'C2H3Cl', 'C8H8', 'C3H3N', 'C4H6', 'MMA', 'VAc', 'Caprolactam', 'ACA', 'HMDA', 'AdipoylCl', 'AdipicAcid', 'Terephthalic'];
+  const activeMonomers = [];
+  for (const mid of monomerHintIds) {
+    const mMol = (vessel.aq[mid] || 0) + (vessel.liquid[mid] || 0) + (vessel.gas[mid] || 0) + (vessel.solid[mid]?.moles || 0);
+    if (mMol > EPS && SPECIES[mid]) {
+      activeMonomers.push({id: mid, formula: SPECIES[mid].formula, vi: SPECIES[mid].vi, moles: mMol});
+    }
+  }
+
   return {
     vesselId: vessel.id,
     vesselName: vessel.name,
@@ -416,6 +457,9 @@ export function getMicroSnapshot(vessel) {
     molecules: Object.values(molecules),
     solids: Object.values(solids),
     gases: Object.values(gases),
+    polymers,
+    activeMonomers,
+    polymerStrand: clamp(vessel.polymerStrand || 0, 0, 1),
     recentEvent: vessel.reactionLog[0] || null,
   };
 }
@@ -452,6 +496,9 @@ export class Vessel {
     this.filterResidue = {}; // solids retained on filter paper when funnel is mounted
     this.silverMirror = 0;
     this.silverHeightMl = 0; // liquid fill mL at which silver mirror plated onto this specific vessel's inner glass wall!
+    this.polymerStrand = 0;  // 0..1 interfacial polymer film + drawn fiber strand (e.g. Nylon-6,6 / Rayon)
+    this.polymerColor = '#f4f7fb';
+    this.polymerLabel = null;
     this.solutionTint = null;
     this.gasBurst = null;
     this.fume = null;
@@ -566,6 +613,9 @@ export class Vessel {
     this.cloud = 0;
     this.silverMirror = 0;
     this.silverHeightMl = 0;
+    this.polymerStrand = 0;
+    this.polymerColor = '#f4f7fb';
+    this.polymerLabel = null;
     this.solutionTint = null;
     this.gasBurst = null;
     this.fume = null;
@@ -1139,9 +1189,11 @@ export function evaluateReactions(vessel, dt, context = {}) {
             }
           }
           if (!effectiveRxn.mirror) {
-            // Formed solid products settle as conforming sediment; host metal specimen shows the metallic surface plating!
-            vessel.addSolidMoles(pid, moles, {...meta, isPrecip: true});
-            vessel.cloud = Math.min(1, vessel.cloud + (platedHost ? 0.08 : 0.72));
+            // Polymers render their sculpted Blender PolymerFiber/PolymerFilm specimen meshes (isPrecip: false)
+            // alongside interfacial film/strand rigs (r207, r213), while inorganic salts settle as conforming beds!
+            const isPolyProd = Boolean(sp?.poly);
+            vessel.addSolidMoles(pid, moles, {...meta, isPrecip: !isPolyProd, form: sp?.form || (isPolyProd ? 'fiber' : 'powder')});
+            vessel.cloud = Math.min(1, vessel.cloud + (platedHost ? 0.08 : isPolyProd ? 0.14 : 0.72));
           } else {
             // Silver mirror plates tightly onto THIS vessel's inner glass wall (wallPlated = true!)
             vessel.addSolidMoles(pid, moles, {...meta, isPrecip: true});
@@ -1172,6 +1224,11 @@ export function evaluateReactions(vessel, dt, context = {}) {
         vessel.silverMirror = Math.min(1, vessel.silverMirror + clamp(res.xi / areaRef, 0.55, 1.0));
         // Anchor silver coating height to the actual liquid fill level inside THIS specific vessel!
         vessel.silverHeightMl = Math.max(vessel.silverHeightMl || 0, Math.min(vessel.capacityMl * 0.88, Math.max(vessel.capacityMl * 0.28, vessel.ml)));
+      }
+      if (effectiveRxn.polymerStrand) {
+        vessel.polymerStrand = Math.min(1, (vessel.polymerStrand || 0) + 0.85);
+        vessel.polymerColor = effectiveRxn.ppt?.color || '#f4f8ff';
+        vessel.polymerLabel = effectiveRxn.ppt?.formula || 'Polymer';
       }
 
       // Compute temperature change (exact calorimetry when verified dH exists, bounded qualitative otherwise)
@@ -1222,7 +1279,7 @@ export function evaluateReactions(vessel, dt, context = {}) {
       } else if (!vessel.reactionLog.length) {
         vessel.lastStatus = {
           kind: 'out_of_scope',
-          message: 'Không ghi nhận phản ứng trong kho 198 phản ứng ở điều kiện hiện tại (hoặc tổ hợp ngoài phạm vi mô hình). Hệ chỉ trộn vật lý — bảo toàn thể tích, số mol, pH và nhiệt độ.',
+          message: `Không ghi nhận phản ứng trong kho ${REACTIONS.length} phản ứng ở điều kiện hiện tại (hoặc tổ hợp ngoài phạm vi mô hình). Hệ chỉ trộn vật lý — bảo toàn thể tích, số mol, pH và nhiệt độ.`,
           missing: [],
         };
       }
@@ -1344,9 +1401,19 @@ export class SandboxBench {
     this.pourSourceId = null;
     this.pourTargetId = null;
     this.pourMode = 'rest'; // 'rest' | 'pour' | 'tilt' | 'valve'
+    this.pourState = 'IDLE'; // 'IDLE' | 'MOVING' | 'TARGET_DETECTED' | 'TARGET_LOCKED' | 'ALIGNING' | 'TILTING' | 'POURING' | 'FINISHING' | 'RETURNING'
+    this.pourTrigger = null; // 'drag' | 'button' | 'valve'
+    this.pourLift = 0;       // 0..1 smooth vertical alignment progress (owned by state machine!)
     this.pourAngle = 0;
     this.targetAngle = 0;
     this.pourFlow = 0;
+    this.pourStateTime = 0;
+    this.pourLastDropProgress = 0;
+    this.pourLastDropCount = 0;
+    this.pourLastDropColor = '#a8e4ff';
+    this.pourCooldownUntil = 0;
+    this.pourCycles = 0;
+    this.pourBounces = 0;
     this.buretteValve = 0;
     this.buretteStopAt = Infinity;
     this.buretteSingleDrop = false;
@@ -1369,12 +1436,13 @@ export class SandboxBench {
     const idx = this.vessels.length;
     let defaultX = opts.x, defaultZ = opts.z;
     if (defaultX === undefined || defaultZ === undefined) {
-      // 14 spacious non-overlapping bench slots spanning the expanded 1.20 m x 0.46 m lab bench!
+      // 20 spacious non-overlapping bench slots spanning the expanded 1.88 m x 0.74 m 3D lab bench!
       const slots = [
-        [-0.085, 0.01], [0.085, 0.01], [-0.21, -0.01], [0.21, -0.01],
-        [-0.34, -0.02], [0.34, -0.02], [0.0, -0.10], [-0.14, -0.11],
-        [0.14, -0.11], [-0.28, -0.12], [0.28, -0.12], [-0.46, -0.02],
-        [0.46, -0.02], [0.0, 0.11],
+        [-0.088, 0.01], [0.088, 0.01], [-0.23, -0.01], [0.23, -0.01],
+        [-0.37, -0.02], [0.37, -0.02], [-0.52, -0.02], [0.52, -0.02],
+        [-0.67, -0.02], [0.67, -0.02], [0.0, -0.14], [-0.16, -0.15],
+        [0.16, -0.15], [-0.32, -0.16], [0.32, -0.16], [-0.48, -0.16],
+        [0.48, -0.16], [-0.81, -0.03], [0.81, -0.03], [0.0, 0.16],
       ];
       let best = slots[idx % slots.length], bestDist = -1;
       for (const s of slots) {
@@ -1707,19 +1775,36 @@ export class SandboxBench {
     return res;
   }
 
-  startPour(srcId, dstId, mode = 'pour', angleDeg = 95) {
+  startPour(srcId, dstId, mode = 'pour', angleDeg = 95, trigger = 'button') {
     const src = this.getVessel(srcId), dst = this.getVessel(dstId);
     if (!src || !dst || src === dst || src.empty || (src.ml > 0 && dst.full)) return false;
+    // Prevent drag-proximity bounce right after finishing or while already locked on the same pair
+    if (trigger === 'drag' && this.time < this.pourCooldownUntil) return false;
+    if (this.pourSourceId === srcId && this.pourTargetId === dstId &&
+        ['TARGET_LOCKED', 'ALIGNING', 'TILTING', 'POURING'].includes(this.pourState)) {
+      return true;
+    }
+    // If an explicit button click requests a new pour while the previous one is only finishing/returning, snap finish cleanly
+    if (trigger === 'button' && this.pourState !== 'IDLE') {
+      this.stopPour(true);
+    }
     this.pourSourceId = srcId;
     this.pourTargetId = dstId;
+    this.pourTrigger = trigger;
+    this.pourStateTime = 0;
+    this.pourLastDropProgress = 0;
+    this.pourLastDropCount = 0;
     if (src.spec.isBurette) {
       this.pourMode = 'valve';
+      this.pourState = 'POURING';
+      this.pourLift = 0;
       this.buretteValve = clamp(angleDeg / 100, 0.05, 1);
       this.buretteStopAt = Infinity;
       this.buretteSingleDrop = false;
     } else {
       this.pourMode = mode;
-      this.targetAngle = clamp(angleDeg, 0, 108) * Math.PI / 180;
+      this.pourState = 'TARGET_LOCKED';
+      this.targetAngle = clamp(angleDeg, 0, 102) * Math.PI / 180;
     }
     return true;
   }
@@ -1730,6 +1815,8 @@ export class SandboxBench {
     this.pourSourceId = srcId;
     this.pourTargetId = dstId;
     this.pourMode = 'valve';
+    this.pourState = 'POURING';
+    this.pourTrigger = 'valve';
     this.buretteSingleDrop = ml <= 0.1;
     this.buretteValve = this.buretteSingleDrop ? 0.08 : 0.65;
     this.dropProgress = 0;
@@ -1737,13 +1824,36 @@ export class SandboxBench {
     return true;
   }
 
-  stopPour() {
-    this.pourMode = 'rest';
-    this.targetAngle = 0;
-    this.buretteValve = 0;
-    this.pourFlow = 0;
-    this.buretteStopAt = Infinity;
-    this.buretteSingleDrop = false;
+  stopPour(immediate = false) {
+    if (immediate || this.pourMode === 'valve' || this.pourState === 'IDLE' || this.pourState === 'MOVING') {
+      this.pourMode = 'rest';
+      this.pourState = 'IDLE';
+      this.pourTrigger = null;
+      this.pourSourceId = null;
+      this.pourTargetId = null;
+      this.pourLift = 0;
+      this.pourAngle = 0;
+      this.targetAngle = 0;
+      this.pourFlow = 0;
+      this.pourStateTime = 0;
+      this.pourLastDropProgress = 0;
+      this.pourLastDropCount = 0;
+      this.buretteValve = 0;
+      this.buretteStopAt = Infinity;
+      this.buretteSingleDrop = false;
+      return;
+    }
+    // Graceful finish for normal vessel pours: emit final trailing droplet + return smoothly upright!
+    if (['TARGET_LOCKED', 'TARGET_DETECTED', 'ALIGNING', 'TILTING', 'POURING'].includes(this.pourState)) {
+      const src = this.getVessel(this.pourSourceId);
+      if (src) this.pourLastDropColor = computeOptics(src).color;
+      this.pourState = this.pourAngle > 0.06 ? 'FINISHING' : 'RETURNING';
+      this.pourStateTime = 0;
+      this.targetAngle = 0;
+      this.pourLastDropProgress = 0;
+      this.pourLastDropCount = 0;
+      this.pourFlow = 0;
+    }
   }
 
   stirVessel(vesselId) {
@@ -1858,51 +1968,124 @@ export class SandboxBench {
     this.time += sDt;
     this.pourFlow = 0;
 
-    // 1. Active pouring / burette dosing
+    // 1. Active pouring 8-state machine / burette dosing
     const src = this.getVessel(this.pourSourceId);
     const dst = this.getVessel(this.pourTargetId);
-    if (src && dst && this.pourMode !== 'rest') {
-      if (this.pourMode === 'valve') {
-        if (this.buretteSingleDrop) this.dropProgress = Math.min(1, this.dropProgress + sDt / 0.28);
-        const rem = this.buretteStopAt - src.pouredOut;
-        const req = this.buretteSingleDrop ? (this.dropProgress < 1 ? 0 : rem) : Math.min(rem, this.buretteValve * 4.5 * sDt);
-        if (req > 0) {
-          const moved = pourBetween(src, dst, req);
-          this.pourFlow = moved.movedMl / sDt;
+    if (src && dst && this.pourMode === 'valve') {
+      if (this.buretteSingleDrop) this.dropProgress = Math.min(1, this.dropProgress + sDt / 0.28);
+      const rem = this.buretteStopAt - src.pouredOut;
+      const req = this.buretteSingleDrop ? (this.dropProgress < 1 ? 0 : rem) : Math.min(rem, this.buretteValve * 4.5 * sDt);
+      if (req > 0) {
+        const moved = pourBetween(src, dst, req);
+        this.pourFlow = moved.movedMl / sDt;
+        dst.wave = Math.max(dst.wave, 0.24);
+        evaluateReactions(dst, sDt, {time: this.time, onGasEvolved: (s, g, n, m) => this.routeGas(s, g, n, m)});
+        this.recordHistory(dst, false);
+      }
+      if (src.empty || dst.full || src.pouredOut >= this.buretteStopAt - 1e-8) {
+        this.stopPour(true);
+        this.recordHistory(dst, true);
+      }
+    } else if (src && dst && this.pourMode !== 'rest') {
+      this.pourStateTime += sDt;
+      if (this.pourState === 'TARGET_LOCKED') {
+        // Brief lock stabilization before lifting to guarantee zero premature bounce
+        if (this.pourStateTime >= 0.04) {
+          this.pourState = 'ALIGNING';
+          this.pourStateTime = 0;
+        }
+      } else if (this.pourState === 'ALIGNING') {
+        // Align spout cleanly over receiver mouth while keeping vessel upright (angle = 0)
+        this.pourLift = Math.min(1, this.pourLift + sDt * 3.4);
+        this.pourAngle = Math.max(0, this.pourAngle - sDt * 3.5);
+        if (this.pourLift >= 0.98) {
+          this.pourLift = 1;
+          this.pourState = 'TILTING';
+          this.pourStateTime = 0;
+        }
+      } else if (this.pourState === 'TILTING') {
+        // Keep locked over target mouth and tilt smoothly until liquid reaches the spout lip
+        this.pourLift = 1;
+        this.pourAngle = Math.min(this.targetAngle, this.pourAngle + sDt * 1.95);
+        const lipReady = this.pourAngle >= 0.24 && (
+          src.ml <= 1e-6 ? this.pourAngle >= 0.65 : (pourHelper ? pourHelper(src, this.pourAngle, Math.max(0.016, sDt)) > 0 : true)
+        );
+        if (lipReady || this.pourAngle >= this.targetAngle - 0.01) {
+          this.pourState = 'POURING';
+          this.pourStateTime = 0;
+        }
+      } else if (this.pourState === 'POURING') {
+        // Continuous, stable pouring with gentle adaptive tilt & synchronized volume transfer
+        this.pourLift = 1;
+        const rate = this.targetAngle > this.pourAngle ? 1.55 : 3.2;
+        this.pourAngle += clamp(this.targetAngle - this.pourAngle, -rate * sDt, rate * sDt);
+        let reqMl = 0;
+        if (src.ml > 1e-6 && pourHelper) {
+          reqMl = Math.min(36 * sDt, pourHelper(src, this.pourAngle, sDt));
+        } else if (src.ml > 1e-6) {
+          reqMl = Math.min(src.ml, 32 * sDt * clamp((this.pourAngle - 0.22) / 1.15, 0.2, 1));
+        } else if (!src.empty && this.pourAngle > 0.6) {
+          reqMl = 25 * sDt; // solid/gas dispensing
+        }
+        if (reqMl > 0) {
+          const moved = pourBetween(src, dst, reqMl);
+          const flowVal = (moved.movedMl > 0 ? moved.movedMl : (moved.movedSolid + moved.movedGas) * 200) / sDt;
+          this.pourFlow = Math.max(this.pourFlow * 0.45, flowVal);
+          dst.wave = Math.max(dst.wave, clamp(0.28 + flowVal * 0.01, 0.28, 0.68));
+          this.pourLastDropColor = computeOptics(src).color;
           evaluateReactions(dst, sDt, {time: this.time, onGasEvolved: (s, g, n, m) => this.routeGas(s, g, n, m)});
           this.recordHistory(dst, false);
         }
-        if (src.empty || dst.full || src.pouredOut >= this.buretteStopAt - 1e-8) {
-          this.stopPour();
+        if (src.empty || (src.ml > 0 && dst.full)) {
+          this.pourState = 'FINISHING';
+          this.pourStateTime = 0;
+          this.pourLastDropProgress = 0;
+          this.pourLastDropCount = 0;
+          this.targetAngle = 0;
           this.recordHistory(dst, true);
         }
-      } else {
-        const wanted = this.targetAngle;
-        const rate = wanted > this.pourAngle ? 1.55 : 3.8;
-        this.pourAngle += clamp(wanted - this.pourAngle, -rate * sDt, rate * sDt);
-        if (this.pourAngle > 0.25) {
-          let reqMl = 0;
-          if (src.ml > 1e-6 && pourHelper) {
-            reqMl = pourHelper(src, this.pourAngle, sDt);
-          } else if (src.ml > 1e-6) {
-            reqMl = Math.min(src.ml, 34 * sDt * clamp((this.pourAngle - 0.25) / 1.2, 0.15, 1));
-          } else if (!src.empty && this.pourAngle > 0.7) {
-            reqMl = 25 * sDt; // solid/gas dispensing
-          }
-          if (reqMl > 0) {
-            const moved = pourBetween(src, dst, reqMl);
-            this.pourFlow = (moved.movedMl > 0 ? moved.movedMl : (moved.movedSolid + moved.movedGas) * 200) / sDt;
-            evaluateReactions(dst, sDt, {time: this.time, onGasEvolved: (s, g, n, m) => this.routeGas(s, g, n, m)});
-            this.recordHistory(dst, false);
-          }
-          if (src.empty || (src.ml > 0 && dst.full)) {
-            this.stopPour();
-            this.recordHistory(dst, true);
-          }
+      } else if (this.pourState === 'FINISHING') {
+        // Taper tilt back upright while emitting 1–2 final trailing droplets into receiver!
+        this.pourLift = 1;
+        this.pourAngle = Math.max(0, this.pourAngle - sDt * 4.2);
+        this.pourFlow = Math.max(0, this.pourFlow - sDt * 90);
+        this.pourLastDropProgress += sDt / 0.22;
+        if (this.pourLastDropProgress >= 1) {
+          this.pourLastDropCount++;
+          dst.wave = Math.max(dst.wave, 0.24);
+          this.pourLastDropProgress = this.pourLastDropCount < 2 ? 0 : 1;
+        }
+        if (this.pourAngle <= 0.025 && this.pourStateTime >= 0.24) {
+          this.pourAngle = 0;
+          this.pourFlow = 0;
+          this.pourState = 'RETURNING';
+          this.pourStateTime = 0;
+        }
+      } else if (this.pourState === 'RETURNING') {
+        // Smooth vertical descent back onto bench surface + cooldown to prevent re-trigger bounce!
+        this.pourAngle = 0;
+        this.pourFlow = 0;
+        this.pourLift = Math.max(0, this.pourLift - sDt * 3.6);
+        if (this.pourLift <= 0.01) {
+          this.pourLift = 0;
+          this.pourMode = 'rest';
+          this.pourState = 'IDLE';
+          this.pourTrigger = null;
+          this.pourSourceId = null;
+          this.pourTargetId = null;
+          this.pourStateTime = 0;
+          this.pourLastDropProgress = 0;
+          this.pourCooldownUntil = this.time + 0.45;
+          this.pourCycles++;
         }
       }
-    } else if (this.pourAngle > 0.0001) {
+    } else if (this.pourAngle > 0.0001 || this.pourLift > 0.0001) {
       this.pourAngle = Math.max(0, this.pourAngle - 3.8 * sDt);
+      this.pourLift = Math.max(0, this.pourLift - 3.8 * sDt);
+      if (this.pourAngle <= 0.0001 && this.pourLift <= 0.0001) {
+        this.pourMode = 'rest';
+        this.pourState = 'IDLE';
+      }
     }
 
     // 2. Alcohol lamps heating & flame emission timers
@@ -2029,7 +2212,8 @@ export class SandboxBench {
     this.sensors.phMeterId = v2.id;
     this.recordHistory(v1, true);
     this.recordHistory(v2, true);
-    this.log('Sẵn sàng ở chế độ Sandbox Tự do — tự do chọn 210 hóa chất, 20 dụng cụ 3D và pha trộn.');
+    const selTotal = Object.values(SPECIES).filter(s => s.sel).length;
+    this.log(`Sẵn sàng ở chế độ Sandbox Tự do — tự do chọn ${selTotal} hóa chất, ${REACTIONS.length} phản ứng, 21 gói 3D Blender và pha trộn.`);
   }
 
   clearAll() {
@@ -2042,7 +2226,10 @@ export class SandboxBench {
     this.pipetteAnim = null;
     this.electro = {enabled: false, mode: 'galvanic', leftId: null, rightId: null, bridge: true, electrodes: true, emf: null, rxn: null, reason: ''};
     this.selectedId = null;
-    this.stopPour();
+    this.stopPour(true);
+    this.pourCooldownUntil = 0;
+    this.pourCycles = 0;
+    this.pourBounces = 0;
     this.activeTemplate = null;
     this.globalLog = [];
   }
@@ -2135,7 +2322,8 @@ export class SandboxBench {
         ml: v.ml, aq: v.aq, solid: v.solid, gas: v.gas, liquid: v.liquid,
         indicators: [...v.indicators], temp: v.temp, manualTemp: v.manualTemp,
         stopper: v.stopper, funnel: v.funnel, filterResidue: v.filterResidue,
-        silverMirror: v.silverMirror, silverHeightMl: v.silverHeightMl, labelChem: v.labelChem,
+        silverMirror: v.silverMirror, silverHeightMl: v.silverHeightMl,
+        polymerStrand: v.polymerStrand || 0, polymerColor: v.polymerColor, polymerLabel: v.polymerLabel, labelChem: v.labelChem,
       })),
       lamps: this.lamps.map(l => ({id: l.id, x: l.x, z: l.z, lit: l.lit, heatLevel: l.heatLevel})),
       tubes: this.tubes.map(t => ({fromId: t.fromId, toId: t.toId})),
@@ -2172,6 +2360,9 @@ export class SandboxBench {
       v.manualTemp = item.manualTemp ?? null;
       v.silverMirror = Number(item.silverMirror) || 0;
       v.silverHeightMl = Number(item.silverHeightMl) || 0;
+      v.polymerStrand = Number(item.polymerStrand) || 0;
+      v.polymerColor = item.polymerColor || '#f4f7fb';
+      v.polymerLabel = item.polymerLabel || null;
       this.recordHistory(v, true);
     }
     this.nextNum = Math.max(this.nextNum, maxN + 1);

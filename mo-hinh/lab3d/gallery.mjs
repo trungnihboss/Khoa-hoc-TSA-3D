@@ -21,7 +21,7 @@ const tips={
  'dish-50':'Chén/đĩa phản ứng miệng rộng dùng cho chất rắn, phản ứng nhiệt nhôm hoặc cô cạn kết tinh.',
  'cylinder-100':'Ống đong chia vạch 100 mL có chân đế rộng và vạch men nung giúp đong thể tích chất lỏng chính xác.',
  'funnel-75':'Phễu thủy tinh 60° kèm giấy lọc đặt trên bình hứng để lọc tách kết tủa rắn ra khỏi dịch lọc.',
- 'solid-forms':'Bộ 7 hình thái chất rắn dựng bằng Blender: đinh sắt, dây đồng xoắn, lá nhôm nhăn, cục than, tinh thể muối, bột mịn và hạt kim loại.'
+ 'solid-forms':'Bộ 9 hình thái chất rắn & polymer dựng bằng Blender: đinh sắt, dây đồng xoắn, lá nhôm nhăn, cục than, tinh thể muối, bột mịn, hạt kim loại, bó sợi polymer (Nilon/PET/Nitron/Rayon) và màng nhựa polymer (PE/PP/PVC/PS/PMMA).'
 };
 export async function showGallery(world,dialog){
  const library=await catalogue();
