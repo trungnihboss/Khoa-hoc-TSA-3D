@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chiếc đôn · Nhìn từ trên xuống</title>
+<style>
+body{font:17px/1.5 system-ui;color:#153048;background:#f4f8fb;margin:0}
+main{max-width:760px;margin:auto;padding:16px}
+svg{width:100%;max-height:56vh;display:block;margin:auto}
+h1{font-size:1.4em;margin:0}p{margin:8px 0}
+input{width:100%;accent-color:#036c8d}button{font:inherit;color:inherit;background:white;border:1px solid #879eb0;padding:7px 12px;border-radius:12px;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:6px}output{font-weight:bold;color:#036c8d}
+</style>
+<main><nav><a href="../index.html?mon=Toán">Thư viện Toán</a> · <a href="don-ngu-giac.html">Xoay chiếc đôn 3D</a></nav>
+<h1>Chiếc đôn nhìn từ trên xuống</h1>
+<p>Kéo mặt phẳng cắt từ đáy lên đỉnh. Vùng xanh là thiết diện, năm phần cam là các góc bị cắt đi.</p>
+<svg viewBox="-246 -235 492 482" aria-label="Hình chiếu của thiết diện lên ngũ giác đáy"></svg>
+<label for="level">Độ cao mặt cắt · <output id="percent"></output></label>
+<input id="level" type="range" min="0" max="100" value="50">
+<nav><button data-h="0">Đáy dưới</button><button data-h="50">Nửa chiều cao</button><button data-h="100">Đáy trên</button><button id="rays">Nối với tâm</button></nav>
+<p id="lengths"></p>
+<p>H là trung điểm AB và là hình chiếu của A′. Khi mặt cắt đi lên, giao điểm với AA′ chiếu xuống một điểm chạy từ A tới H. Ở nửa chiều cao, điểm ấy nằm chính giữa AH.</p>
+</main>
+<script>
+const level=document.querySelector('#level'), rays=document.querySelector('#rays');
+const vertices=Array.from({length:5},(_,i)=>{
+ const angle=(126-72*i)*Math.PI/180;
+ return [200*Math.cos(angle),200*Math.sin(angle)];
+});
+function between(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
+function line(a,b,color,width){
+ return '<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="'+color+'" stroke-width="'+width+'"/>';
+}
+function label(x,y,value){
+ return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="19" font-weight="600" fill="#153048">'+value+'</text>';
+}
+function draw(){
+ const t=Number(level.value)/100;
+ const points=vertices.flatMap((a,i)=>{
+  const b=vertices[(i+1)%5];
+  return [between(a,b,t/2),between(a,b,1-t/2)];
+ });
+ let html='<polygon fill="#ffdbba" stroke="#153048" stroke-width="2" points="'+vertices.join(' ')+'"/>';
+ html+='<polygon fill="#bcefe9" points="'+points.join(' ')+'"/>';
+ points.forEach((p,i)=>{
+  if(rays.ariaPressed==='true')html+=line([0,0],p,'#65889c',1);
+  html+=line(p,points[(i+1)%10],i%2?'#c84b24':'#0072bd',5);
+ });
+ vertices.forEach(([x,y],i)=>html+=label(x*1.12,y*1.12+6,'ABCDE'[i]));
+ html+='<circle cy="161.8034" r="4" fill="#153048"/>'+label(0,187,'H');
+ if(t===.5)html+=label(-88,204,'1')+label(0,216,'2')+label(88,204,'1');
+ document.querySelector('svg').innerHTML=html;
+ document.querySelector('#percent').textContent=level.value+'% chiều cao';
+ const parts=[2*t,4*(1-t),2*t].map(v=>v.toLocaleString('vi-VN')+' dm');
+ document.querySelector('#lengths').textContent='Trên AB, từ trái sang phải ta có '+parts.join('  +  ')+'.';
+}
+level.oninput=draw;
+document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{level.value=b.dataset.h;draw()});
+rays.onclick=()=>{rays.ariaPressed=String(rays.ariaPressed!=='true');rays.textContent=rays.ariaPressed==='true'?'Ẩn đường nối':'Nối với tâm';draw()};
+draw();
+</script></html>

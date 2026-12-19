@@ -56,7 +56,14 @@ function start() {
     item.querySelector("h3").textContent=title;
     item.querySelector("p").textContent=desc;
     const pic=item.querySelector(".art");
-    if(model.id==="SIM-MATH-003"){
+    if(model.id==="SIM-MATH-004"||model.id==="SIM-MATH-005"){
+      const solid=model.id==="SIM-MATH-004";
+      pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
+        <g transform="${solid?'translate(150 118) scale(1 .46)':'translate(150 89)'}" stroke="#a6dce9" stroke-width="2" stroke-linejoin="round">
+        <path fill="${solid?'#34566e':'#ffc182'}" d="M0 -80L76 -25 47 65 -47 65 -76 -25Z"/>
+        ${solid?'<path fill="#6eabbc" fill-opacity=".45" d="M-76 -25L-62 -140 -47 65 0 -95 47 65 62 -140 76 -25 38 -192 0 -80 -38 -192Z"/><path fill="#497a93" d="M-62 -140L-38 -192H38L62 -140 0 -95Z"/>':''}
+        <path transform="translate(0 ${solid?-80:0})" fill="#65d8bf" fill-opacity=".85" d="M-19 -66H19L57 -39 69 -2 54 42 24 65H-24L-54 42 -69 -2 -57 -39Z"/></g></svg>`;
+    }else if(model.id==="SIM-MATH-003"){
       pic.innerHTML=`<svg viewBox="0 0 300 170" width="100%" height="100%" aria-hidden="true">
         <defs><pattern id="gridL" width="17" height="17" patternUnits="userSpaceOnUse"><path d="M17 0H0V17" fill="none" stroke="#233c54" stroke-width="2"/></pattern></defs>
         <g transform="translate(82 17)"><path fill="#71e3c1" d="M0 0H68V68H0Z"/><path fill="#b7dafa" d="M0 68H136V136H0Z"/>

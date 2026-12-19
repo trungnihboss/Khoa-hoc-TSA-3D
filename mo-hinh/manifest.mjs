@@ -39,6 +39,46 @@ export const models = [
     "url": "./lab3d/index.html"
   },
   {
+    "id": "SIM-MATH-004",
+    "title": "Chiếc đôn ngũ giác 3D",
+    "subject": "Toán",
+    "topic": "Xoay khối và so hai loại cạnh của thiết diện",
+    "method": "Hình chiếu vuông góc, đường trung bình và chia hình",
+    "kind": "standalone",
+    "page": "trai-nghiem/don-ngu-giac.html",
+    "source": "Mô hình dựng từ ngũ giác đều cạnh 4 dm và các trung điểm cạnh.",
+    "status": "verified",
+    "added": "2026-12-19",
+    "focus": "Đỉnh đáy trên chiếu xuống trung điểm cạnh đáy dưới.",
+    "guide": "Chọn thiết diện giữa rồi nhìn từ trên xuống.",
+    "limits": "Hai mặt đáy song song, chiều cao 2√3 dm. Mô hình gợi ý hình học.",
+    "parameters": [],
+    "subjects": [
+      "Toán"
+    ],
+    "url": "./trai-nghiem/don-ngu-giac.html"
+  },
+  {
+    "id": "SIM-MATH-005",
+    "title": "Mặt cắt của chiếc đôn",
+    "subject": "Toán",
+    "topic": "Kéo mặt cắt để quan sát năm góc của đáy",
+    "method": "Hình chiếu vuông góc, đường trung bình và chia hình",
+    "kind": "standalone",
+    "page": "trai-nghiem/don-lat-cat.html",
+    "source": "Mô hình dựng từ ngũ giác đều cạnh 4 dm và các trung điểm cạnh.",
+    "status": "verified",
+    "added": "2026-12-19",
+    "focus": "Đỉnh đáy trên chiếu xuống trung điểm cạnh đáy dưới.",
+    "guide": "Kéo thanh trượt từ đáy dưới đến nửa chiều cao.",
+    "limits": "Hai mặt đáy song song, chiều cao 2√3 dm. Mô hình gợi ý hình học.",
+    "parameters": [],
+    "subjects": [
+      "Toán"
+    ],
+    "url": "./trai-nghiem/don-lat-cat.html"
+  },
+  {
     "id": "SIM-MATH-003",
     "title": "Chia để trị trên lưới chữ L",
     "subject": "Toán",
